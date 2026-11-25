@@ -1,7 +1,7 @@
 -- Dragonworld - the main window
 --
 --   +--------------------------------------------------------------+
---   | [logo]  Dragonworld                                      [x] |
+--   | [logo]  The guild's name                                 [x] |
 --   |--------------------------------------------------------------|
 --   | [ Module 1   ]  +------------------------------------------+ |
 --   | [ Module 2   ]  |                                          | |
@@ -17,6 +17,9 @@
 -- first-time setup is shown instead of the modules: the language choice, and
 -- then flashing and the action bar button.
 --
+-- The logo and the name at the top are those of the guild the character is
+-- in; without a guild they are the addon's own (see "The guild's look").
+--
 -- The same window can also be a compact view: a slim title bar and one
 -- module's pane, beside the game window it was opened from (see "The compact
 -- view").
@@ -25,7 +28,6 @@ local ADDON_NAME, DW = ...
 local L = DW.L
 
 local WINDOW_NAME = "DragonworldFrame"
-local GUILD_NAME = "Dragonworld"
 
 local WIDTH, HEIGHT = 840, 540
 local PAD = 14
@@ -339,7 +341,8 @@ end
 
 -- Lays out the tabs on the left edge in the chosen order. If there are too many
 -- to fit above Settings, they move a little closer together.
--- On an alt outside the guild only the personal tabs are shown (Core.lua).
+-- A character that is not a member (no guild, or a guild whose data waits for
+-- a /reload) gets only the personal tabs (Core.lua).
 -- The compact view has no tabs at all.
 local function LayoutChips()
     if compact then
@@ -899,7 +902,7 @@ local function CreateIntroPrompt(parent)
     end)
 
     function prompt:Refresh()
-        self.title:SetText(L.INTRO_TITLE)
+        self.title:SetText(L.INTRO_TITLE:format(DW.DisplayName()))
         self.canHeading:SetText(L.INTRO_CAN)
         self.startHeading:SetText(L.INTRO_START)
         for index, key in ipairs(INTRO_TIPS) do
@@ -1091,8 +1094,8 @@ local function RefreshStatusPills()
         return
     end
     local current = DW.GetMyStatus()
-    -- The status is shared with the guild, so alts outside it have none. The
-    -- compact view has no room for them.
+    -- The status is shared with the guild, so a character that is not a
+    -- member has none. The compact view has no room for them.
     local show = DW.IsMember() and not compact
     for _, pill in ipairs(window.statusPills) do
         pill.label:SetText(L[pill.status.key])
@@ -1257,10 +1260,226 @@ if DW.OnOfficersChanged then
     DW.OnOfficersChanged(RefreshPinnedStrip)
 end
 
+-- The guild's look ---------------------------------------------------------------
+
+-- The window carries the name and the emblem of the guild the character is
+-- in, and the addon's own name and shield without a guild (DW.DisplayName).
+-- When the character is in another guild than the one whose data is in use
+-- (DW.NeedsReload), a notice in the header says so, with a button that
+-- reloads. All of it is kept current with DW.OnGuildChanged, further down.
+local Look = {}
+
+local TITLE_SIZE, TITLE_MIN_SIZE = 32, 16
+-- From the logo to the status buttons at the top right (414 wide, 46 in).
+local TITLE_ROOM = WIDTH - 46 - 414 - (8 + LOGO_SIZE + 12) - 8
+
+-- The title is written in capitals. string.upper only knows A to Z, so a name
+-- with other letters (accented ones, for example) is shown the way the game
+-- writes it, rather than with half of it in capitals.
+function Look.TitleText(name)
+    if name:find("[\128-\255]") then
+        return name
+    end
+    return name:upper()
+end
+
+-- Writes the title in a size that fits between the logo and the status
+-- buttons: a long guild name gets smaller letters, down to the size of the
+-- subtitle. A name that is still too long is cut off with "...".
+function Look.RefreshTitle()
+    if not window then
+        return
+    end
+    local title = window.title
+    title:SetWidth(0) -- as wide as the text, so its full width can be measured
+    pcall(title.SetFont, title, TITLE_FONT, TITLE_SIZE, "")
+    title:SetText(Look.TitleText(DW.DisplayName()))
+    local ok, width = pcall(title.GetUnboundedStringWidth or title.GetStringWidth, title)
+    if ok and type(width) == "number" and not DW.IsSecret(width) and width > TITLE_ROOM then
+        local size = math.max(TITLE_MIN_SIZE, math.floor(TITLE_SIZE * TITLE_ROOM / width))
+        pcall(title.SetFont, title, TITLE_FONT, size, "")
+    end
+    title:SetWidth(TITLE_ROOM)
+end
+
+-- The logo: the emblem the guild has in the game (the one on its tabard),
+-- when the character is in a guild that has made one. Otherwise the addon's
+-- own shield: without a guild, in a guild with no emblem, and whenever the
+-- game will not draw it.
+--
+-- The emblem is drawn the way Blizzard draws the guild's picture in the
+-- Guild & Communities window (CommunitiesFrame.xml): a disc in the tabard's
+-- colour, the emblem on it and a ring around it. That is three textures on top
+-- of each other, which the game's own function colours and fills in. The
+-- sizes are Blizzard's, for a disc 60 across. Never seen in the game from
+-- this addon yet (docs/forever-api.md), hence all the care in DrawEmblem.
+local EMBLEM_ART = "Interface\\GuildFrame\\GuildFrame"
+
+-- Makes the three textures of an emblem `size` across, where `shield` (the
+-- addon's own logo) is. small: filled in from the game's small emblems.
+function Look.CreateEmblem(parent, shield, size, small)
+    local unit = size / 60
+    local emblem = { shield = shield, small = small and true or false }
+
+    emblem.background = parent:CreateTexture(nil, "OVERLAY", nil, 1)
+    emblem.background:SetSize(size, size)
+    emblem.background:SetPoint("TOPLEFT", shield, "TOPLEFT", 0, 0)
+    emblem.background:SetTexture(EMBLEM_ART)
+    emblem.background:SetTexCoord(0.63183594, 0.69238281, 0.61914063, 0.74023438)
+
+    emblem.icon = parent:CreateTexture(nil, "OVERLAY", nil, 2)
+    emblem.icon:SetSize(56 * unit, 64 * unit)
+    emblem.icon:SetPoint("CENTER", emblem.background, "CENTER", 0, -unit)
+
+    emblem.border = parent:CreateTexture(nil, "OVERLAY", nil, 3)
+    emblem.border:SetSize(size, 59 * unit)
+    emblem.border:SetPoint("TOPLEFT", shield, "TOPLEFT", 0, -unit)
+    emblem.border:SetTexture(EMBLEM_ART)
+    emblem.border:SetTexCoord(0.63183594, 0.69238281, 0.74414063, 0.86523438)
+
+    emblem.background:Hide()
+    emblem.icon:Hide()
+    emblem.border:Hide()
+    return emblem
+end
+
+-- True if the game says that the character's guild has an emblem of its own.
+function Look.GuildHasEmblem()
+    if not DW.GuildName() or not (C_GuildInfo and C_GuildInfo.GetGuildTabardInfo) then
+        return false
+    end
+    local ok, info = pcall(C_GuildInfo.GetGuildTabardInfo, "player")
+    if not ok or DW.IsSecret(info) or type(info) ~= "table" then
+        return false
+    end
+    local file = info.emblemFileID
+    return not DW.IsSecret(file) and file ~= nil
+end
+
+-- Has the game draw the guild's emblem into the three textures. True if it
+-- did; false without a guild or an emblem, and when the game's function is
+-- missing, fails, or leaves the emblem without a picture.
+function Look.DrawEmblem(emblem)
+    local draw = SetLargeGuildTabardTextures
+    if emblem.small then
+        draw = SetSmallGuildTabardTextures
+    end
+    if type(draw) ~= "function" or not Look.GuildHasEmblem() then
+        return false
+    end
+    if not pcall(draw, "player", emblem.icon, emblem.background, emblem.border) then
+        return false
+    end
+    local ok, picture = pcall(emblem.icon.GetTexture, emblem.icon)
+    return ok and not DW.IsSecret(picture) and picture ~= nil and picture ~= ""
+end
+
+-- Shows one logo: the emblem if the game drew it, else the shield. inView is
+-- false when the logo's place is not part of the window as it is laid out now.
+function Look.ShowLogo(emblem, inView)
+    local drawn = inView and Look.DrawEmblem(emblem) or false
+    emblem.background:SetShown(drawn)
+    emblem.icon:SetShown(drawn)
+    emblem.border:SetShown(drawn)
+    emblem.shield:SetShown(inView and not drawn)
+end
+
+-- The logo in the header of the full window, and the small one in the title
+-- bar of the compact view.
+function Look.RefreshLogo()
+    if not window then
+        return
+    end
+    Look.ShowLogo(window.emblem, not compact)
+    if window.compactBar then
+        Look.ShowLogo(window.compactBar.emblem, compact)
+    end
+end
+
+-- The notice "You are now in <guild>. Reload to bring out its guild tabs."
+-- It sits in the header, where a member has the status buttons and the pinned
+-- announcement: a character that waits for a /reload is not a member, so the
+-- place is free, and no tab's content is covered. The compact view has no
+-- header, and shows no notice.
+--
+-- An addon may not reload the interface itself (docs/forever-api.md). The
+-- gold button is covered by a secure button that may (DW.CreateReloadCover in
+-- Update.lua); a click reaches the gold button itself only in combat, when
+-- the secure one has been let go of.
+function Look.CreateNotice(f)
+    local notice = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    notice:SetSize(414, 54)
+    notice:SetPoint("TOPRIGHT", -46, -24)
+    notice:SetBackdrop(CHIP_BACKDROP)
+    notice:SetBackdropColor(0.30, 0.22, 0.05, 0.95)
+    notice:SetBackdropBorderColor(1.00, 0.82, 0.00, 1)
+
+    notice.button = DW.CreateButton(notice, 130, 28, "gold")
+    notice.button:SetPoint("RIGHT", -10, 0)
+    notice.button:SetScript("OnClick", function()
+        DW.Print(L.UP_RELOAD_COMBAT)
+    end)
+
+    notice.text = notice:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    notice.text:SetPoint("LEFT", 12, 0)
+    notice.text:SetPoint("RIGHT", notice.button, "LEFT", -10, 0)
+    notice.text:SetJustifyH("LEFT")
+    notice.text:SetWordWrap(true)
+
+    notice:Hide()
+    f.reloadNotice = notice
+end
+
+-- The secure "/reload" button lies over the notice's gold button while the
+-- notice can be seen.
+Look.PlaceReload = DW.CreateReloadCover("DragonworldGuildReloadButton", "HIGH", function()
+    local notice = window and window.reloadNotice
+    if notice and notice:IsVisible() then
+        return notice.button
+    end
+    return nil
+end)
+
+-- Shows the notice while it applies, in the chosen language, and takes it
+-- away when it does not.
+function Look.RefreshNotice()
+    if not window then
+        return
+    end
+    local notice = window.reloadNotice
+    local waiting = DW.NeedsReload()
+    if waiting and not compact then
+        notice.text:SetText(L.PLACE_NOTICE:format(waiting))
+        notice.button.label:SetText(L.UP_RELOAD_NOW)
+        notice:Show()
+    else
+        notice:Hide()
+    end
+    Look.PlaceReload()
+end
+
+function Look.Refresh()
+    Look.RefreshTitle()
+    Look.RefreshLogo()
+    Look.RefreshNotice()
+end
+
+-- The emblem can come a little after the guild's name at login, and the
+-- guild master can change it.
+Look.events = CreateFrame("Frame")
+Look.events:SetScript("OnEvent", function()
+    if window and window:IsShown() then
+        Look.RefreshLogo()
+    end
+end)
+for _, event in ipairs({ "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE", "GUILDTABARD_UPDATE" }) do
+    pcall(Look.events.RegisterEvent, Look.events, event)
+end
+
 -- The compact view --------------------------------------------------------------
 --
 --   +------------------------------------------------+
---   | [shield] Dragonworld: Dungeons  [Open ...] [x] |
+--   | [logo] Guild name: Dungeons     [Open ...] [x] |
 --   | +--------------------------------------------+ |
 --   | |                                            | |
 --   | |   the pane of that one module              | |
@@ -1311,20 +1530,24 @@ local function FireCompactChanged()
     end
 end
 
--- Writes the title bar's text: which pane this is, in the chosen language.
+-- Writes the title bar's text: the guild's name (the addon's without a
+-- guild) and which pane this is, in the chosen language. The text ends in
+-- "..." if a long name does not fit before the button.
 local function RefreshCompactBar()
     local bar = window and window.compactBar
     if not bar then
         return
     end
     local module = selected and DW.modules[selected]
-    bar.title:SetText(module and ("Dragonworld: " .. DW.ModuleTitle(module)) or "Dragonworld")
+    local name = DW.DisplayName()
+    bar.title:SetText(module and (name .. ": " .. DW.ModuleTitle(module)) or name)
     bar.full.label:SetText(L.COMPACT_FULL)
 end
 
--- The title bar: the small guild shield, "Dragonworld: <tab>" and the button
--- that opens the whole addon. The window's own close button stays where it
--- is, in the corner. The bar takes no mouse, so the window can be dragged by it.
+-- The title bar: the small logo (the guild's emblem, or the addon's shield),
+-- "<guild>: <tab>" and the button that opens the whole addon. The window's
+-- own close button stays where it is, in the corner. The bar takes no mouse,
+-- so the window can be dragged by it.
 local function CreateCompactBar(f)
     local bar = CreateFrame("Frame", nil, f)
     bar:SetPoint("TOPLEFT", 0, 0)
@@ -1335,6 +1558,7 @@ local function CreateCompactBar(f)
     bar.logo:SetSize(22, 22)
     bar.logo:SetPoint("TOPLEFT", COMPACT_PAD, -7)
     bar.logo:SetTexture(DW.ICON)
+    bar.emblem = Look.CreateEmblem(bar, bar.logo, 22, true)
 
     bar.full = DW.CreateChip(bar, COMPACT_BUTTON_WIDTH, 22)
     bar.full:SetPoint("TOPRIGHT", -34, -7) -- left of the close button
@@ -1376,7 +1600,6 @@ local function SetCompact(on)
         f.compactBar = CreateCompactBar(f)
     end
     f:SetSize(on and COMPACT_WIDTH or WIDTH, on and COMPACT_HEIGHT or HEIGHT)
-    f.logo:SetShown(not on)
     f.title:SetShown(not on)
     f.subtitle:SetShown(not on)
     f.headerLine:SetShown(not on)
@@ -1400,6 +1623,9 @@ local function SetCompact(on)
     LayoutChips()
     RefreshStatusPills()
     RefreshPinnedStrip()
+    -- The logo of the layout that is showing, and the notice only in the full window.
+    Look.RefreshLogo()
+    Look.RefreshNotice()
 end
 
 -- The full window again, if it was the compact view.
@@ -1539,22 +1765,32 @@ local function CreateWindow()
         if not self:IsShown() then
             LeaveCompact()
         end
+        -- The notice's secure reload button goes away with the window.
+        Look.PlaceReload()
+    end)
+    -- Every time it opens: the guild's name, emblem and notice as they are now.
+    f:SetScript("OnShow", function()
+        Look.Refresh()
     end)
 
     -- Escape closes the window.
     table.insert(UISpecialFrames, WINDOW_NAME)
 
-    -- Top: the shield at the top left, so large that it sticks out a little
+    -- Top: the logo at the top left, so large that it sticks out a little
     -- past the corner, with the guild name in capital letters next to it.
+    -- f.logo is the addon's own shield; the guild's emblem takes its place
+    -- when there is one (Look.RefreshLogo).
     f.logo = f:CreateTexture(nil, "OVERLAY")
     f.logo:SetSize(LOGO_SIZE, LOGO_SIZE)
     f.logo:SetPoint("TOPLEFT", 8, 18)
     f.logo:SetTexture(DW.ICON)
+    f.emblem = Look.CreateEmblem(f, f.logo, LOGO_SIZE, false)
 
+    -- The text and its size are set by Look.RefreshTitle.
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
     f.title:SetPoint("TOPLEFT", f.logo, "TOPRIGHT", 12, -30)
-    pcall(f.title.SetFont, f.title, TITLE_FONT, 32, "")
-    f.title:SetText(GUILD_NAME:upper())
+    f.title:SetJustifyH("LEFT")
+    f.title:SetWordWrap(false)
 
     f.subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.subtitle:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 2, -2)
@@ -1568,6 +1804,8 @@ local function CreateWindow()
     CreateStatusPills(f)
     -- Under them, the pinned announcement.
     CreatePinnedStrip(f)
+    -- In their place, for a character whose guild waits for a /reload: the notice.
+    Look.CreateNotice(f)
 
     local line = f:CreateTexture(nil, "ARTWORK")
     line:SetColorTexture(1.00, 0.82, 0.00, 0.35)
@@ -1623,6 +1861,7 @@ local function ApplyLanguage()
     RefreshStatusPills()
     RefreshPinnedStrip()
     RefreshCompactBar()
+    Look.Refresh()
     if panels[SETTINGS] then
         panels[SETTINGS]:Refresh()
     end
@@ -1630,8 +1869,24 @@ end
 
 DW.OnLanguageChanged(ApplyLanguage)
 
--- If the character loses access while the window is open, it closes. If it
--- only stops being a member (an alt), the guild tabs disappear.
+-- The guild's name, its emblem and the notice about a /reload follow the
+-- guild the character is in (Core.lua tells when that has changed).
+DW.OnGuildChanged(function()
+    if not window then
+        return
+    end
+    Look.Refresh()
+    RefreshCompactBar()
+    -- The intro greets with the guild's name.
+    if window.intro and window.intro:IsShown() then
+        window.intro:Refresh()
+    end
+end)
+
+-- The window closes if the character loses access while it is open (today
+-- access is never taken back, see Core.lua). When the character only stops
+-- being a member (it left the guild, or joined another), the guild tabs
+-- disappear.
 DW.OnAccessChanged(function(access)
     if not access and window then
         window:Hide()
@@ -1688,7 +1943,7 @@ ShowWindow = function(id)
     if not DW.GuardPersonal() then
         return
     end
-    -- A guild tab asked for on an alt: say why, and do nothing.
+    -- A guild tab asked for on a character that is not a member: say why, and do nothing.
     if id and id ~= SETTINGS and DW.modules[id] and not DW.CanUseModule(id) then
         DW.PrintLocked()
         return

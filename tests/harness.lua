@@ -353,6 +353,40 @@ C_GuildInfo = { GuildRoster = function() rosterRequests = rosterRequests + 1 end
 -- Guild invites sent through the modern API (globals: the main chunk is out of locals).
 guildInvites = {}
 C_GuildInfo.Invite = function(name) guildInvites[#guildInvites + 1] = name end
+-- The guild's emblem (globals, for the same reason). GUILD_TABARD is what the
+-- game knows about the guild's tabard: nil when the guild has made none, as
+-- here, so the addon shows its own logo until a test gives the guild one.
+-- The two functions are Blizzard's (GuildUtil.lua): they fill in three
+-- textures. TABARD_DRAWS counts their calls; TABARD_MODE = "throw" makes them
+-- fail, and "blank" makes them leave the emblem without a picture.
+GUILD_TABARD = nil
+TABARD_DRAWS = { large = 0, small = 0 }
+C_GuildInfo.GetGuildTabardInfo = function(unit)
+    assert(unit == "player", "GetGuildTabardInfo(unit)")
+    if guild.inGuild then return GUILD_TABARD end
+end
+function FAKE_DRAW_TABARD(kind, unit, emblem, background, border)
+    assert(unit == "player" and type(emblem) == "table" and type(background) == "table" and type(border) == "table",
+        "SetGuildTabardTextures(unit, emblem, background, border)")
+    TABARD_DRAWS[kind] = TABARD_DRAWS[kind] + 1
+    if TABARD_MODE == "throw" then error("tabard kaboom") end
+    local info = C_GuildInfo.GetGuildTabardInfo(unit)
+    if info then
+        emblem:SetTexture(kind == "large" and "Interface\\GuildFrame\\GuildEmblemsLG_01" or "Interface\\GuildFrame\\GuildEmblems_01")
+        emblem:SetTexCoord(0, 0.0625, 0, 0.0625)
+        emblem:SetVertexColor(table.unpack(info.emblemColor))
+        background:SetVertexColor(table.unpack(info.backgroundColor))
+        border:SetVertexColor(table.unpack(info.borderColor))
+        if TABARD_MODE == "blank" then emblem.texture = nil end
+    else
+        emblem:SetTexture("Interface\\GuildFrame\\GuildLogo-NoLogo")
+        background:SetVertexColor(0.2245, 0.2088, 0.1794)
+        border:SetVertexColor(0.2, 0.2, 0.2)
+    end
+    if kind == "large" then emblem:SetWidth(emblem:GetHeight() * 7 / 8) end
+end
+function SetLargeGuildTabardTextures(...) return FAKE_DRAW_TABARD("large", ...) end
+function SetSmallGuildTabardTextures(...) return FAKE_DRAW_TABARD("small", ...) end
 -- The game's system texts for a join and for an invite you sent.
 ERR_GUILD_JOIN_S = "%s has joined the guild."
 ERR_GUILD_INVITE_S = "You have invited %s to join your guild."
@@ -895,6 +929,7 @@ function FontString:SetShadowColor(r, g, b, a) assert(type(r) == "number" and ty
 local Texture = setmetatable({}, { __index = Region })
 Texture.__index = Texture
 function Texture:SetTexture(t) assert(t ~= nil, "SetTexture(nil)"); self.texture = t end
+function Texture:GetTexture() return self.texture end
 function Texture:SetColorTexture(r, g, b, a) assert(r and g and b); self.texture = "color"; self.flatColour = { r, g, b, a } end
 function Texture:SetTexCoord(...) assert(select("#", ...) == 4) end
 local BLEND_MODES = { DISABLE = true, BLEND = true, ALPHAKEY = true, ADD = true, MOD = true }
@@ -1282,6 +1317,7 @@ DragonworldDB = {
     },
     minimap = { angle = 90 },
     window = { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 100, y = -200 },
+    admin = { on = true },                                -- logged in with the admin code of versions before 0.28
 }
 
 local ns = {}
@@ -1404,6 +1440,7 @@ check("a failing module is reported by name (English until a language is chosen)
 check("modules after the failing one still load, with their own storage",
     laterLoadedWith ~= nil and laterLoadedWith == DragonworldDB.modules.etter and ns.modules.etter.db == laterLoadedWith)
 check("minimap button is still created after a module failed", DragonworldMinimapButton ~= nil)
+check("the admin login an older version saved is cleared when the saved data is loaded (officers handle suggestions now)", DragonworldDB.admin == nil)
 clearChat()
 fire("PLAYER_LOGIN")
 fire("PLAYER_ENTERING_WORLD")
@@ -1448,12 +1485,15 @@ check("Escape closes it (registered in UISpecialFrames)", UISpecialFrames[1] == 
 check("window background is close to opaque, so things behind it do not show through", win.backdropColor ~= nil and win.backdropColor[4] >= 0.9, win.backdropColor and win.backdropColor[4])
 do
     local point, relTo, _, x, y = win.logo:GetPoint(1)
-    check("guild shield is large and overlaps the top-left corner",
-        win.logo.texture == "Interface\\AddOns\\Dragonworld\\Media\\icon" and point == "TOPLEFT" and relTo == nil and x == 8 and y > 0 and win.logo:GetWidth() == 88,
+    check("the logo is large and overlaps the top-left corner: the addon's shield, in a guild that has made no emblem",
+        win.logo.texture == "Interface\\AddOns\\Dragonworld\\Media\\icon" and point == "TOPLEFT" and relTo == nil and x == 8 and y > 0 and win.logo:GetWidth() == 88
+        and win.logo:IsShown() and not win.emblem.icon:IsShown() and TABARD_DRAWS.large == 0,
         tostring(x) .. "," .. tostring(y))
     local tPoint, tRelTo, tRelPoint = win.title:GetPoint(1)
-    check("guild name in capitals at the top, next to the shield", win.title.text == "DRAGONWORLD" and tPoint == "TOPLEFT" and tRelTo == win.logo and tRelPoint == "TOPRIGHT", win.title.text)
-    check("title uses the decorative font, with a normal font to fall back on", win.title.font ~= nil and win.title.font[1] == "Fonts\\MORPHEUS.TTF" and win.title.fontTemplate == "GameFontNormalHuge")
+    check("the guild's name in capitals at the top, next to the logo (the test guild is called Dragonworld)",
+        win.title.text == "DRAGONWORLD" and tPoint == "TOPLEFT" and tRelTo == win.logo and tRelPoint == "TOPRIGHT", win.title.text)
+    check("title uses the decorative font at its full size, with a normal font to fall back on",
+        win.title.font ~= nil and win.title.font[1] == "Fonts\\MORPHEUS.TTF" and win.title.font[2] == 32 and win.title.fontTemplate == "GameFontNormalHuge")
     check("subtitle under the name (English until a language is chosen)", win.subtitle.text == "GUILD ADDON" and select(2, win.subtitle:GetPoint(1)) == win.title, win.subtitle.text)
     check("window border is tinted gold", win.borderColor ~= nil and win.borderColor[1] > 0.8 and win.borderColor[3] < 0.5)
 end
@@ -5947,59 +5987,50 @@ end)()
         and detail.note.text ~= "nope" and #chat == 0, chatText())
     sugSent()
 
-    -- Admin: log in with a code (only a fingerprint of it is in the addon).
-    -- The code is for Forslag only; officer ranks give no rights here.
-    check("SHA-256 gives the standard answers",
-        ns.Sha256("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        and ns.Sha256("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        and ns.Sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
-        ns.Sha256("abc"))
-    check("the admin fingerprint is salted and repeated (same as computed outside the game)",
-        ns.AdminHash("test-code") == "53ad21b07189dae7b3b20b87546e653ffd92ad5ccb807c76d850b23d81ca4c70" and DragonworldAdminHash == ns.AdminHash)
-    check("the admin code is its own thing again: not the officer check, and no migration that clears it",
-        ns.IsAdmin ~= ns.IsOfficer and ns.MigrateAdmin == nil and ns.IsAdmin() == false)
-    ns.ADMIN_HASH = ns.AdminHash("test-code") -- the tests use a code of their own
+    -- Officers handle the suggestions: the Guild Master and the guild ranks
+    -- at or above the officer limit (Admin.lua). The admin code that versions
+    -- before 0.28 used for this is gone, with everything that belonged to it.
+    do
+        local left = {}
+        for _, name in ipairs({ "IsAdmin", "AdminLogin", "AdminLogout", "ShowAdminLogin", "OnAdminChanged", "AdminHash", "ADMIN_HASH", "Sha256", "MigrateAdmin" }) do
+            if ns[name] ~= nil then left[#left + 1] = name end
+        end
+        for code, strings in pairs(ns.strings) do
+            for key in pairs(strings) do
+                if key:find("^ADM_") or key:find("^SUG_ADMIN") then left[#left + 1] = code .. "." .. key end
+            end
+        end
+        check("nothing of the admin code is left: no functions, no fingerprint, no global for /run, no login window, no button and no texts",
+            #left == 0 and DragonworldAdminHash == nil and DragonworldAdminLogin == nil and p.admin == nil, table.concat(left, ", "))
+        -- (That the admin login in the saved data was cleared at load is checked right after the load, at the top.)
+        DragonworldDB.admin = { on = true }
+        ns.modules.forslag:OnLoad(sugDB()) -- as after a /reload
+        check("an admin login that comes back (an old copy of the saved file) is cleared at the next load", DragonworldDB.admin == nil)
+    end
 
     for _, row in ipairs(sugRows()) do if row.label.text == "DKP-modul" then click(row) end end
-    check("not admin: no buttons for marking suggestions, and an Admin chip at the top right",
-        detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.reopen:IsShown()
-        and p.admin:IsShown() and p.admin.label.text == "Admin" and p.admin:GetPoint(1) == "TOPRIGHT")
-    guild.rankIndex = 1                                  -- an officer by guild rank, not logged in with the code
-    fire("GUILD_ROSTER_UPDATE")
-    flush()
-    check("an officer by guild rank without the code gets no status buttons, and cannot delete someone else's suggestion",
-        ns.IsOfficer() and not ns.IsAdmin() and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.delete:IsShown())
-    guild.rankIndex = nil                                -- back to rank 3
-    fire("GUILD_ROSTER_UPDATE")
-    flush()
-    click(p.admin)
-    local login = DragonworldAdminLogin
-    check("the Admin button opens a login box, with the code shown as dots",
-        login ~= nil and login:IsShown() and login.code.password == true and login.title.text == "Admin" and login.login.label.text == "Logg inn"
-        and login.text.text == ns.strings.nb.ADM_PROMPT)
-    login.code:TypeText("wrong")
-    login.code.scripts.OnEnterPressed(login.code)
-    check("a wrong code says so, and gives nothing", login:IsShown() and login.error.text == "Feil kode." and not ns.IsAdmin() and login.code.text == "")
-    clearChat()
-    login.code:TypeText("test-code")
-    click(login.login)
-    check("the right code logs in as admin, remembered on the account",
-        not login:IsShown() and ns.IsAdmin() and DragonworldDB.admin.on == true and has("Du er logget inn som admin."), chatText())
-    check("as admin: Mark as done and Reject on an open suggestion (but no delete on someone else's)",
-        detail.done:IsShown() and detail.reject:IsShown() and not detail.reopen:IsShown() and not detail.delete:IsShown()
-        and detail.done.label.text == "Merk som utført" and detail.reject.label.text == "Avvis" and p.admin.label.text == "Logg ut admin")
-    fire("GUILD_ROSTER_UPDATE")
-    flush()
-    check("the login stays (nothing clears it any more)", ns.IsAdmin() and DragonworldDB.admin.on == true)
-
     local dkp = sugDB().items[borinID]
+    check("an ordinary member (rank 3) gets no buttons for marking suggestions",
+        not ns.IsOfficer() and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.reopen:IsShown())
+    sugSent()
+    click(detail.done)
+    click(detail.reject)
+    click(detail.reopen)
+    check("...and the hidden buttons do nothing for a member", #sugSent() == 0 and dkp.status == nil and dkp.statusAt == nil)
+    guild.rankIndex = 1                                  -- promoted to officer
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    check("an officer by guild rank gets Mark as done and Reject on an open suggestion (but no delete on someone else's)",
+        ns.IsOfficer() and detail:IsShown() and detail.done:IsShown() and detail.reject:IsShown() and not detail.reopen:IsShown() and not detail.delete:IsShown()
+        and detail.done.label.text == "Merk som utført" and detail.reject.label.text == "Avvis")
+
     sugSent()
     SERVER_NOW = SERVER_NOW + 10
     click(detail.done)
     sent = sugSent()
-    check("Mark as done: the suggestion gets the status, who and when, and the guild is told",
-        dkp.status == "D" and dkp.statusBy == "Tester" and dkp.statusAt == SERVER_NOW
-        and #sent == 1 and sent[1] == table.concat({ "S", borinID, "D", tostring(SERVER_NOW), "Tester" }, "\t"), all(sent))
+    check("Mark as done: the suggestion gets the status, who (the officer's whole name) and when, and the guild is told",
+        dkp.status == "D" and dkp.statusBy == "Tester-Stormrage" and dkp.statusAt == SERVER_NOW
+        and #sent == 1 and sent[1] == table.concat({ "S", borinID, "D", tostring(SERVER_NOW), "Tester-Stormrage" }, "\t"), all(sent))
     check("...and it leaves the open list for the archive", not sugDescribe():find("DKP-modul", 1, true) and p.views.archive.label.text == "Arkiv (1)"
         and p.views.active.label.text == "Åpne", sugDescribe())
 
@@ -6007,44 +6038,163 @@ end)()
     local rows = sugRows()
     check("the archive lists it, with its status", #rows == 1 and rows[1].label.text == "DKP-modul" and rows[1].sub.text:find("Utført", 1, true) ~= nil, sugDescribe())
     click(rows[1])
-    check("...and shows who marked it done and when (no officer badge), in green; as admin it can be reopened, and there is no voting",
+    check("...and shows who marked it done (the name only) and when, in green; an officer can reopen it, and there is no voting",
         detail.status:IsShown() and detail.status.text == "Utført av Tester, " .. date("%d.%m.%Y", SERVER_NOW) and detail.status.color[2] > 0.8
         and detail.reopen:IsShown() and detail.reopen.label.text == "Åpne igjen" and not detail.done:IsShown() and not detail.vote:IsShown(), detail.status.text)
     SERVER_NOW = SERVER_NOW + 10
     click(detail.reopen)
     sent = sugSent()
     check("Reopen puts it back among the open ones",
-        dkp.status == nil and dkp.statusAt == SERVER_NOW and #sent == 1 and sent[1] == table.concat({ "S", borinID, "O", tostring(SERVER_NOW), "Tester" }, "\t")
+        dkp.status == nil and dkp.statusAt == SERVER_NOW and #sent == 1 and sent[1] == table.concat({ "S", borinID, "O", tostring(SERVER_NOW), "Tester-Stormrage" }, "\t")
         and p.views.archive.label.text == "Arkiv (0)", all(sent))
-    check("an empty archive explains itself", p.empty:IsShown() and p.empty.text == ns.strings.nb.SUG_ARCHIVE_EMPTY)
+    check("an empty archive explains itself, and says who handles the suggestions", p.empty:IsShown() and p.empty.text == ns.strings.nb.SUG_ARCHIVE_EMPTY
+        and p.empty.text:find("Guild Master eller en offiser", 1, true) ~= nil, p.empty.text)
     click(p.views.active)
+    guild.rankIndex = nil                                -- back to rank 3
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    for _, row in ipairs(sugRows()) do if row.label.text == "DKP-modul" then click(row) end end
+    check("demoted to an ordinary member again: the buttons are gone", not ns.IsOfficer() and detail:IsShown() and detail.title.text == "DKP-modul"
+        and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.reopen:IsShown())
 
-    -- Statuses from others.
+    -- Statuses from others. A status is taken in only when the one who set it
+    -- is an officer in the member list: Altine is (rank 1); Borin, Cedric and
+    -- Eira are not (rank 3). Who sends the message does not matter. We are an
+    -- ordinary member here ourselves.
     local cedric = sugDB().items[cedricID]
-    sugReceive(table.concat({ "S", cedricID, "R", tostring(SERVER_NOW + 5), "Altine" }, "\t"), "Altine-Stormrage")
-    flush()
-    check("a status from another admin is taken in: rejected, into the archive",
-        cedric.status == "R" and cedric.statusBy == "Altine" and p.views.archive.label.text == "Arkiv (1)")
-    sugReceive(table.concat({ "S", cedricID, "D", tostring(SERVER_NOW + 1), "Borin" }, "\t"), "Borin-Stormrage")
-    sugReceive(table.concat({ "S", cedricID, "X", tostring(SERVER_NOW + 50), "Borin" }, "\t"), "Borin-Stormrage")
-    sugReceive(table.concat({ "S", cedricID, "D", tostring(SERVER_NOW + 5 * 86400), "Borin" }, "\t"), "Borin-Stormrage")
-    sugReceive("S\t" .. cedricID, "Borin-Stormrage")
-    flush()
-    check("an older status, an unknown one, one from the future, or a broken one is ignored", cedric.status == "R" and cedric.statusBy == "Altine")
-    sugReceive(table.concat({ "S", "Dagny-Stormrage:5:1", "D", tostring(SERVER_NOW), "Altine" }, "\t"), "Altine-Stormrage")
-    flush()
-    sent = sugSent()
-    check("a status for a suggestion we lack: kept, and the suggestion asked for",
-        sugDB().items["Dagny-Stormrage:5:1"].stub and sugDB().items["Dagny-Stormrage:5:1"].status == "D" and count(sent, "^G\tDagny%-Stormrage:5:1$") == 1, all(sent))
-
-    -- Someone's list shows they lack the status: they get it.
     local cedricVotes = 0
     for _ in pairs(cedric.votes) do cedricVotes = cedricVotes + 1 end
+    local S1 = SERVER_NOW
+    local function status(id, letter, at, who) return table.concat({ "S", id, letter, tostring(at), who }, "\t") end
+    local function held(id) return sugDB().statusHeld.held[id] and sugDB().statusHeld.held[id].u end
+    sugReceive(status(cedricID, "R", S1 + 1, "Borin-Stormrage"), "Borin-Stormrage")
+    flush()
+    check("a status set by a member who is not an officer is dropped (and held, so it is not asked for again)",
+        cedric.status == nil and cedric.statusAt == nil and p.views.archive.label.text == "Arkiv (0)" and held(cedricID) == S1 + 1)
+    sugReceive(status(cedricID, "R", S1 + 2, "Borin-Stormrage"), "Altine-Stormrage")
+    check("...also when an officer passes it on: the rule is about who set it, not who sent it", cedric.status == nil and held(cedricID) == S1 + 2)
+    sugReceive("S\t" .. cedricID .. "\tR\t" .. (S1 + 3), "Altine-Stormrage")
+    sugReceive(status(cedricID, "R", S1 + 3, ""), "Altine-Stormrage")
+    check("a status that names nobody is dropped", cedric.status == nil and held(cedricID) == S1 + 2)
+    sugReceive(status(cedricID, "R", S1 + 5, "Altine-Stormrage"), "Altine-Stormrage")
+    flush()
+    check("a status set by an officer is taken in: rejected, into the archive (and the held one it covers is forgotten)",
+        cedric.status == "R" and cedric.statusBy == "Altine-Stormrage" and cedric.statusAt == S1 + 5 and p.views.archive.label.text == "Arkiv (1)" and held(cedricID) == nil)
+    sugReceive(status(cedricID, "D", S1 + 6, "Altine-Stormrage"), "Borin-Stormrage")
+    check("a status set by an officer and passed on by an ordinary member is taken in too",
+        cedric.status == "D" and cedric.statusBy == "Altine-Stormrage" and cedric.statusAt == S1 + 6)
+    sugReceive(status(cedricID, "R", S1 + 7, "Altine"), "Eira-Stormrage")
+    check("...also with only the officer's name, the way versions before 0.28 write it", cedric.status == "R" and cedric.statusBy == "Altine" and cedric.statusAt == S1 + 7)
+    clearChat()
+    sugReceive(status(cedricID, "D", S1 + 2, "Altine-Stormrage"), "Altine-Stormrage")
+    sugReceive(status(cedricID, "X", S1 + 50, "Altine-Stormrage"), "Altine-Stormrage")
+    sugReceive(status(cedricID, "D", S1 + 5 * 86400, "Altine-Stormrage"), "Altine-Stormrage")
+    sugReceive(status(cedricID, "D", (S1 + 20) .. ".5", "Altine-Stormrage"), "Altine-Stormrage")
+    sugReceive(status(cedricID, "D", "-5", "Altine-Stormrage"), "Altine-Stormrage")
+    sugReceive(status(cedricID, "D", "soon", "Altine-Stormrage"), "Altine-Stormrage")
+    sugReceive(status(cedricID, "D", S1 + 20, ("A"):rep(61)), "Altine-Stormrage")
+    sugReceive("S\t" .. cedricID, "Altine-Stormrage")
+    flush()
+    check("an older status, an unknown one, one from the future, one with a broken time or a too long name, or a broken message is ignored, also from an officer",
+        cedric.status == "R" and cedric.statusBy == "Altine" and cedric.statusAt == S1 + 7 and held(cedricID) == nil and #chat == 0, chatText())
+
+    -- Not known yet: the one who set it is not in the member list we have.
+    -- The status waits while a fresh member list is asked for.
+    flush()
+    sugSent()
+    local pendingBefore, requestsBefore = ns.PendingOfficerChecks(), rosterRequests
+    sugReceive(status(cedricID, "D", S1 + 10, "Ghost-Stormrage"), "Borin-Stormrage")
+    check("a status set by someone the member list does not have waits: not taken in, a fresh list is asked for, and it is held meanwhile",
+        cedric.status == "R" and ns.PendingOfficerChecks() == pendingBefore + 1 and rosterRequests == requestsBefore + 1 and held(cedricID) == S1 + 10,
+        ns.PendingOfficerChecks() - pendingBefore)
+    sugReceive(status(cedricID, "D", S1 + 10, "Ghost-Stormrage"), "Borin-Stormrage")
+    check("...the same one again from the same member is still one waiting check", ns.PendingOfficerChecks() == pendingBefore + 1)
+    clock = clock + 200
+    flush()
+    check("...and when the member list still does not have them after the wait, it is dropped",
+        cedric.status == "R" and cedric.statusBy == "Altine" and ns.PendingOfficerChecks() == pendingBefore and held(cedricID) == S1 + 10)
+    -- (That it is taken in when the member list turns out to have them as an
+    -- officer is checked in the officers section further down, where the
+    -- roster gets new members.)
+
+    -- A held status counts as one we have.
+    local function helloEntry(id)
+        for _, entry in ipairs(ns.ForslagHelloEntries()) do
+            if entry:sub(1, #id + 1) == id .. "," then return entry end
+        end
+    end
+    check("a held status stands in our own list as the newest we have", helloEntry(cedricID) == table.concat({ cedricID, cedric.updated, cedricVotes, S1 + 10 }, ","),
+        helloEntry(cedricID))
+    sugSent()
+    sugReceive("H\t" .. table.concat({ cedricID, cedric.updated, cedricVotes, S1 + 10 }, ","), "Dagny-Stormrage")
+    flush()
+    sent = sugSent()
+    check("...and is not asked for when someone's list has that very status (their copy would be refused again)", #sent == 0, all(sent))
+    sugReceive("H\t" .. table.concat({ cedricID, cedric.updated, cedricVotes, S1 + 12 }, ","), "Dagny-Stormrage")
+    flush()
+    sent = sugSent()
+    check("...but a newer one is asked for", #sent == 1 and sent[1] == "G\t" .. cedricID, all(sent))
+    sugReceive(status(cedricID, "D", S1 + 3000, "Borin-Stormrage"), "Borin-Stormrage")
+    check("a refused status dated well ahead of the clock is not held (it would stand in our list as newer than real changes)",
+        cedric.status == "R" and held(cedricID) == S1 + 10)
+    sugReceive("Q", "Dagny-Stormrage")
+    flush()
+    sugSent()
+
+    sugReceive(status("Dagny-Stormrage:5:1", "D", SERVER_NOW, "Altine-Stormrage"), "Altine-Stormrage")
+    sugReceive(status("Dagny-Stormrage:6:1", "D", SERVER_NOW, "Borin-Stormrage"), "Borin-Stormrage")
+    flush()
+    sent = sugSent()
+    check("an officer's status for a suggestion we lack: kept, and the suggestion asked for",
+        sugDB().items["Dagny-Stormrage:5:1"].stub and sugDB().items["Dagny-Stormrage:5:1"].status == "D" and count(sent, "^G\tDagny%-Stormrage:5:1$") == 1, all(sent))
+    check("...a refused one for a suggestion we lack leaves nothing behind but the held mark",
+        sugDB().items["Dagny-Stormrage:6:1"] == nil and held("Dagny-Stormrage:6:1") == SERVER_NOW and count(sent, "Dagny%-Stormrage:6:1") == 0, all(sent))
+
+    -- Every member passes on the statuses they have: someone's list shows
+    -- they lack the status, and they get it from us, an ordinary member.
     sugReceive("H\t" .. cedricID .. "," .. cedric.updated .. "," .. cedricVotes .. ",0", "Eira-Stormrage")
     sugReceive("Q", "Eira-Stormrage")
     flush()
     sent = sugSent()
-    check("someone whose list lacks the status gets it", count(sent, "^S\t" .. cedricID:gsub("%-", "%%-") .. "\tR\t") == 1, all(sent))
+    check("someone whose list lacks the status gets it from us, as the officer set it (never the held one)",
+        count(sent, "^S\t" .. cedricID:gsub("%-", "%%-") .. "\t") == 1 and count(sent, "^" .. status(cedricID, "R", S1 + 7, "Altine"):gsub("%-", "%%-") .. "$") == 1, all(sent))
+    sugReceive("G\t" .. cedricID, "Eira-Stormrage")
+    sugReceive(status(cedricID, "R", S1 + 7, "Altine"), "Borin-Stormrage")
+    flush()
+    sent = sugSent()
+    check("when another member has just sent the very status we have, we do not send it too", count(sent, "^F\t") == 1 and count(sent, "^S\t") == 0, all(sent))
+    sugReceive("G\t" .. cedricID, "Eira-Stormrage")
+    sugReceive(status(cedricID, "D", S1 + 7, "Mallory"), "Mallory-Stormrage")
+    flush()
+    sent = sugSent()
+    check("...but another status with the same time does not keep ours back", count(sent, "^S\t") == 1 and cedric.status == "R", all(sent))
+
+    -- Statuses already saved stay as they are, whoever set them.
+    dkp.status, dkp.statusAt, dkp.statusBy = "D", S1 + 8, "Borin"
+    ns.modules.forslag:OnLoad(sugDB()) -- as after a /reload
+    click(p.views.archive)
+    rows = sugRows()
+    check("a saved status set by someone who is not an officer is kept as it is after a reload, and shown",
+        dkp.status == "D" and dkp.statusBy == "Borin" and #rows == 2 and rows[1].label.text == "DKP-modul" and p.views.archive.label.text == "Arkiv (2)", sugDescribe())
+    dkp.status, dkp.statusAt, dkp.statusBy = nil, SERVER_NOW, "Tester-Stormrage"
+    click(p.views.active)
+
+    -- The Home page tells you when one of your own suggestions was handled.
+    do
+        local section, line
+        for _, candidate in ipairs(ns.HOME_SECTIONS) do
+            if candidate.id == "suggestions" then section = candidate end
+        end
+        local id = "Tester-Stormrage:" .. (S1 - 500) .. ":9"
+        sugDB().items[id] = { id = id, author = "Tester-Stormrage", kind = "N", module = "", title = "Egen idé", note = "", updated = S1 - 500, votes = {},
+            status = "D", statusAt = S1, statusBy = "Altine-Stormrage" }
+        for _, candidate in ipairs(section.Lines({ since = S1 - 100, now = S1 })) do
+            if candidate.id == id then line = candidate end
+        end
+        check("the Home page names the officer who handled your suggestion, by name only",
+            line ~= nil and line.text == ns.strings.nb.HOME_SUG_STATUS:format("Egen idé", "Utført", "Altine"), line and line.text)
+        sugDB().items[id] = nil
+    end
 
     -- Only the writer can delete a suggestion; officers cannot.
     local deletion = table.concat({ "F", cedricID, tostring(cedric.updated + 100), "1", "N", "", "0", "" }, "\t")
@@ -6058,17 +6208,29 @@ end)()
     check("...from the writer it is taken in, a 9th field or not", cedric.deleted == true)
     sugSent()
 
-    clearChat()
-    click(p.admin)
-    check("Log out admin: no more admin buttons", not ns.IsAdmin() and DragonworldDB.admin == nil and p.admin.label.text == "Admin"
-        and has("Du er logget ut som admin."), chatText())
+    -- The Guild Master is an officer too.
     for _, row in ipairs(sugRows()) do if row.label.text == "DKP-modul" then click(row) end end
-    check("...and the DKP suggestion shows no status buttons", detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown())
-    click(p.modes.polls)
-    check("the Admin chip is only on the suggestions", not p.admin:IsShown())
-    click(p.modes.suggestions)
-    check("...and back again", p.admin:IsShown())
-    ns.ADMIN_HASH = nil
+    guild.rankIndex = 0
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    check("the Guild Master gets the buttons too", ns.IsGuildMaster() and detail:IsShown() and detail.title.text == "DKP-modul"
+        and detail.done:IsShown() and detail.reject:IsShown())
+    sugReceive(status(borinID, "R", SERVER_NOW + 30, "Borin-Stormrage"), "Borin-Stormrage")   -- refused, and held
+    sugSent()
+    click(detail.done)
+    sent = sugSent()
+    check("a status an officer sets is newer than one held for the suggestion, and the held one is forgotten",
+        dkp.status == "D" and dkp.statusAt == SERVER_NOW + 31 and held(borinID) == nil
+        and #sent == 1 and sent[1] == status(borinID, "D", SERVER_NOW + 31, "Tester-Stormrage"), all(sent))
+    click(p.views.archive)
+    for _, row in ipairs(sugRows()) do if row.label.text == "DKP-modul" then click(row) end end
+    click(detail.reopen)
+    click(p.views.active)
+    for _, row in ipairs(sugRows()) do if row.label.text == "DKP-modul" then click(row) end end
+    guild.rankIndex = nil                                -- back to rank 3
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    check("...and as a member again, not", not ns.IsOfficer() and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown())
     sugSent()
     clearChat()
 
@@ -8193,33 +8355,42 @@ local function setGuild(name)
     guild.name = name
     fire("PLAYER_GUILD_UPDATE", "player")
 end
--- Earlier tests logged in other characters while in the guild. Here the
--- account has only this character, so leaving the guild locks everything.
+-- A guild is a "place" with its own guild data (Core.lua). The data in use
+-- this session is Dragonworld's; another guild's comes into use at a /reload.
 DragonworldDB.memberCharacters = { ["Tester-Stormrage"] = 1 }
-check("a member of Dragonworld sees everything", ns.IsMember() and win:IsShown() and mm:IsShown())
+check("a member of Dragonworld sees everything", ns.IsMember() and win:IsShown() and mm:IsShown() and ns.GuildName() == "Dragonworld"
+    and ns.NeedsReload() == nil and DragonworldDB.places[DragonworldDB.livePlace].name == "Dragonworld")
 
+clearChat()
 setGuild("Other Guild")
-check("in another guild: the window closes and the minimap button disappears", not ns.IsMember() and not win:IsShown() and not mm:IsShown())
-check("...there are no lines in tooltips", verdict(5) == nil)
+check("in another guild than the one whose data is in use: not a member, and told to /reload",
+    not ns.IsMember() and ns.NeedsReload() == "Other Guild" and ns.GuildName() == "Other Guild"
+    and has("Du er nå i guilden Other Guild") and has("/reload"), chatText())
+check("...the window and the minimap button stay: the personal tabs work in every guild", ns.HasAccess() and win:IsShown() and mm:IsShown())
+check("...and so do the lines in tooltips", verdict(5) ~= nil)
+check("...the guild that was in use keeps its data, and the new one waits with none",
+    DragonworldDB.places[DragonworldDB.livePlace].name == "Dragonworld" and (function()
+        for _, place in pairs(DragonworldDB.places) do
+            if place.name == "Other Guild" then return place.id ~= DragonworldDB.livePlace and place.data == nil end
+        end
+    end)() == true)
 clearChat()
-dw("")
-check("...and /dw explains why, in the chosen language, naming the guild the character is in",
-    has("bare for medlemmer av guilden Dragonworld") and has("i guilden Other Guild") and not win:IsShown(), chatText())
+dw("events")
+check("...a guild tab is refused, with the reason, in the chosen language",
+    has("Du er nå i guilden Other Guild") and has("/reload"), chatText())
 clearChat()
-kast("")
-check("...the module commands are locked as well", has("bare for medlemmer av guilden Dragonworld") and not win:IsShown(), chatText())
 kast("merk " .. link(4))
-check("...including the ones that change something", saved().marks[4] == nil)
+check("...the commands of a personal tab work as before", saved().marks[4] ~= nil and not has("/reload"), chatText())
+kast("fjern " .. link(4))
 
 do
-    local keysBefore = keysOf("ACTIONBUTTON1")
     flush()
     BAGS[0][1] = 20
     fire("BAG_UPDATE_DELAYED")
     flush()
     activeSpec = (activeSpec == 1) and 2 or 1
     fire(ATGC, activeSpec, 0)
-    check("while locked, materials are not recorded and keybinds are not switched", me.bags[20] == nil and keysOf("ACTIONBUTTON1") == keysBefore)
+    check("...and materials are still recorded", me.bags[20] == 1)
 end
 
 setGuild("Dragonworld Reborn")
@@ -8264,12 +8435,16 @@ end)()
 
 setGuild(nil)
 clearChat()
-dw("")
-check("a character with no guild is told so", has("ikke i en guild"), chatText())
+dw("events")
+check("a character with no guild is told so, and what works without one",
+    has("ikke i en guild") and has("De personlige fanene") and ns.GuildName() == nil and ns.NeedsReload() == nil, chatText())
 guild.inGuild = true
 guild.name = nil
 fire("GUILD_ROSTER_UPDATE")
-check("a guild whose name has not loaded yet does not unlock anything", not ns.IsMember() and not mm:IsShown())
+clearChat()
+dw("events")
+check("a guild whose name has not loaded yet does not unlock the guild tabs, and says the game is not ready",
+    not ns.IsMember() and mm:IsShown() and has("Spillet har ikke sagt hvilken guild"), chatText())
 
 setGuild("Dragonworld")
 check("joining Dragonworld unlocks: the button and the tooltips are back", ns.IsMember() and mm:IsShown() and verdict(5) == "Kan trolig kastes", (verdict(5)))
@@ -8302,6 +8477,7 @@ ns.SetMinimapButtonShown(true)
 
     local sentBefore = #wire
     clearChat()
+    win:Hide()
     dw("")
     local shown = {}
     for _, chip in ipairs(chipOrder) do
@@ -8318,11 +8494,11 @@ ns.SetMinimapButtonShown(true)
 
     clearChat()
     dw("roster")
-    check("a guild tab is refused, and the alt is told why and what works",
-        matPanel:IsVisible() and has("bare for medlemmer av guilden Dragonworld") and has("Karakteren din Mainy er i guilden"), chatText())
+    check("a guild tab is refused, and the character is told why and what works",
+        matPanel:IsVisible() and has("ikke i en guild") and has("De personlige fanene"), chatText())
     clearChat()
     ns.OpenModule("events")
-    check("...also when opened from elsewhere", matPanel:IsVisible() and has("Karakteren din Mainy"), chatText())
+    check("...also when opened from elsewhere", matPanel:IsVisible() and has("De personlige fanene"), chatText())
 
     BAGS[0][1] = 20
     fire("BAG_UPDATE_DELAYED")
@@ -8382,7 +8558,7 @@ ns.SetMinimapButtonShown(true)
 
     DragonworldDB.memberCharacters["Mainy-Stormrage"] = nil
     fire("PLAYER_GUILD_UPDATE", "player")
-    check("with no character left in the guild, the window closes and the button goes", not ns.HasAccess() and not win:IsShown() and not mm:IsShown())
+    check("with no character of the account in that guild, the personal tabs still work", ns.HasAccess() and win:IsShown() and mm:IsShown())
 
     BAGS[0][1] = false
     setGuild("Dragonworld")
@@ -9882,7 +10058,7 @@ end)()
     clearChat()
     check("compact: on an alt outside the guild a guild tab is refused as before, with the explanation",
         ns.OpenCompact("dungeons", lfg, 43) == false and not win:IsShown() and not ns.IsCompact()
-        and has(ns.L.LOCKED:format(ns.GUILD_NAME)) and has("Mainy"), chatText())
+        and has(ns.L.PLACE_RELOAD:format("Other Guild")), chatText())
     check("compact: ...and its shortcut is not there, while a personal tab still opens as a pane",
         not dgTab:IsShown() and matTab:IsShown() and ns.OpenCompact("materialer", pf, 43) == true and ns.IsCompact() and shownOf(chipByID) == 0)
     click(bar.full)
@@ -10144,7 +10320,7 @@ end)()
     check("a new member is remembered with no milestone, as a join (seen in the roster, so not exact) with the welcome banner",
         achDB().levels["name:annaberg"] == 32 and achDB().feed["name:annaberg:L40"] == nil and achDB().feed["name:annaberg:J"] ~= nil
         and achDB().feed["name:annaberg:J"].exact == false and achDB().feed["Player-1-AnnaBerg:J"] == nil
-        and banner:IsShown() and banner.title.text == nb.WEL_BANNER and banner.text.text == nb.WEL_BANNER_TEXT:format("|cfff58cbaAnna Berg|r"), banner.text.text)
+        and banner:IsShown() and banner.title.text == nb.WEL_BANNER and banner.text.text == nb.WEL_BANNER_TEXT:format("Dragonworld","|cfff58cbaAnna Berg|r"), banner.text.text)
     click(banner.close)
     flush()
     local cedricLevel = ROSTER[4][4]
@@ -10322,7 +10498,7 @@ end)()
     sys("Nykomling has joined the guild.")
     local nyEntry = achDB().feed["name:nykomling:J"]
     check("a join in the system message gives the gold banner: NEW MEMBER!, the welcome and a Welcome! button, no second button",
-        banner:IsShown() and banner.title.text == nb.WEL_BANNER and banner.text.text == nb.WEL_BANNER_TEXT:format("Nykomling")
+        banner:IsShown() and banner.title.text == nb.WEL_BANNER and banner.text.text == nb.WEL_BANNER_TEXT:format("Dragonworld","Nykomling")
         and banner.button.label.text == nb.WEL_BUTTON and banner.button:IsEnabled() and not banner.button2:IsShown(), banner.text.text)
     check("...it goes into the list as an exact join, and a fresh roster is asked for",
         nyEntry ~= nil and nyEntry.kind == "J" and nyEntry.exact == true and nyEntry.name == "Nykomling" and rosterRequests > requestsBefore)
@@ -10353,7 +10529,7 @@ end)()
     addMember({ "Fargelos-Stormrage", "Member", 3, 1, "Mage", "", "", "", true, 0, "MAGE", guid = "Player-1-Fargelos" })
     rosterRead()
     check("a welcome banner still up is written again in the class colour once the roster knows the class",
-        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("|cff40c7ebFargelos|r") and achDB().feed["Player-1-Fargelos:J"] ~= nil, banner.text.text)
+        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("Dragonworld","|cff40c7ebFargelos|r") and achDB().feed["Player-1-Fargelos:J"] ~= nil, banner.text.text)
     click(banner.close)
     flush()
 
@@ -10363,14 +10539,14 @@ end)()
         guildInvites[#guildInvites] == "Rekrutt" and achDB().invites.rekrutt == SERVER_NOW)
     sys("Rekrutt has joined the guild.")
     check("the inviter's banner says so and has a second button to send the addon link",
-        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("Rekrutt") .. "\n" .. nb.WEL_BANNER_INVITER
+        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("Dragonworld","Rekrutt") .. "\n" .. nb.WEL_BANNER_INVITER
         and banner.button2:IsShown() and banner.button2.label.text == nb.WEL_SEND_LINK and banner.button2:IsEnabled()
         and achDB().feed["name:rekrutt:J"].invited == true and achDB().invites.rekrutt == nil, banner.text.text)
     chatBefore = #guildChat
     click(banner.button2)
     check("Send addon link whispers the short address, then reads Link sent and greys out, and the banner stays",
         #guildChat == chatBefore + 1 and lastChat().chatType == "WHISPER" and lastChat().target == "Rekrutt"
-        and lastChat().text == nb.WEL_LINK_WHISPER:format(PAGE) and banner:IsShown()
+        and lastChat().text == nb.WEL_LINK_WHISPER:format("Dragonworld", PAGE) and banner:IsShown()
         and banner.button2.label.text == nb.WEL_LINK_SENT and not banner.button2:IsEnabled() and achDB().feed["name:rekrutt:J"].linkSent == true, lastChat().text)
     click(banner.button)
     check("...and Welcome! then greets and closes it", not banner:IsShown() and lastChat().text == nb.WEL_CHAT_2:format("Rekrutt") and lastChat().chatType == "GUILD")
@@ -10471,7 +10647,7 @@ end)()
     click(inviterRow.link)
     inviterRow = feedRow("name:inviterte:J")
     check("...it whispers the address, then hides",
-        #guildChat == chatBefore + 1 and lastChat().chatType == "WHISPER" and lastChat().target == "Inviterte" and lastChat().text == nb.WEL_LINK_WHISPER:format(PAGE)
+        #guildChat == chatBefore + 1 and lastChat().chatType == "WHISPER" and lastChat().target == "Inviterte" and lastChat().text == nb.WEL_LINK_WHISPER:format("Dragonworld", PAGE)
         and not inviterRow.link:IsShown())
     check("a join seen only in the roster has Welcome! only while the member is online",
         feedRow("Player-1-Rosterny:J").gratz:IsShown() and not feedRow("Player-1-Borte:J").gratz:IsShown())
@@ -10493,7 +10669,7 @@ end)()
     SERVER_NOW = SERVER_NOW + 90000
     sys("Gammel has joined the guild.")
     check("someone who joins again after more than a day gets a new banner, and can be welcomed again",
-        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("Gammel") and achDB().feed["name:gammel:J"].gratz == nil
+        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("Dragonworld","Gammel") and achDB().feed["name:gammel:J"].gratz == nil
         and achDB().feed["name:gammel:J"].time == SERVER_NOW)
     SERVER_NOW = savedServerNow
     click(banner.close)
@@ -10529,7 +10705,7 @@ end)()
     chatBefore = #guildChat
     dw("achievements welcome")
     check("/dw achievements welcome shows the inviter's banner with your name and both buttons",
-        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("|cfff58cbaTester|r") .. "\n" .. nb.WEL_BANNER_INVITER and banner.button2:IsShown(), banner.text.text)
+        banner:IsShown() and banner.text.text == nb.WEL_BANNER_TEXT:format("Dragonworld","|cfff58cbaTester|r") .. "\n" .. nb.WEL_BANNER_INVITER and banner.button2:IsShown(), banner.text.text)
     click(banner.button)
     click(banner.button2)
     check("...whose buttons send nothing", not banner:IsShown() and #guildChat == chatBefore)
@@ -10551,14 +10727,16 @@ end)()
     local fits, bad = true, {}
     for _, language in ipairs(ns.LANGUAGES) do
         local s = ns.strings[language.code]
-        local whisper = s.WEL_LINK_WHISPER:format(PAGE)
+        -- With the longest guild name the game allows (24 letters).
+        local whisper = s.WEL_LINK_WHISPER:format(("G"):rep(24), PAGE)
         if #whisper > 255 or whisper:find("|", 1, true) then fits = false; bad[#bad + 1] = language.code .. " whisper " .. #whisper end
         for n = 1, 3 do
-            local greeting = s["WEL_CHAT_" .. n]:format(("x"):rep(40))
+            local greeting = s["WEL_CHAT_" .. n]:format(("x"):rep(40), ("G"):rep(24))
             if #greeting > 255 or greeting:find("|", 1, true) then fits = false; bad[#bad + 1] = language.code .. " greeting " .. n end
         end
     end
-    check("in every language the link whisper and the greetings fit in one chat message, without '|'", fits, table.concat(bad, ", "))
+    check("in every language the link whisper and the greetings fit in one chat message, without '|', also in a guild with a long name",
+        fits, table.concat(bad, ", "))
 
     -- 18. /dw debug, someone outside the guild, secret text.
     clearChat()
@@ -11590,8 +11768,8 @@ end)()
     check("rank 0 is an officer and the Guild Master", ns.MyRankIndex() == 0 and ns.IsOfficer() and ns.IsGuildMaster())
     guild.rankIndex = 1
     rebuild()
-    check("rank 1 (inside the default limit) is an officer, not the Guild Master, and not admin (that is the code, Forslag only)",
-        ns.OfficerLimit() == 1 and ns.IsOfficer() and not ns.IsGuildMaster() and ns.IsAdmin() == false)
+    check("rank 1 (inside the default limit) is an officer, not the Guild Master",
+        ns.OfficerLimit() == 1 and ns.IsOfficer() and not ns.IsGuildMaster())
     guild.rankIndex = nil
     rebuild()
     check("rank 3 is neither", ns.MyRankIndex() == 3 and not ns.IsOfficer() and not ns.IsGuildMaster())
@@ -11637,7 +11815,8 @@ end)()
     check("rank names come from the game, and the number of ranks", ns.RankName(1) == "Officer" and ns.RankName(0) == "Guild Master" and ns.NumRanks() == 5)
     check("the officers list: Altine only (Tester's own rank is 3 here)", #ns.Officers() == 1 and ns.Officers()[1].name == "Altine" and ns.Officers()[1].rankIndex == 1)
 
-    -- 4. Officer ranks give no rights in Forslag (that is the admin code).
+    -- 4. Officers handle the suggestions (Forslag): they get the status
+    -- buttons, and a status is taken in only when an officer set it.
     local T = SERVER_NOW
     local borinA = "Borin-Stormrage:" .. T .. ":61"
     local cedricB = "Cedric-Stormrage:" .. T .. ":62"
@@ -11655,27 +11834,45 @@ end)()
         return false
     end
     flush()
-    check("not an officer: no Done/Reject buttons and no delete on someone else's suggestion; the Admin chip is there",
+    check("not an officer: no Done/Reject buttons and no delete on someone else's suggestion (and no Admin chip any more)",
         pick("Officer test A") and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.delete:IsShown()
-        and p.admin:IsShown())
+        and p.admin == nil)
     guild.rankIndex = 1
     rebuild()
-    check("promoted to rank 1 and the roster read again: still no status buttons and no delete on Borin's suggestion",
-        ns.IsOfficer() and not ns.IsAdmin() and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.delete:IsShown())
+    check("promoted to rank 1 and the roster read again: the status buttons are there, but still no delete on Borin's suggestion",
+        ns.IsOfficer() and detail:IsShown() and detail.done:IsShown() and detail.reject:IsShown() and not detail.reopen:IsShown() and not detail.delete:IsShown())
     sentNow(SUG)
-    click(detail.done)
     click(detail.delete)
     local sent = sentNow(SUG)
-    check("...and the hidden buttons do nothing for an officer without the code", #sent == 0 and sugDB().items[borinA].status == nil
+    check("...the hidden Delete does nothing for an officer", #sent == 0 and sugDB().items[borinA].status == nil
         and not sugDB().items[borinA].deleted, all(sent))
+    click(detail.reject)
+    sent = sentNow(SUG)
+    check("...and Reject sets the status in the officer's own name and tells the guild",
+        #sent == 1 and sent[1] == table.concat({ "S", borinA, "R", tostring(T), "Tester-Stormrage" }, "\t")
+        and sugDB().items[borinA].status == "R" and sugDB().items[borinA].statusBy == "Tester-Stormrage", all(sent))
 
-    -- 8. Deleting suggestions: only the writer, officers or not.
+    -- 8. Deleting suggestions: only the writer, officers or not. A status:
+    -- only one set by an officer, whoever passes it on.
+    local function heldStatus(id) return sugDB().statusHeld.held[id] and sugDB().statusHeld.held[id].u end
     sugReceive("F\t" .. cedricB .. "\t" .. (T + 1) .. "\t1\tN\t\t0\t\tAltine-Stormrage", "Altine-Stormrage")
     check("a deletion of Cedric's suggestion sent by Altine (an officer, named in a 9th field) is not taken in",
         not sugDB().items[cedricB].deleted and sugDB().held == nil)
-    sugReceive(table.concat({ "S", cedricB, "D", tostring(T + 2), "Altine" }, "\t"), "Borin-Stormrage")
-    check("a status is taken in as before officer ranks, from whoever sends it (the admin's own client is the lock)",
-        sugDB().items[cedricB].status == "D" and sugDB().items[cedricB].statusBy == "Altine")
+    sugReceive(table.concat({ "S", cedricB, "D", tostring(T + 2), "Altine-Stormrage" }, "\t"), "Borin-Stormrage")
+    check("a status set by Altine (an officer) is taken in when Borin (rank 3) passes it on",
+        sugDB().items[cedricB].status == "D" and sugDB().items[cedricB].statusBy == "Altine-Stormrage" and heldStatus(cedricB) == nil)
+    sugReceive(table.concat({ "S", cedricB, "R", tostring(T + 3), "Borin-Stormrage" }, "\t"), "Altine-Stormrage")
+    check("...one set by Borin is not, also when Altine passes it on; it is held",
+        sugDB().items[cedricB].status == "D" and sugDB().items[cedricB].statusAt == T + 2 and heldStatus(cedricB) == T + 3)
+    for _, row in ipairs(ROSTER) do if row[1] == "Borin-Stormrage" then row[3] = 1 end end
+    rebuild()
+    check("...until the officers change: with Borin promoted, the held status is tried again and taken in",
+        ns.IsOfficerKey("Borin-Stormrage") == true and sugDB().items[cedricB].status == "R" and sugDB().items[cedricB].statusBy == "Borin-Stormrage"
+        and sugDB().items[cedricB].statusAt == T + 3 and heldStatus(cedricB) == nil)
+    for _, row in ipairs(ROSTER) do if row[1] == "Borin-Stormrage" then row[3] = 3 end end
+    rebuild()
+    check("...and it stays when Borin is a member again: saved statuses are not checked again",
+        ns.IsOfficerKey("Borin-Stormrage") == false and sugDB().items[cedricB].status == "R" and sugDB().items[cedricB].statusBy == "Borin-Stormrage")
     sugReceive("F\t" .. dagnyE .. "\t" .. (T + 1) .. "\t1\tN\t\t0\t", "Dagny-Stormrage")
     check("the author's own deletion is taken in", sugDB().items[dagnyE].deleted == true)
     sugReceive(table.concat({ "F", dagnyE, T + 5, "0", "N", "", "0", "Back again" }, "\t"), "Dagny-Stormrage")
@@ -11713,10 +11910,18 @@ end)()
     check("one from Frida, not in the roster yet, waits", act("t:7", "Frida-Stormrage", "Frida", nil) == nil and ns.PendingOfficerChecks() == pendingBefore + 1)
     check("...and the same relayed by Borin (refused) does not cancel Frida's own check",
         act("t:7", "Borin-Stormrage", "Frida", nil) == false and ns.PendingOfficerChecks() == pendingBefore + 1)
+    -- A suggestion status set by Frida (not known yet), passed on by Borin (a
+    -- member): it waits for the member list too, held meanwhile.
+    sugReceive(table.concat({ "S", borinA, "O", tostring(T + 20), "Frida-Stormrage" }, "\t"), "Borin-Stormrage")
+    check("a suggestion status set by Frida waits too: not taken in yet",
+        sugDB().items[borinA].status == "R" and ns.PendingOfficerChecks() == pendingBefore + 2 and heldStatus(borinA) == T + 20)
     ROSTER[#ROSTER + 1] = { "Frida-Stormrage", "Officer", 1, 50, "Priest", "Darnassus", "", "", true, 0, "PRIEST", guid = "Player-1-Frida" }
     rebuild()
     check("...and is trusted once the roster shows her as an officer", actedCount("t:7=true") == 1 and actedCount("t:7=false") == 1
         and ns.PendingOfficerChecks() == pendingBefore, table.concat(acted, ","))
+    check("...and so is the status she set, which a member passed on: the suggestion is open again",
+        sugDB().items[borinA].status == nil and sugDB().items[borinA].statusBy == "Frida-Stormrage" and sugDB().items[borinA].statusAt == T + 20
+        and heldStatus(borinA) == nil)
     rosterRemove("Frida-Stormrage")
     rebuild()
     clock = clock + 200
@@ -11825,12 +12030,15 @@ end)()
     rebuild()
     check("limit restored to the default", ns.OfficerLimit() == 1)
 
-    -- 7. The admin code is separate from officer ranks, and its saved login is kept.
-    DragonworldDB.admin = { on = true }
+    -- 7. The admin code of versions before 0.28 is gone: the guild rank is
+    -- the only thing that counts. (More in the Forslag section.)
+    DragonworldDB.admin = { on = true }                  -- as if an old saved file came back
     rebuild()
-    check("a saved admin login counts, whatever the rank, and nothing clears it",
-        ns.IsAdmin() and not ns.IsOfficer() and DragonworldDB.admin.on == true and ns.MigrateAdmin == nil
-        and type(ns.ShowAdminLogin) == "function" and type(ns.OnAdminChanged) == "function" and DragonworldAdminLogin ~= nil)
+    click(p.views.archive)
+    check("a saved admin login gives nothing: a member (rank 3 here) sees no buttons on an open or an archived suggestion",
+        not ns.IsOfficer() and ns.IsAdmin == nil and ns.ShowAdminLogin == nil and DragonworldAdminLogin == nil
+        and pick("Officer test B") and detail:IsShown() and detail.status:IsShown() and not detail.reopen:IsShown() and not detail.done:IsShown())
+    click(p.views.active)
     DragonworldDB.admin = nil
 
     -- 9. Deleting guild events as an officer.
@@ -11903,8 +12111,8 @@ end)()
     -- 11. /dw debug.
     clearChat()
     dw("debug")
-    check("/dw debug has an [offiserer] part with the rank and the limit, and the admin code login on its own line", has("[offiserer]") and has("offiser: ja")
-        and has("grense: standard 1") and has("admin: false"), chatText())
+    check("/dw debug has an [offiserer] part with the rank and the limit, and no line about the admin code any more", has("[offiserer]") and has("offiser: ja")
+        and has("grense: standard 1") and has("holdt: ") and not has("[admin]") and not has("admin:"), chatText())
     clearChat()
 
     -- Leave things as the remaining tests expect.
@@ -13942,7 +14150,7 @@ end)()
     setGuild("Other Guild")
     clearChat()
     dw("craft mana")
-    check("...not a member: locked, and nothing opens", has(E.LOCKED:format("Dragonworld")) and not o:IsShown(), chatText())
+    check("...not a member: locked, and nothing opens", has(ns.L.PLACE_RELOAD:format("Other Guild")) and not o:IsShown(), chatText())
     check("...and no tooltip line", tipLine(7) == nil)
     setGuild("Dragonworld")
     flush()
@@ -17640,9 +17848,8 @@ end
         fire("PLAYER_GUILD_UPDATE", "player")
         clearChat()
         dw("tactics")
-        check("tactics tab: a character with nobody in the guild is told the addon is for members, and nothing opens",
-            not ns.HasAccess() and not win:IsShown() and has("bare for medlemmer av guilden Dragonworld") and T.OpenEditor() == false and T.ResumeEditor() == false
-            and (DragonworldTacticsEditor == nil or not DragonworldTacticsEditor:IsShown()), chatText())
+        check("tactics tab: a character with nobody of the account in that guild has the tab too",
+            ns.HasAccess() and tab:IsVisible() and chipByID.tactics.selected and not has("/reload") and not has("ikke i en guild"), chatText())
         setGuild("Dragonworld")
         flush()
         clearChat()
@@ -18281,13 +18488,13 @@ end)()
     press(d.discard)
     check("tactics tab: ...and a second click throws the draft away and closes the editor", db().draft == nil and not ed:IsShown() and tabRow("draft") == nil and plans() == 1)
 
-    -- Losing access closes it.
+    -- Another guild takes nothing away: the tactics are the player's own.
     do
         press(d.edit)
         ed.nameBox:TypeText("To tanks, endret")
         DragonworldDB.memberCharacters["Mainy-Stormrage"] = nil
         setGuild("Other Guild")
-        check("tactics editor: a character that is no longer in the guild loses the window, not the work", not ns.HasAccess() and not ed:IsShown() and db().draft.dirty == true)
+        check("tactics editor: in another guild the editor and the work stay", ns.HasAccess() and ed:IsShown() and db().draft.dirty == true)
         setGuild("Dragonworld")
         flush()
         ns.OpenModule("tactics")
@@ -18898,12 +19105,13 @@ end)()
     flush()
     TAC.sent()
 
-    -- A character that loses access.
+    -- Another guild takes nothing away: the viewer is for everyone.
     do
         DragonworldDB.memberCharacters["Mainy-Stormrage"] = nil
         setGuild("Other Guild")
-        check("tactics viewer: a character that is no longer in the guild loses the window, and cannot open it",
-            not ns.HasAccess() and not v:IsShown() and T.Preview(three(), 1) == false and not v:IsShown() and T.ShowSlideshow() == false and not pill:IsShown())
+        check("tactics viewer: in another guild the viewer still opens",
+            ns.HasAccess() and not ns.IsMember() and T.Preview(three(), 1) ~= false and v:IsShown())
+        v:Hide()
         setGuild("Dragonworld")
         flush()
     end
@@ -18947,6 +19155,531 @@ end)()
         #GROUP_WIRE_ERRORS == 0 and sendResult == 0 and inCombat == false and UnitAffectingCombat == nil and T.Presenting() == nil and T.Watching() == nil and not pill:IsShown(),
         GROUP_WIRE_ERRORS[1])
     TAC.windowsDone()
+end)()
+
+-- ============================ guilds as places ==================================
+-- Each guild has its own guild data (Core.lua, "Membership and places").
+-- Core.lua is loaded again on its own for every login here, with its own
+-- saved data, character and guild, so the real addon above is untouched.
+;(function()
+    local coreSource
+    for _, file in ipairs(ADDON_FILES) do
+        if file.name == "Core.lua" then coreSource = file.source end
+    end
+    local savedDB, savedCharacter, savedSlash, savedClub = DragonworldDB, character, SlashCmdList.DRAGONWORLD, C_Club
+    local savedInGuild, savedGuildName = guild.inGuild, guild.name
+    PLACE_CLUB = nil                      -- the game's ID for the character's guild (a global: new fake state)
+    C_Club = { GetGuildClubId = function() return PLACE_CLUB end }
+
+    -- A login: who, in which guild (nil: none), with which saved data (nil: a
+    -- new install). nameLater: in a guild, but the game has not given its name
+    -- yet. Returns the addon's table.
+    local function login(db, who, guildName, clubId, nameLater)
+        DragonworldDB = db
+        character = { name = who, realm = "Stormrage", class = "PALADIN" }
+        guild.inGuild, guild.name = guildName ~= nil, guildName
+        if nameLater then guild.name = nil end
+        PLACE_CLUB = clubId
+        local before = #frames
+        local addon = { L = ns.L, HasChosenLanguage = function() return false end }
+        assert(load(coreSource, "@Core.lua"))("Dragonworld", addon)
+        SlashCmdList.DRAGONWORLD = savedSlash
+        local made = {}
+        for i = #frames, before + 1, -1 do made[#made + 1] = table.remove(frames, i) end   -- kept out of fire()
+        addon.RegisterModule({ id = "events", titleKey = "EV_TITLE", OnLoad = function(self, store) self.store = store end })
+        addon.RegisterModule({ id = "ryddesekk", titleKey = "RS_TITLE", personal = true, OnLoad = function(self, store) self.store = store end })
+        for _, f in ipairs(made) do
+            if f.events.ADDON_LOADED then f.scripts.OnEvent(f, "ADDON_LOADED", "Dragonworld") end
+        end
+        return addon
+    end
+    local function placeNamed(name)
+        for _, place in pairs(DragonworldDB.places or {}) do
+            if place.name == name then return place end
+        end
+    end
+
+    -- 1. An account that used version 0.27, in Dragonworld.
+    local events, sword = { list = { "raid on Friday" } }, { marks = { [4] = true } }
+    local old = { modules = { events = events, ryddesekk = sword }, memberCharacters = { ["Tester-Stormrage"] = 5 },
+                  profiles = { ["Player-1-Tester"] = { level = 60 } }, officerRanks = { limit = 2 }, syncedUntil = 100, fullSyncAt = 90,
+                  alts = { main = "Tester" }, notes = { x = "y" }, language = "nb" }
+    clearChat()
+    local a = login(old, "Tester", "Dragon World", "77")
+    local dragon = placeNamed("Dragon World")
+    check("places: guild data saved before there were places belongs to Dragonworld, and nothing is moved",
+        a.IsMember() and a.HasAccess() and dragon ~= nil and old.livePlace == dragon.id and dragon.data == nil
+        and old.modules.events == events and old.modules.ryddesekk == sword and old.profiles["Player-1-Tester"].level == 60
+        and old.officerRanks.limit == 2 and old.syncedUntil == 100 and old.fullSyncAt == 90 and a.modules.events.store == events
+        and not has("/reload"), chatText())
+    check("places: ...the guild is found by its name whatever the capitals and spaces, and gets the game's ID and its name",
+        dragon.clubId == "77" and dragon.nameKey == "dragonworld" and a.GuildName() == "Dragon World" and a.DisplayName() == "Dragon World"
+        and a.NeedsReload() == nil and old.characterPlace["Tester-Stormrage"] == dragon.id and old.characterPlace["Player-1-Tester"] == dragon.id)
+    clearChat()
+    a.Print("hei")
+    check("places: lines in chat start with the guild's name", has("|cff33ff99Dragon World:|r hei"), chatText())
+
+    -- 2. A character of the same account in another guild.
+    clearChat()
+    local b = login(old, "Nattugle", "Nightfall", "88")
+    local night = placeNamed("Nightfall")
+    check("places: a character in another guild is not let into Dragonworld's data, and is asked to /reload",
+        not b.IsMember() and b.HasAccess() and b.NeedsReload() == "Nightfall" and b.GuildName() == "Nightfall"
+        and has(ns.L.PLACE_RELOAD:format("Nightfall")) and night ~= nil and night.id ~= dragon.id and night.clubId == "88"
+        and old.livePlace == dragon.id and old.modules.events == events and old.memberCharacters["Nattugle-Stormrage"] == nil, chatText())
+    clearChat()
+    check("places: ...a guild command is refused with that explanation, a personal one is not",
+        b.Guard() == false and has(ns.L.PLACE_RELOAD:format("Nightfall")) and b.GuardPersonal() == true
+        and b.CanUseModule("ryddesekk") and not b.CanUseModule("events"), chatText())
+    clearChat()
+    b.Print("hei")
+    check("places: ...and its lines in chat do not carry a guild's name yet", has("|cff33ff99Dragonworld:|r hei"), chatText())
+
+    -- 3. After the /reload.
+    clearChat()
+    local c = login(old, "Nattugle", "Nightfall", "88")
+    check("places: after the /reload the other guild has guild data of its own, empty, and Dragonworld's is put away",
+        c.IsMember() and c.NeedsReload() == nil and old.livePlace == night.id and night.data == nil and not has("/reload")
+        and old.modules.events ~= events and next(old.modules.events) == nil and c.modules.events.store == old.modules.events
+        and old.profiles == nil and old.officerRanks == nil and old.syncedUntil == nil and old.fullSyncAt == nil and old.alts == nil
+        and old.memberCharacters["Nattugle-Stormrage"] ~= nil and old.memberCharacters["Tester-Stormrage"] == nil, chatText())
+    check("places: ...Dragonworld's is kept whole",
+        dragon.data ~= nil and dragon.data.modules.events == events and dragon.data.top.profiles["Player-1-Tester"].level == 60
+        and dragon.data.top.officerRanks.limit == 2 and dragon.data.top.syncedUntil == 100 and dragon.data.top.fullSyncAt == 90
+        and dragon.data.top.alts.main == "Tester" and dragon.data.top.memberCharacters["Tester-Stormrage"] ~= nil)
+    check("places: ...and what is the player's own stays where it was: the personal tabs, the notes, the language",
+        old.modules.ryddesekk == sword and c.modules.ryddesekk.store == sword and old.notes.x == "y" and old.language == "nb"
+        and dragon.data.modules.ryddesekk == nil)
+    old.modules.events.list = { "Nightfall's raid" }
+    old.officerRanks = { limit = 1 }
+
+    -- 4. Back on the Dragonworld character.
+    clearChat()
+    local d = login(old, "Tester", "Dragon World", "77")
+    check("places: the Dragonworld character gets Dragonworld's data back at once, untouched",
+        d.IsMember() and d.NeedsReload() == nil and not has("/reload") and old.livePlace == dragon.id and dragon.data == nil
+        and old.modules.events == events and d.modules.events.store == events and old.officerRanks.limit == 2
+        and old.syncedUntil == 100 and old.profiles["Player-1-Tester"].level == 60, chatText())
+    check("places: ...and Nightfall's is put away with what was written there",
+        night.data ~= nil and night.data.modules.events.list[1] == "Nightfall's raid" and night.data.top.officerRanks.limit == 1
+        and night.data.top.memberCharacters["Nattugle-Stormrage"] ~= nil)
+
+    -- 5. A new alt in a guild whose data is put away.
+    login(old, "Nattugle", "Nightfall", "88")
+    clearChat()
+    local e = login(old, "Nyalt", "Dragon World", "77")
+    check("places: a new alt in a guild whose data is put away needs one /reload",
+        not e.IsMember() and e.NeedsReload() == "Dragon World" and old.livePlace == night.id and has(ns.L.PLACE_RELOAD:format("Dragon World")), chatText())
+    e = login(old, "Nyalt", "Dragon World", "77")
+    check("places: ...and then it is in", e.IsMember() and old.livePlace == dragon.id and old.modules.events == events
+        and old.memberCharacters["Nyalt-Stormrage"] ~= nil)
+
+    -- 6. Without a guild, and before the game has given the guild's name.
+    local f = login(old, "Eremitt", nil)
+    clearChat()
+    check("places: a character without a guild has the personal tabs and no guild tabs, and is told so",
+        not f.IsMember() and f.HasAccess() and f.GuildName() == nil and f.DisplayName() == "Dragonworld" and f.NeedsReload() == nil
+        and f.CanUseModule("ryddesekk") and not f.CanUseModule("events") and f.Guard() == false and has(ns.L.LOCKED_NO_GUILD)
+        and has(ns.L.LOCKED_PERSONAL) and f.GuardPersonal() == true and old.livePlace == dragon.id and old.modules.events == events, chatText())
+    local g = login(old, "Tester", "Dragon World", "77", true)
+    clearChat()
+    check("places: before the game has given the guild's name nothing of the guild is unlocked, and the player is told to wait",
+        not g.IsMember() and g.HasAccess() and g.Guard() == false and has(ns.L.LOCKED_LOADING) and not has("/reload"), chatText())
+    guild.name = "Dragon World"
+    g.UpdateMembership()
+    check("places: ...and it unlocks when the name comes", g.IsMember() and g.GuildName() == "Dragon World")
+    guild.name = nil
+    g.UpdateMembership()
+    check("places: a member stays one while the game briefly has no guild name", g.IsMember() and g.GuildName() == "Dragon World")
+    guild.inGuild = false
+    clearChat()
+    g.UpdateMembership()
+    g.Print("hei")
+    check("places: leaving the guild locks the guild tabs, and the guild keeps its data",
+        not g.IsMember() and g.HasAccess() and g.GuildName() == nil and old.livePlace == dragon.id and old.modules.events == events
+        and old.memberCharacters["Tester-Stormrage"] == nil and has("|cff33ff99Dragonworld:|r hei"), chatText())
+
+    -- 7. A new install, and the game's ID for the guild.
+    local n = login(nil, "Solo", "Night Watch", nil)
+    local fresh = DragonworldDB
+    local watch = placeNamed("Night Watch")
+    check("places: a new install is in at once: its first guild takes the storage as it is",
+        n.IsMember() and n.NeedsReload() == nil and watch ~= nil and fresh.livePlace == watch.id and watch.clubId == nil
+        and fresh.characterPlace["Player-1-Solo"] == watch.id and placeNamed("Dragonworld") == nil)
+    PLACE_CLUB = "501"
+    n.UpdateMembership()
+    check("places: the game's ID for the guild is added when it comes", n.IsMember() and watch.clubId == "501")
+    guild.name = "Nattevakten"
+    n.UpdateMembership()
+    check("places: a renamed guild is the same place, because the ID is the same",
+        n.IsMember() and watch.name == "Nattevakten" and watch.nameKey == "nattevakten" and n.GuildName() == "Nattevakten" and fresh.livePlace == watch.id)
+    PLACE_CLUB = "502"
+    clearChat()
+    n.UpdateMembership()
+    check("places: the same name with another ID is another guild",
+        not n.IsMember() and n.NeedsReload() == "Nattevakten" and fresh.livePlace == watch.id and watch.clubId == "501" and has("/reload"), chatText())
+    PLACE_CLUB = nil
+    n.UpdateMembership()
+    check("places: with no ID from the game the name decides, and the guild in use is preferred", n.IsMember() and n.NeedsReload() == nil)
+    PLACE_CLUB = function() error("boom") end
+    C_Club.GetGuildClubId = function() return PLACE_CLUB() end
+    check("places: a game that fails to give the ID does not stop the addon", pcall(n.UpdateMembership) and n.IsMember())
+    C_Club.GetGuildClubId = function() return PLACE_CLUB end
+
+    -- 8. Old data that must not end up in the wrong guild.
+    local idle = { modules = { events = {}, ryddesekk = { marks = {} } }, memberCharacters = {}, language = "en" }
+    local m = login(idle, "Ny", "Stormborn", "7")
+    check("places: an account that had the addon but never was in Dragonworld goes straight into its own guild",
+        m.IsMember() and placeNamed("Stormborn") ~= nil and placeNamed("Stormborn").id == idle.livePlace and placeNamed("Dragonworld") == nil)
+    local left = { modules = { events = { list = { "old Dragonworld raid" } } }, memberCharacters = {}, syncedUntil = 50 }
+    local l = login(left, "Eks", "Stormborn", "7")
+    check("places: the old guild data of a former Dragonworld member is never handed to the new guild",
+        not l.IsMember() and l.NeedsReload() == "Stormborn" and placeNamed("Dragonworld") ~= nil and left.livePlace == placeNamed("Dragonworld").id
+        and left.modules.events.list[1] == "old Dragonworld raid")
+    l = login(left, "Eks", "Stormborn", "7")
+    check("places: ...the new guild starts empty after the /reload", l.IsMember() and next(left.modules.events) == nil
+        and placeNamed("Dragonworld").data.modules.events.list[1] == "old Dragonworld raid")
+    local broken = { modules = { events = { list = { "x" } } }, places = { p1 = { id = "p1", name = "A", nameKey = "a" } }, livePlace = "p9" }
+    local x = login(broken, "Ny", "Bravo", "5")
+    check("places: guild data that has lost its owner is never taken over by a guild",
+        not x.IsMember() and x.NeedsReload() == "Bravo" and broken.livePlace ~= nil and broken.places[broken.livePlace] ~= nil
+        and broken.places[broken.livePlace].name == "" and broken.modules.events.list[1] == "x")
+    x = login(broken, "Ny", "Bravo", "5")
+    check("places: ...it is put away, and the guild starts empty", x.IsMember() and next(broken.modules.events) == nil
+        and placeNamed("").data.modules.events.list[1] == "x")
+
+    DragonworldDB, character, C_Club, PLACE_CLUB = savedDB, savedCharacter, savedClub, nil
+    guild.inGuild, guild.name = savedInGuild, savedGuildName
+    SlashCmdList.DRAGONWORLD = savedSlash
+    clearChat()
+    fire("PLAYER_GUILD_UPDATE", "player")
+    check("places: the real addon is as it was", ns.IsMember() and ns.NeedsReload() == nil and DragonworldDB == savedDB
+        and DragonworldDB.places[DragonworldDB.livePlace].nameKey == "dragonworld" and #chat == 0, chatText())
+end)()
+
+-- ====== the guild's name, emblem and reload notice (MainWindow.lua, Update.lua, Modules\Achievements.lua) ======
+-- The addon shows the guild the character is in. The test guild is called
+-- Dragonworld, like the addon, so other names are used here. "Dragon World"
+-- is the same guild to the addon (capitals and spaces do not matter), so the
+-- character stays a member in it; any other name is another guild, whose
+-- data waits for a /reload.
+;(function()
+    local function click(button) button.scripts.OnClick(button) end
+    local function sys(text) fire("CHAT_MSG_SYSTEM", text) end
+    local function achDB() return DragonworldDB.modules.achievements end
+    local function lastChat() return guildChat[#guildChat] or {} end
+    local function drawn(e) return e.background:IsShown() and e.icon:IsShown() and e.border:IsShown() end
+    local function away(e) return not e.background:IsShown() and not e.icon:IsShown() and not e.border:IsShown() end
+    local function tabardChanged() fire("GUILDTABARD_UPDATE") end
+    local nb = ns.strings.nb
+    local PAGE = "github.com/Samuron39/Dragonworld"
+    local SHIELD = "Interface\\AddOns\\Dragonworld\\Media\\icon"
+    local ART, LARGE, SMALL = "Interface\\GuildFrame\\GuildFrame", "Interface\\GuildFrame\\GuildEmblemsLG_01", "Interface\\GuildFrame\\GuildEmblems_01"
+    local TABARD = { backgroundColor = { 0.1, 0.2, 0.3 }, borderColor = { 0.4, 0.5, 0.6 }, emblemColor = { 0.7, 0.8, 0.9 }, emblemFileID = 237381, emblemStyle = 5 }
+
+    local wasShown, language, wasSelected = win:IsShown(), ns.GetLanguage(), nil
+    for id, chip in pairs(chipByID) do if chip.selected then wasSelected = id end end
+    local savedFeed, savedWelcome, savedBannerBox, savedRandom = {}, achDB().welcome, achDB().banner, math.random
+    for id, entry in pairs(achDB().feed) do savedFeed[id] = entry end
+    local realLarge, realInfo = SetLargeGuildTabardTextures, C_GuildInfo.GetGuildTabardInfo
+    ns.SetLanguage("nb")
+    DrainBanners()
+    ns.OpenModule("ryddesekk")
+    flush()
+    clearChat()
+
+    -- 1. The title is the guild's name.
+    local title = win.title
+    check("guild look: (in the test guild the title reads DRAGONWORLD, at full size, in the room before the status buttons)",
+        ns.IsMember() and title.text == "DRAGONWORLD" and title.font[2] == 32 and title:GetWidth() == 264 and title.justifyH == "LEFT", title.text)
+    setGuild("Dragon World")
+    check("guild look: the title is the guild's name as the game writes it, in capitals",
+        ns.IsMember() and ns.GuildName() == "Dragon World" and ns.DisplayName() == "Dragon World" and title.text == "DRAGON WORLD", title.text)
+    setGuild("Nightfall")
+    check("guild look: ...also in a guild whose tabs are not out yet", not ns.IsMember() and ns.DisplayName() == "Nightfall" and title.text == "NIGHTFALL", title.text)
+    setGuild("Les Épées")
+    check("guild look: a name with letters outside A to Z is shown as the game writes it, not half in capitals", title.text == "Les Épées", title.text)
+    setGuild(("Knightsoftheroundtable"):rep(3))
+    check("guild look: a name too long for its place gets smaller letters, and never more room",
+        title.text == ("KNIGHTSOFTHEROUNDTABLE"):rep(3) and title.font[1] == "Fonts\\MORPHEUS.TTF" and title.font[2] == 21 and title:GetWidth() == 264,
+        tostring(title.font[2]))
+    setGuild(("X"):rep(200))
+    check("guild look: ...down to the size of the subtitle, where it is cut off instead", title.font[2] == 16 and title:GetWidth() == 264, tostring(title.font[2]))
+    setGuild("Nightfall")
+    check("guild look: ...and a short name is back at full size", title.text == "NIGHTFALL" and title.font[2] == 32)
+    clearChat()
+    title.GetStringWidth = function() return SECRET end
+    setGuild("Daybreak")
+    check("guild look: a width the game hides leaves the title at full size, in its room, without an error",
+        title.text == "DAYBREAK" and title.font[2] == 32 and title:GetWidth() == 264 and not has("Feil"), chatText())
+    title.GetStringWidth = function() error("width kaboom") end
+    setGuild("Nightfall")
+    check("guild look: ...and so does a width the game fails to give", title.text == "NIGHTFALL" and title.font[2] == 32 and not has("Feil"), chatText())
+    title.GetStringWidth = nil
+    setGuild(nil)
+    check("guild look: without a guild the title is the addon's own name",
+        ns.GuildName() == nil and ns.DisplayName() == "Dragonworld" and title.text == "DRAGONWORLD" and title.font[2] == 32, title.text)
+    guild.inGuild, guild.name = true, nil
+    fire("PLAYER_GUILD_UPDATE", "player")
+    check("guild look: ...and stays so until the game gives the guild's name", ns.DisplayName() == "Dragonworld" and title.text == "DRAGONWORLD", title.text)
+    setGuild("Dragon World")
+    guild.name = nil
+    fire("PLAYER_GUILD_UPDATE", "player")
+    check("guild look: a member keeps the guild's name while the game briefly has none",
+        ns.IsMember() and ns.DisplayName() == "Dragon World" and title.text == "DRAGON WORLD", title.text)
+    guild.name = "Dragon World"
+    fire("PLAYER_GUILD_UPDATE", "player")
+    win:Hide()
+    local compactOpened = ns.OpenCompact("materialer")
+    local bar = win.compactBar
+    check("guild look: the compact view's title bar names the guild too",
+        compactOpened == true and ns.IsCompact() and bar.title.text == "Dragon World: " .. ns.ModuleTitle(ns.modules.materialer), bar.title.text)
+    setGuild(nil)
+    check("guild look: ...and the addon without a guild", ns.IsCompact() and bar.title.text == "Dragonworld: " .. ns.ModuleTitle(ns.modules.materialer), bar.title.text)
+    setGuild("Dragon World")
+    ns.OpenModule("ryddesekk")
+
+    -- 2. The logo is the guild's emblem, when the game can draw one.
+    local emblem = win.emblem
+    check("guild look: in a guild that has made no emblem the logo is the addon's shield, and the game is never asked to draw one",
+        win.logo:IsShown() and win.logo.texture == SHIELD and away(emblem) and TABARD_DRAWS.large == 0 and TABARD_DRAWS.small == 0,
+        TABARD_DRAWS.large .. " " .. TABARD_DRAWS.small)
+    GUILD_TABARD = TABARD
+    fire("PLAYER_GUILD_UPDATE", "player")
+    check("guild look: when the guild has an emblem, the game draws it where the shield was",
+        TABARD_DRAWS.large == 1 and TABARD_DRAWS.small == 0 and drawn(emblem) and not win.logo:IsShown() and emblem.icon.texture == LARGE
+        and emblem.background.vertexColor[1] == 0.1 and emblem.border.vertexColor[1] == 0.4 and emblem.icon.vertexColor[1] == 0.7, TABARD_DRAWS.large)
+    check("guild look: ...as Blizzard's three textures on top of each other, in the logo's place and at its size",
+        emblem.background.layer == "OVERLAY" and emblem.background.sublevel == 1 and emblem.icon.sublevel == 2 and emblem.border.sublevel == 3
+        and emblem.background.texture == ART and emblem.border.texture == ART and select(2, emblem.background:GetPoint(1)) == win.logo
+        and emblem.background:GetWidth() == 88 and emblem.background:GetHeight() == 88 and emblem.border:GetWidth() == 88
+        and math.abs(emblem.icon:GetHeight() - 88 * 64 / 60) < 0.01 and math.abs(emblem.icon:GetWidth() - emblem.icon:GetHeight() * 7 / 8) < 0.01
+        and select(2, emblem.icon:GetPoint(1)) == emblem.background)
+    SetLargeGuildTabardTextures = nil
+    tabardChanged()
+    check("guild look: without the game's function the shield is back", win.logo:IsShown() and away(emblem))
+    SetLargeGuildTabardTextures = realLarge
+    tabardChanged()
+    check("guild look: (with it, the emblem)", drawn(emblem) and not win.logo:IsShown())
+    clearChat()
+    TABARD_MODE = "throw"
+    tabardChanged()
+    check("guild look: when the game's function fails the shield is back, and no error reaches the player", win.logo:IsShown() and away(emblem) and #chat == 0, chatText())
+    TABARD_MODE = "blank"
+    tabardChanged()
+    check("guild look: an emblem the game left without a picture counts as none", win.logo:IsShown() and away(emblem) and #chat == 0, chatText())
+    TABARD_MODE = nil
+    tabardChanged()
+    local draws = TABARD_DRAWS.large
+    GUILD_TABARD = SECRET
+    tabardChanged()
+    check("guild look: a tabard the game hides counts as no emblem: nothing is compared, and nothing is drawn",
+        draws > 1 and TABARD_DRAWS.large == draws and win.logo:IsShown() and away(emblem) and #chat == 0, chatText())
+    GUILD_TABARD = { emblemFileID = SECRET }
+    tabardChanged()
+    check("guild look: ...and so does a hidden emblem in it", TABARD_DRAWS.large == draws and win.logo:IsShown() and away(emblem) and #chat == 0, chatText())
+    GUILD_TABARD = TABARD
+    C_GuildInfo.GetGuildTabardInfo = function() error("tabard info kaboom") end
+    tabardChanged()
+    check("guild look: when the game fails to say whether the guild has an emblem, the shield stays",
+        TABARD_DRAWS.large == draws and win.logo:IsShown() and away(emblem) and #chat == 0, chatText())
+    C_GuildInfo.GetGuildTabardInfo = nil
+    tabardChanged()
+    check("guild look: ...and when it cannot be asked at all", TABARD_DRAWS.large == draws and win.logo:IsShown() and away(emblem) and #chat == 0, chatText())
+    C_GuildInfo.GetGuildTabardInfo = realInfo
+    tabardChanged()
+    check("guild look: (asked again, the emblem is back)", TABARD_DRAWS.large == draws + 1 and drawn(emblem) and not win.logo:IsShown())
+    draws = TABARD_DRAWS.large
+    setGuild(nil)
+    check("guild look: without a guild the logo is the addon's shield, and the game is not asked to draw",
+        win.logo:IsShown() and away(emblem) and TABARD_DRAWS.large == draws)
+    setGuild("Nightfall")
+    check("guild look: a new guild's emblem comes with its name, before its tabs", not ns.IsMember() and drawn(emblem) and not win.logo:IsShown())
+    setGuild("Dragon World")
+    win:Hide()
+    draws = TABARD_DRAWS.large
+    fire("GUILD_ROSTER_UPDATE")
+    tabardChanged()
+    check("guild look: nothing is drawn while the window is closed", TABARD_DRAWS.large == draws and TABARD_DRAWS.small == 0)
+    ns.OpenCompact("materialer")
+    check("guild look: the compact view's small logo is the emblem too, from the game's small emblems",
+        ns.IsCompact() and TABARD_DRAWS.small > 0 and TABARD_DRAWS.large == draws and drawn(bar.emblem) and not bar.logo:IsShown()
+        and bar.emblem.icon.texture == SMALL and bar.emblem.background:GetWidth() == 22 and select(2, bar.emblem.background:GetPoint(1)) == bar.logo
+        and away(emblem) and not win.logo:IsShown(), TABARD_DRAWS.small)
+    GUILD_TABARD = nil
+    tabardChanged()
+    check("guild look: ...and the small shield in a guild without one",
+        bar.logo:IsShown() and bar.logo.texture == SHIELD and away(bar.emblem) and away(emblem) and not win.logo:IsShown())
+    GUILD_TABARD = TABARD
+    click(bar.full)
+    check("guild look: as the full window again, the large emblem is back", not ns.IsCompact() and drawn(emblem) and not win.logo:IsShown())
+    GUILD_TABARD = nil
+    tabardChanged()
+    ns.OpenModule("ryddesekk")
+
+    -- 3. The notice when the guild's data waits for a /reload.
+    local notice = win.reloadNotice
+    check("guild look: a member sees no reload notice", notice ~= nil and not notice:IsShown()
+        and (DragonworldGuildReloadButton == nil or not DragonworldGuildReloadButton:IsShown()))
+    setGuild("Nightfall")
+    local secure = DragonworldGuildReloadButton
+    check("guild look: in a guild whose data waits for a /reload, the full window says so, in the chosen language",
+        ns.NeedsReload() == "Nightfall" and notice:IsVisible() and notice.parent == win and notice.text.text == nb.PLACE_NOTICE:format("Nightfall")
+        and notice.text.text == "Du er nå i Nightfall. Reload for å hente fram guild-fanene." and notice.button.label.text == nb.UP_RELOAD_NOW,
+        notice.text.text)
+    local nPoint, nRelTo, _, nX, nY = notice:GetPoint(1)
+    local pills = 0
+    for _, pill in ipairs(win.statusPills) do if pill:IsShown() then pills = pills + 1 end end
+    check("guild look: ...in the header, where a member has the status buttons: no tab's content is covered",
+        nPoint == "TOPRIGHT" and nRelTo == nil and nX == -46 and nY == -24 and notice:GetWidth() == 414 and notice:GetHeight() - nY <= 84
+        and pills == 0 and not win.pinned:IsShown() and win.body:IsVisible() and rsPanel:IsVisible(), tostring(nY))
+    check("guild look: its button is covered by a secure button of its own with the macro /reload",
+        secure ~= nil and secure ~= DragonworldUpdateReloadButton and secure:IsShown() and secure.protected and secure.parent == UIParent
+        and secure.allPoints == notice.button and secure.strata == "HIGH" and secure.level > notice.button:GetFrameLevel()
+        and secure:GetAttribute("type") == "macro" and secure:GetAttribute("macrotext") == "/reload")
+    secure.scripts.OnEnter(secure)
+    local lit = notice.button.hovered == true
+    secure.scripts.OnLeave(secure)
+    check("guild look: ...hovering it lights up the gold button", lit and notice.button.hovered == false)
+    RELOADS = 0
+    secure.scripts.OnClick(secure, "LeftButton", false)
+    check("guild look: ...and a click reloads the interface, through the game's secure code", RELOADS == 1)
+    fire("PLAYER_REGEN_DISABLED")
+    inCombat = true
+    check("guild look: when combat starts the secure button is let go of, and the notice stays", not secure:IsShown() and secure.allPoints == nil and notice:IsVisible())
+    clearChat()
+    click(notice.button)
+    check("guild look: ...a click in combat reaches the gold button, which says to type /reload afterwards",
+        RELOADS == 1 and has(nb.UP_RELOAD_COMBAT) and notice:IsVisible(), chatText())
+    win:Hide()
+    ns.OpenModule("ryddesekk")
+    check("guild look: ...the window still closes and opens in combat, with the notice and without the secure button", notice:IsVisible() and not secure:IsShown())
+    inCombat = false
+    fire("PLAYER_REGEN_ENABLED")
+    check("guild look: ...and when combat ends the secure button is back over the gold button", secure:IsShown() and secure.allPoints == notice.button)
+    ns.SetLanguage("de")
+    check("guild look: the notice follows the language",
+        notice.text.text == ns.strings.de.PLACE_NOTICE:format("Nightfall") and notice.button.label.text == ns.strings.de.UP_RELOAD_NOW, notice.text.text)
+    ns.SetLanguage("nb")
+    win:Hide()
+    check("guild look: closing the window takes the secure button away", not secure:IsShown() and secure.allPoints == nil)
+    ns.OpenModule("ryddesekk")
+    check("guild look: ...and opening it brings both back", notice:IsVisible() and secure:IsShown() and secure.allPoints == notice.button)
+    win:Hide()
+    ns.OpenCompact("materialer")
+    check("guild look: the compact view shows no notice and no secure button, and keeps its layout",
+        ns.IsCompact() and not notice:IsShown() and not secure:IsShown() and win:GetWidth() == 632 and win:GetHeight() == 480 and bar:IsVisible()
+        and ns.IsModuleShown("materialer"))
+    click(bar.full)
+    check("guild look: ...and as the full window again, the notice is back", not ns.IsCompact() and notice:IsVisible() and secure:IsShown())
+    setGuild("Daybreak")
+    check("guild look: in yet another guild the notice names that one", notice:IsVisible() and notice.text.text == nb.PLACE_NOTICE:format("Daybreak"), notice.text.text)
+    setGuild(nil)
+    check("guild look: leaving the guild takes the notice and its secure button away", not notice:IsShown() and not secure:IsShown() and secure.allPoints == nil)
+    setGuild("Nightfall")
+    setGuild("Dragon World")
+    check("guild look: ...and so does being in the guild whose data is in use",
+        ns.IsMember() and ns.NeedsReload() == nil and not notice:IsShown() and not secure:IsShown() and secure.allPoints == nil)
+
+    -- 4. The texts that name the guild.
+    ns.ShowIntro()
+    check("guild look: the intro welcomes to the guild", win.intro:IsVisible() and win.intro.title.text == "Velkommen til Dragon World!", win.intro.title.text)
+    setGuild(nil)
+    check("guild look: ...and to the addon without a guild, never to an empty name",
+        win.intro:IsVisible() and win.intro.title.text == "Velkommen til Dragonworld!", win.intro.title.text)
+    setGuild("Dragon World")
+    click(win.intro.next)
+    click(win.setup.done)
+
+    local banner = DragonworldMilestoneBanner
+    achDB().welcome, achDB().banner = nil, nil
+    sys("Velkomstein has joined the guild.")
+    check("guild look: the welcome banner names the guild the character is in",
+        banner:IsShown() and banner.text.text == "Velkommen til Dragon World, Velkomstein!", banner.text.text)
+    math.random = function() return 0 end
+    click(banner.button)
+    check("guild look: the first greeting names the guild, then the member",
+        lastChat().chatType == "GUILD" and lastChat().text == "Velkommen til Dragon World, Velkomstein!", lastChat().text)
+    flush()
+    math.random = function() return 0.99 end
+    C_GuildInfo.Invite("Lenkemann")
+    sys("Lenkemann has joined the guild.")
+    click(banner.button2)
+    check("guild look: the whisper with the addon's address welcomes to the guild, and calls the addon by its own name",
+        lastChat().chatType == "WHISPER" and lastChat().target == "Lenkemann" and lastChat().text == nb.WEL_LINK_WHISPER:format("Dragon World", PAGE)
+        and lastChat().text:find("Velkommen til Dragon World! Vi bruker guild-addonen Dragonworld.", 1, true) == 1, lastChat().text)
+    click(banner.button)
+    check("guild look: the third greeting names the member, then the guild",
+        lastChat().chatType == "GUILD" and lastChat().text == "Hei Lenkemann, og velkommen til Dragon World!", lastChat().text)
+    flush()
+    guild.name = nil
+    fire("PLAYER_GUILD_UPDATE", "player")
+    sys("Navnlaus has joined the guild.")
+    check("guild look: while the game briefly has no guild name, a member's welcome still carries it",
+        ns.IsMember() and banner:IsShown() and banner.text.text == "Velkommen til Dragon World, Navnlaus!", banner.text.text)
+    click(banner.close)
+    flush()
+    guild.name = "Dragon World"
+    fire("PLAYER_GUILD_UPDATE", "player")
+
+    -- Every language, as the addon really sends it: the banner, the two
+    -- greetings that name the guild, and the whisper.
+    local bad = {}
+    local function expect(code, what, got, want)
+        if got ~= want or not got:find("Dragon World", 1, true) or got:find("%s", 1, true) or got:find("  ", 1, true) then
+            bad[#bad + 1] = code .. " " .. what .. ": " .. tostring(got)
+        end
+    end
+    for index, lang in ipairs(ns.LANGUAGES) do
+        local s = ns.strings[lang.code]
+        local first, third = "Forste" .. ("abcdefg"):sub(index, index), "Tredje" .. ("abcdefg"):sub(index, index)
+        ns.SetLanguage(lang.code)
+        math.random = function() return 0 end
+        C_GuildInfo.Invite(first)
+        sys(first .. " has joined the guild.")
+        expect(lang.code, "banner", banner:IsShown() and banner.text.text or "", s.WEL_BANNER_TEXT:format("Dragon World", first) .. "\n" .. s.WEL_BANNER_INVITER)
+        click(banner.button2)
+        expect(lang.code, "whisper", lastChat().text or "", s.WEL_LINK_WHISPER:format("Dragon World", PAGE))
+        click(banner.button)
+        expect(lang.code, "greeting 1", lastChat().text or "", s.WEL_CHAT_1:format("Dragon World", first))
+        flush()
+        math.random = function() return 0.99 end
+        sys(third .. " has joined the guild.")
+        click(banner.button)
+        expect(lang.code, "greeting 3", lastChat().text or "", s.WEL_CHAT_3:format(third, "Dragon World"))
+        flush()
+        -- The guild comes first in the banner, the first greeting and the
+        -- whisper, and last in the third greeting; the texts themselves no
+        -- longer name a guild (only the whisper names the addon).
+        local order = s.WEL_BANNER_TEXT:format("<G>", "<M>"):find("<G>.*<M>") and s.WEL_CHAT_1:format("<G>", "<M>"):find("<G>.*<M>")
+            and s.WEL_CHAT_3:format("<M>", "<G>"):find("<M>.*<G>") and s.WEL_LINK_WHISPER:format("<G>", "<P>"):find("<G>.*Dragonworld.*<P>")
+        local named = s.INTRO_TITLE:find("Dragonworld", 1, true) or s.WEL_BANNER_TEXT:find("Dragonworld", 1, true) or s.WEL_CHAT_1:find("Dragonworld", 1, true)
+            or s.WEL_CHAT_2:find("Dragonworld", 1, true) or s.WEL_CHAT_3:find("Dragonworld", 1, true) or s.PLACE_NOTICE:find("Dragonworld", 1, true)
+        if not order or named or not s.INTRO_TITLE:format("Dragon World"):find("Dragon World", 1, true)
+            or not s.PLACE_NOTICE:format("Dragon World"):find("Dragon World", 1, true) then
+            bad[#bad + 1] = lang.code .. " texts"
+        end
+    end
+    math.random = savedRandom
+    check("guild look: in all seven languages the welcome banner, the greetings and the whisper carry the guild's real name, in the right place",
+        #bad == 0 and #ns.LANGUAGES == 7, table.concat(bad, " | "))
+
+    -- Put things back.
+    for id in pairs(achDB().feed) do achDB().feed[id] = nil end
+    for id, entry in pairs(savedFeed) do achDB().feed[id] = entry end
+    achDB().welcome, achDB().banner, achDB().invites = savedWelcome, savedBannerBox, {}
+    GUILD_TABARD, TABARD_MODE = nil, nil
+    setGuild("Dragonworld")
+    DrainBanners()
+    flush()
+    ns.SetLanguage(language)
+    if wasSelected then ns.OpenModule(wasSelected) end
+    if win:IsShown() ~= wasShown then ns.ToggleMainWindow() end
+    clearChat()
+    check("guild look: afterwards the real addon is as it was: a member of Dragonworld, with the shield and no notice",
+        ns.IsMember() and ns.GuildName() == "Dragonworld" and ns.NeedsReload() == nil and win.title.text == "DRAGONWORLD" and win.logo:IsShown()
+        and away(win.emblem) and not notice:IsShown() and not secure:IsShown() and SetLargeGuildTabardTextures == realLarge
+        and C_GuildInfo.GetGuildTabardInfo == realInfo and win:IsShown() == wasShown)
 end)()
 
 -- ============================== error handling ==================================

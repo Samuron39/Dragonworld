@@ -168,7 +168,7 @@ end
 -- the tab above. A click does the same as the minimap button: opens Dragonworld,
 -- or the tab with what is new. It also blinks like the other buttons.
 -- Below it comes one more, made the same way, that opens the Achievements pane
--- beside the guild window (the compact view in MainWindow.lua; it has the guild
+-- beside the guild window (the compact view in MainWindow.lua; it has the addon's
 -- shield in the corner, so you can see it is Dragonworld's).
 -- They are only shown when the guild (not another community) is chosen in the window.
 --
@@ -351,7 +351,7 @@ DW.OnMembershipChanged(UpdateGuildTab)
 -- Below the lowest one we add shortcuts to Dragonworld tabs: Professions and
 -- Materialer in the Professions window, Dungeons in Looking For Group, Achievements
 -- in the Legacy window. They are made
--- with the game's own template, so they look exactly the same, with a small guild shield
+-- with the game's own template, so they look exactly the same, with the addon's small shield
 -- in the corner so you can see they are Dragonworld's. A click opens that tab's pane
 -- beside the game window (the compact view in MainWindow.lua), a second click closes
 -- it, and the shortcut looks selected while its pane is open. The Dungeons shortcut

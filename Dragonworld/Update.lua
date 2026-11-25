@@ -213,50 +213,75 @@ local shownFor -- the version the window was last shown for in this session
 -- comes just before the lockdown), and comes back when combat ends. During
 -- combat the click reaches the gold button itself, which closes the window and
 -- says to type /reload afterwards.
-local reloadButton
+--
+-- The main window's notice about a new guild (MainWindow.lua) reloads the
+-- same way, with a secure button of its own.
+local reloadCovers = {} -- one per secure button: { Place = function, Release = function }
 
-local function ReleaseReloadButton()
-    if reloadButton then
-        reloadButton:Hide()
-        reloadButton:ClearAllPoints()
+-- Makes a secure "/reload" button with the global name `name`, for a gold
+-- button (DW.CreateButton) in a window of the given strata. target() gives
+-- the gold button it should lie over right now, or nil when it should be
+-- away. Returns the function that puts it there or takes it away: call it
+-- every time target() may answer something else. It does nothing in combat.
+function DW.CreateReloadCover(name, strata, target)
+    local cover = {}
+    local secure -- made the first time it is needed
+    local gold   -- the button it lies over
+
+    function cover.Release()
+        if secure then
+            secure:Hide()
+            secure:ClearAllPoints()
+        end
     end
+
+    function cover.Place()
+        if InCombatLockdown and InCombatLockdown() then
+            return
+        end
+        gold = target()
+        if not gold then
+            cover.Release()
+            return
+        end
+        if not secure then
+            secure = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+            -- Both down and up: the game acts on one of them, depending on the
+            -- setting for action buttons, and ignores the other.
+            secure:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+            secure:SetAttribute("type", "macro")
+            secure:SetAttribute("macrotext", "/reload")
+            -- The gold button underneath lights up as usual.
+            secure:SetScript("OnEnter", function()
+                if gold then
+                    gold:SetHovered(true)
+                end
+            end)
+            secure:SetScript("OnLeave", function()
+                if gold then
+                    gold:SetHovered(false)
+                end
+            end)
+        end
+        secure:SetFrameStrata(strata)
+        secure:SetFrameLevel(gold:GetFrameLevel() + 5)
+        secure:ClearAllPoints()
+        secure:SetAllPoints(gold)
+        secure:Show()
+    end
+
+    reloadCovers[#reloadCovers + 1] = cover
+    return cover.Place
 end
 
--- Puts the secure button over the gold button when the window is open and
--- says "Reload now", and takes it away otherwise. Does nothing in combat.
-local function PlaceReloadButton()
-    if InCombatLockdown and InCombatLockdown() then
-        return
+-- The update window's: over the gold button while the window is open and
+-- that button says "Reload now".
+local PlaceReloadButton = DW.CreateReloadCover("DragonworldUpdateReloadButton", "DIALOG", function()
+    if popup and popup:IsShown() and popup.ok.reload then
+        return popup.ok
     end
-    if not (popup and popup:IsShown() and popup.ok.reload) then
-        ReleaseReloadButton()
-        return
-    end
-    if not reloadButton then
-        reloadButton = CreateFrame("Button", "DragonworldUpdateReloadButton", UIParent, "SecureActionButtonTemplate")
-        -- Both down and up: the game acts on one of them, depending on the
-        -- setting for action buttons, and ignores the other.
-        reloadButton:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
-        reloadButton:SetAttribute("type", "macro")
-        reloadButton:SetAttribute("macrotext", "/reload")
-        -- The gold button underneath lights up as usual.
-        reloadButton:SetScript("OnEnter", function()
-            if popup then
-                popup.ok:SetHovered(true)
-            end
-        end)
-        reloadButton:SetScript("OnLeave", function()
-            if popup then
-                popup.ok:SetHovered(false)
-            end
-        end)
-    end
-    reloadButton:SetFrameStrata("DIALOG")
-    reloadButton:SetFrameLevel(popup.ok:GetFrameLevel() + 5)
-    reloadButton:ClearAllPoints()
-    reloadButton:SetAllPoints(popup.ok)
-    reloadButton:Show()
-end
+    return nil
+end)
 
 local function SelectLink(box)
     box:SetText(DW.DOWNLOAD_URL or "")
@@ -701,10 +726,14 @@ end
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_REGEN_DISABLED" then
-        -- Combat is about to start: let go of the secure button while that is allowed.
-        ReleaseReloadButton()
+        -- Combat is about to start: let go of the secure buttons while that is allowed.
+        for _, cover in ipairs(reloadCovers) do
+            cover.Release()
+        end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        PlaceReloadButton()
+        for _, cover in ipairs(reloadCovers) do
+            cover.Place()
+        end
         if waitingForCombat then
             waitingForCombat = false
             MaybeShowPopup()

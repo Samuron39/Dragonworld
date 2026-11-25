@@ -12,7 +12,7 @@
 --      If a goal is reached while you are online, a banner appears for that
 --      too.
 --   3. New members. When someone joins the guild, everyone online with the
---      addon gets a banner "NEW MEMBER! Welcome to Dragonworld, <name>!" with a
+--      addon gets a banner "NEW MEMBER! Welcome to <guild>, <name>!" with a
 --      Welcome! button that greets them in guild chat. The member who sent
 --      the invite also gets a button that whispers the address of the addon.
 --      Each join is also a line in the list. This sends no addon messages:
@@ -582,6 +582,18 @@ local function SendGuildChat(text)
     return DW.SendChat(text, "GUILD")
 end
 
+-- One of the three welcomes for a new member. The first and the third name
+-- the guild (DW.DisplayName: never an empty name): the first before the
+-- member's name, the third after it. The second says only "the guild".
+local function WelcomeChat(variant, name)
+    if variant == 1 then
+        return L.WEL_CHAT_1:format(DW.DisplayName(), name)
+    elseif variant == 3 then
+        return L.WEL_CHAT_3:format(name, DW.DisplayName())
+    end
+    return L.WEL_CHAT_2:format(name)
+end
+
 -- Congratulates in guild chat, once per milestone. A new member (J) is
 -- greeted with one of three welcomes instead, in the clicker's language,
 -- and a guild first (F) names the boss and the group.
@@ -591,8 +603,7 @@ local function Gratz(entry)
     end
     local text
     if entry.kind == "J" then
-        local variant = math.min(3, math.floor(math.random() * 3) + 1)
-        text = L["WEL_CHAT_" .. variant]:format(entry.name)
+        text = WelcomeChat(math.min(3, math.floor(math.random() * 3) + 1), entry.name)
     elseif entry.kind == "F" then
         text = L.ACH_FIRST_GRATZ_CHAT:format(entry.boss, WhoText(entry, false))
     else
@@ -836,7 +847,7 @@ local function CreateBanner()
     warm:SetPoint("BOTTOMRIGHT", -6, 6)
     warm:SetColorTexture(1, 0.78, 0.25, 0.05)
 
-    -- The guild shield on the left.
+    -- The addon's shield on the left.
     b.shield = b:CreateTexture(nil, "ARTWORK")
     b.shield:SetSize(104, 104)
     b.shield:SetPoint("LEFT", 12, 0)
@@ -1004,7 +1015,7 @@ end
 --   sound          a sound kit number (plays even with the Sound box off),
 --                  false for silence, nil for the fanfare (follows the Sound box)
 --   seconds        how long it stays (default BANNER_SECONDS; longer while the mouse is over it)
---   icon           the picture on the left (default the guild shield)
+--   icon           the picture on the left (default the addon's shield)
 --   always         shown even when the milestone banner box is off
 --   urgent         goes first in the queue, even when it is full (event reminders)
 -- Returns true if the banner was queued.
@@ -1513,12 +1524,13 @@ local function InstallPage()
     return page
 end
 
--- Whispers the new member the addon's address. Only for one you invited.
+-- Whispers the new member a welcome to the guild and the addon's address.
+-- Only for one you invited.
 local function SendAddonLink(entry)
     if type(entry) ~= "table" or entry.sample or not entry.invited or entry.linkSent then
         return false
     end
-    if DW.SendChat(L.WEL_LINK_WHISPER:format(InstallPage()), "WHISPER", entry.target or entry.name) then
+    if DW.SendChat(L.WEL_LINK_WHISPER:format(DW.DisplayName(), InstallPage()), "WHISPER", entry.target or entry.name) then
         entry.linkSent = true
         return true
     end
@@ -1540,7 +1552,7 @@ local function ShowWelcome(entry, sample)
             return L.WEL_BANNER
         end,
         text = function()
-            local text = L.WEL_BANNER_TEXT:format(ClassName(entry.name, entry.class))
+            local text = L.WEL_BANNER_TEXT:format(DW.DisplayName(), ClassName(entry.name, entry.class))
             if inviter then
                 text = text .. "\n" .. L.WEL_BANNER_INVITER
             end

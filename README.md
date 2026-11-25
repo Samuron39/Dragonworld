@@ -1,10 +1,10 @@
 # Dragonworld
 
-Guild addon for the guild **Dragonworld** in World of Warcraft Forever. English, Norsk, Nederlands, Deutsch, Dansk, Svenska, Français.
-
-It is for characters in the guild Dragonworld. Alts outside the guild get the personal tabs (Materials, Professions, Tidy Bag, Keybinds) when another character on the same account is in the guild.
+A guild addon for World of Warcraft Forever that works in any guild, made by the guild **Dragonworld**. English, Norsk, Nederlands, Deutsch, Dansk, Svenska, Français.
 
 ## English
+
+Dragonworld is a guild addon for World of Warcraft Forever. It works in any guild (it was made by the guild Dragonworld, hence the name). The guild tabs show your own guild, under its own name. The personal tabs (Materials, Professions, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild.
 
 **Install (first time)**
 
@@ -37,6 +37,8 @@ The updater only downloads the newest `Dragonworld.zip` from this page and repla
 
 ## Norsk
 
+Dragonworld er en guild-addon for World of Warcraft Forever. Den virker i alle guilder (den er laget av guilden Dragonworld, derav navnet). Guild-fanene viser din egen guild, under guildens eget navn. De personlige fanene (Materialer, Professions, Ryddesekk, Keybinds, Taktikk) virker på alle karakterer, også en uten guild.
+
 **Installere (første gang)**
 
 1. Last ned `Installer-Dragonworld.cmd` fra [siste versjon](https://github.com/Samuron39/Dragonworld/releases/latest) (eller `Dragonworld.zip`, og åpne den).
@@ -65,6 +67,8 @@ Med automatisk oppdatering lastes nyeste versjon ned i bakgrunnen (sjekkes hvert
 Uten sier addonen "Oppdater Dragonworld!" i spillet. Lukk spillet, dobbeltklikk **Dragonworld Updater** på skrivebordet, og start spillet igjen. Automatisk oppdatering slås av ved å dobbeltklikke **Dragonworld Updater** og skrive **A**.
 
 ## Nederlands
+
+Dragonworld is een guild-addon voor World of Warcraft Forever. Hij werkt in elke guild (hij is gemaakt door de guild Dragonworld, vandaar de naam). De guild-tabbladen tonen je eigen guild, onder de naam van die guild. De persoonlijke tabbladen (Materialen, Beroepen, Opruimtas, Keybinds, Tactiek) werken op elk personage, ook een zonder guild.
 
 **Installeren (eerste keer)**
 

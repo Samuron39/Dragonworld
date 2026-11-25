@@ -6,7 +6,7 @@
 -- "Dragonworld" (the command /dw) if it doesn't exist, and puts it on the cursor.
 --
 -- The macro gets the dragon head from the game's own icons. Where it sits on
--- the action bar, the addon puts the guild logo on top, and a coloured glow
+-- the action bar, the addon puts its own logo on top, and a coloured glow
 -- around it that blinks when something is new (Alerts.lua). If you hold the
 -- mouse over it, the tooltip shows a list of what is new, and the blinking
 -- stops. It works on the game's own action bars and on Bartender4, Dominos and ElvUI.
@@ -26,7 +26,7 @@ local MACRO_ICON = "Interface\\Icons\\INV_Misc_Head_Dragon_01"
 local GLOW_TEXTURE = "Interface\\SpellActivationOverlay\\IconAlert"
 local GLOW_COORDS = { 0.0078125, 0.5078125, 0.27734375, 0.52734375 }
 local GLOW_SCALE = 1.4
-DW.ACTION_ICON = DW.MEDIA .. "button" -- the guild logo as icon (Media\button.tga)
+DW.ACTION_ICON = DW.MEDIA .. "button" -- the addon's logo as icon (Media\button.tga)
 -- The same glow is used by the tab in the guild window (Minimap.lua).
 DW.SQUARE_GLOW = { texture = GLOW_TEXTURE, coords = GLOW_COORDS, scale = GLOW_SCALE }
 

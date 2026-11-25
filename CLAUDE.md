@@ -1,12 +1,15 @@
 # Dragonworld: notes for Claude sessions
 
-Guild addon for the guild Dragonworld in World of Warcraft Forever (interface 16001, modern API). The addon is in `Dragonworld/`, with its tabs in `Dragonworld/Modules/`. The guild leader is not a programmer: talk to them in Norwegian, in plain words.
+Guild addon for World of Warcraft Forever (interface 16001, modern API), made by the guild Dragonworld and usable in any guild. The addon is in `Dragonworld/`, with its tabs in `Dragonworld/Modules/`. The guild leader of Dragonworld owns it and is not a programmer: talk to them in Norwegian, in plain words.
+
+"Dragonworld" is two things: the addon's own name (folder, `/dw`, `DragonworldDB`, the names of addon messages, the updater), which never changes, and the name of one guild, which must not be written into code or texts. What the player sees carries their own guild's name (`DW.GuildName()`, `DW.DisplayName()`).
 
 ## Code
 
 - Comments in the code are in English (guild members read the public code). Norwegian names stay: modules and files (Forslag, Ryddesekk, Materialer), saved-data fields, quoted UI text.
 - All UI text goes in `Dragonworld/Locales.lua`, in every language in `DW.LANGUAGES`: English, Norwegian, Dutch, German, Danish, Swedish and French (`en`, `nb`, `nl`, `de`, `da`, `sv`, `fr`). The tests fail if a text is missing in one of them or its `%s` placeholders or colour codes differ. Keep placeholders in the same order (`string.format` cannot reorder them), and keep slash commands as they are.
 - There is no Norwegian, Dutch, Danish or Swedish WoW client, so those players see the game in English: keep the game's English names for its windows and items there, and the gamer words they use (guild, dungeon, raid, loot). German and French use the terms of Blizzard's German and French clients.
+- Guild data is kept per guild ("places", in Core.lua under "Membership and places"): what a guild module saves in its `db`, and the top-level keys in `PLACE_KEYS`, belong to the guild whose data is in use this session. A new top-level key in `DragonworldDB` that holds something about the guild or its members must be added to `PLACE_KEYS`, or it leaks from one guild into the next on accounts with characters in two guilds. Guild modules check `DW.IsMember()`, personal ones (`personal = true`) `DW.HasAccess()`.
 - `Dragonworld/Updater/update.ps1` must keep working in PowerShell's Constrained Language Mode: with Smart App Control on, Windows runs it that way (and blocks `Installer-Dragonworld.cmd`; those players paste the line from README.md into a Windows PowerShell window, which works without administrator. Not Windows + R: Windows stopped PowerShell started from there on a test laptop). Use PowerShell's own commands; .NET calls, `Add-Type` and COM only inside `try` with a fallback. Test with Windows PowerShell 5.1 (`powershell.exe`, not `pwsh`) from a session where `$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'`, against a temporary `-AddOns` folder.
 
 ## WoW Forever API

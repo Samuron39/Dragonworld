@@ -1,5 +1,6 @@
 -- Dragonworld
--- Guild-addon for Dragonworld (WoW Forever, interface 16001).
+-- Guild addon for WoW Forever (interface 16001). It began as the addon of the
+-- guild Dragonworld, and works in whichever guild the character is in.
 --
 -- This file is the core. It does three things:
 --   1. Keeps track of the modules. Each feature of the addon is a module in
@@ -24,7 +25,10 @@ local L = DW.L
 DW.modules = {}     -- [id] = module
 DW.moduleOrder = {} -- the modules in the order they were registered
 
--- The guild logo, made from the image in the Iconer folder (outside the addon).
+-- The addon's own logo: the shield of the guild Dragonworld, where the addon
+-- was made (from the image in the Iconer folder, outside the addon). The main
+-- window shows the emblem of the player's own guild instead when it has one
+-- (MainWindow.lua, "The guild's look").
 --   ICON          the whole shield. Also set as IconTexture in Dragonworld.toc,
 --                 so it shows in the addon list.
 --   MINIMAP_ICON  a round crop of the dragon head, for the minimap button.
@@ -33,10 +37,13 @@ DW.MEDIA = MEDIA -- the folder with the addon's own images, for modules that hav
 DW.ICON = MEDIA .. "icon"
 DW.MINIMAP_ICON = MEDIA .. "minimap"
 
-local PREFIX = "|cff33ff99Dragonworld:|r "
+-- The addon's own name. Lines in chat start with the guild's name instead when
+-- the character is in a guild (set in DW.UpdateMembership).
+local ADDON_TITLE = "Dragonworld"
+local chatName = ADDON_TITLE
 
 function DW.Print(message)
-    print(PREFIX .. message)
+    print("|cff33ff99" .. chatName .. ":|r " .. message)
 end
 
 function DW.PrintError(where, problem)
@@ -319,6 +326,18 @@ DW.AddDebug("identitet", function(add)
     add("IsInGuild: " .. text(IsInGuild and IsInGuild()) .. " | guild: " .. text(GetGuildInfo and GetGuildInfo("player"))
         .. " | medlem: " .. text(DW.IsMember()) .. " | personlig: " .. text(DW.HasAccess())
         .. " | guild-alt: " .. text(DW.MemberAlt()))
+    local places = type(DragonworldDB) == "table" and type(DragonworldDB.places) == "table" and DragonworldDB.places or {}
+    local listed = {}
+    for id, place in pairs(places) do
+        if type(place) == "table" then
+            listed[#listed + 1] = text(id) .. "=" .. text(place.name) .. (place.clubId and "#" .. text(place.clubId) or "")
+                .. (place.data and " (parkert)" or "")
+        end
+    end
+    table.sort(listed)
+    add("sted i bruk: " .. text(type(DragonworldDB) == "table" and DragonworldDB.livePlace) .. " | venter på /reload: "
+        .. text(DW.NeedsReload()) .. " | guild-ID: " .. text(C_Club and C_Club.GetGuildClubId and select(2, pcall(C_Club.GetGuildClubId)))
+        .. " | steder: " .. (listed[1] and table.concat(listed, ", ") or "ingen"))
     add("språk: " .. text(DW.GetLanguage()) .. " | interface: " .. text(GetBuildInfo and select(4, GetBuildInfo())))
 
     local roster = DW.ReadGuildRoster()
@@ -332,38 +351,86 @@ DW.AddDebug("identitet", function(add)
     end
 end)
 
--- Membership --------------------------------------------------------------------
+-- Membership and places ---------------------------------------------------------
 
--- The addon only works for characters that are in the guild. This is a simple
--- lock, not security: the code is open to anyone who has the files, and a
--- guild with the same name on another realm gets through too.
+-- The guild tabs work for the guild the character is in, whichever guild
+-- that is. A character without a guild gets the personal tabs (modules with
+-- personal = true: bags, professions, materials, keybinds, tactics); nothing
+-- from a guild is shown or sent on it.
 --
--- Alts outside the guild: the saved data is shared by all characters on the
--- account, so we remember which of them are in the guild. When one of them is,
--- the other characters get the personal tabs (modules with personal = true:
--- bags, bank, gold, professions, keybinds). Nothing from the guild is shown
--- or sent on them. A character that is seen outside the guild is forgotten.
+-- Places. An account can have characters in several guilds, so each guild (a
+-- "place") has its own guild data. Only one place's data is in use at a
+-- time, and it lies where it always did: DragonworldDB.modules[id] for the
+-- guild modules, and the PLACE_KEYS below. So the modules know nothing about
+-- places. The data of the other places is parked in DragonworldDB.places.
+--
+-- The exchange is made once per session, when the saved data has been read
+-- and before any module has seen it (DW.BindPlace): the place this character
+-- was last seen in comes into use. Which guild the character really is in is
+-- known only a little later (DW.UpdateMembership). If that turns out to be
+-- another place than the one in use, the guild tabs stay locked and the
+-- player is asked to /reload. The modules hold on to the tables they were
+-- given, so the data cannot be exchanged under them.
+--
+-- A guild is recognized by the game's own ID for it when the game gives one
+-- (it survives a rename), otherwise by its name. Case and spaces in the name
+-- do not matter, so "Dragon World" and "dragonworld" are the same guild.
+--
+-- Saved (account-wide):
+--   DragonworldDB.places[id] = { id, name, nameKey, clubId, seen, data }
+--       name     the guild's name as the game writes it
+--       nameKey  the name in lower case without spaces
+--       clubId   the game's ID for the guild, as text; nil until the game gives it
+--       seen     when a character was last seen in it
+--       data     its parked data, { top = { [key] = value }, modules = { [id] = db } };
+--                nil while the place is the one in use
+--   DragonworldDB.livePlace       the id of the place whose data is in use; nil
+--                                 until a character has been seen in a guild
+--   DragonworldDB.characterPlace  [character key or GUID] = place id
+--
+-- Versions before 0.28 worked only in the guild Dragonworld, so guild data
+-- saved by them belongs to that guild (FIRST_GUILD).
 --
 -- Modules that do something on their own (tooltip, events) must check
 -- DW.IsMember() (guild modules) or DW.HasAccess() (personal modules) first.
 -- Commands use DW.Guard() or DW.GuardPersonal(), which also explain to the
 -- player why nothing happens.
-DW.GUILD_NAME = "Dragonworld"
+local PLACE_KEYS = { "profiles", "alts", "memberCharacters", "officerRanks", "syncedUntil", "fullSyncAt" }
+local FIRST_GUILD = "Dragonworld"
 
 local isMember = false
 local hasAccess = false
 local currentGuild -- the name of the guild the character is in, if known
+local waitingGuild -- the guild whose data comes into use at the next /reload
 local memberListeners = {}
 local accessListeners = {}
+local guildListeners = {}
 
 function DW.IsMember()
     return isMember
 end
 
--- True if the personal tabs may be used: the character is a member, or
--- another character on the account is.
+-- True once the saved data has been read: the personal tabs are for everyone.
 function DW.HasAccess()
     return hasAccess
+end
+
+-- The name of the guild the character is in, as the game writes it. nil
+-- without a guild, and until the game has given the name.
+function DW.GuildName()
+    return currentGuild
+end
+
+-- The name to show as the addon's own: the guild's, or the addon's name when
+-- the character has no guild (or the game has not given it yet).
+function DW.DisplayName()
+    return currentGuild or ADDON_TITLE
+end
+
+-- The name of the guild whose data comes into use at the next /reload: the
+-- character is in it, but another guild's data is in use this session.
+function DW.NeedsReload()
+    return waitingGuild
 end
 
 -- True if the module (id or table) may be used on this character.
@@ -388,7 +455,14 @@ function DW.OnAccessChanged(callback)
     accessListeners[#accessListeners + 1] = callback
 end
 
+-- Registers a function that is called when DW.GuildName() or
+-- DW.NeedsReload() has changed (for what shows the guild's name).
+function DW.OnGuildChanged(callback)
+    guildListeners[#guildListeners + 1] = callback
+end
+
 -- DragonworldDB.memberCharacters["Name-Realm"] = time last seen in the guild
+-- (the guild whose data is in use)
 local function MemberCharacters()
     if type(DragonworldDB) ~= "table" then
         return nil
@@ -421,23 +495,201 @@ local function Notify(listeners, value)
     end
 end
 
+local function Plain(text)
+    return (text:lower():gsub("%s+", ""))
+end
+
+local function NewPlace(name, clubId)
+    local places = DragonworldDB.places
+    local number = 1
+    while places["p" .. number] do
+        number = number + 1
+    end
+    local place = { id = "p" .. number, name = name, nameKey = Plain(name), clubId = clubId }
+    places[place.id] = place
+    return place
+end
+
+local function LivePlace()
+    local place = DragonworldDB.livePlace ~= nil and DragonworldDB.places[DragonworldDB.livePlace]
+    return type(place) == "table" and place or nil
+end
+
+-- The place of this guild, if the account has been in it before.
+local function FindPlace(name, clubId)
+    local nameKey = Plain(name)
+    local live = LivePlace()
+    local byName
+    for _, place in pairs(DragonworldDB.places) do
+        if type(place) == "table" then
+            if clubId and place.clubId == clubId then
+                return place
+            end
+            -- The same name is the same guild unless the game says otherwise:
+            -- two IDs that differ are two guilds (one took the other's name).
+            if place.nameKey == nameKey and not (clubId and place.clubId) then
+                if place == live or not byName or (byName ~= live and (place.seen or 0) > (byName.seen or 0)) then
+                    byName = place
+                end
+            end
+        end
+    end
+    return byName
+end
+
+-- Guild data is everything a guild module saves. A module that is not known
+-- (removed in this version) is counted as one: its data follows its guild.
+local function IsGuildModule(id)
+    local module = DW.modules[id]
+    return not (type(module) == "table" and module.personal == true)
+end
+
+-- Moves the guild data in use into the place, and leaves nothing in use.
+local function Park(place)
+    local data = { top = {}, modules = {} }
+    for _, key in ipairs(PLACE_KEYS) do
+        data.top[key] = DragonworldDB[key]
+        DragonworldDB[key] = nil
+    end
+    local ids = {}
+    for id in pairs(DragonworldDB.modules) do
+        if IsGuildModule(id) then
+            ids[#ids + 1] = id
+        end
+    end
+    for _, id in ipairs(ids) do
+        data.modules[id] = DragonworldDB.modules[id]
+        DragonworldDB.modules[id] = nil
+    end
+    place.data = data
+end
+
+-- Takes the place's guild data into use.
+local function Unpark(place)
+    local data = type(place.data) == "table" and place.data or {}
+    for _, key in ipairs(PLACE_KEYS) do
+        DragonworldDB[key] = type(data.top) == "table" and data.top[key] or nil
+    end
+    for id, db in pairs(type(data.modules) == "table" and data.modules or {}) do
+        DragonworldDB.modules[id] = db
+    end
+    place.data = nil
+    DragonworldDB.livePlace = place.id
+end
+
+-- The place this character was in when it was last played.
+local function RememberedPlace()
+    local map = DragonworldDB.characterPlace
+    local guid = DW.MyGUID()
+    local id = guid and map[guid]
+    if not id then
+        local key = DW.CharacterKey()
+        id = key and map[key]
+    end
+    local place = id and DragonworldDB.places[id]
+    return type(place) == "table" and place or nil
+end
+
+local function RememberCharacter(place)
+    local map = DragonworldDB.characterPlace
+    local guid, key = DW.MyGUID(), DW.CharacterKey()
+    if guid then
+        map[guid] = place.id
+    end
+    if key then
+        map[key] = place.id
+    end
+end
+
+-- Called once, when the saved data has been read and before the modules get
+-- their storage: takes into use the guild data of the place this character
+-- belongs to. `fresh` is true when nothing was saved before (a new install).
+function DW.BindPlace(fresh)
+    local db = DragonworldDB
+    if type(db.places) ~= "table" then
+        db.places = {}
+        db.livePlace = nil
+        db.characterPlace = {}
+        -- The first session with places. What an older version saved about a
+        -- guild is about Dragonworld, and must never become another guild's.
+        local members = type(db.memberCharacters) == "table" and db.memberCharacters or {}
+        local used = not fresh and (next(members) ~= nil or db.syncedUntil ~= nil or db.fullSyncAt ~= nil
+            or (type(db.profiles) == "table" and next(db.profiles) ~= nil))
+        if used then
+            local place = NewPlace(FIRST_GUILD)
+            db.livePlace = place.id
+            for key in pairs(members) do
+                if type(key) == "string" then
+                    db.characterPlace[key] = place.id
+                end
+            end
+        end
+    end
+    if type(db.characterPlace) ~= "table" then
+        db.characterPlace = {}
+    end
+    -- Data in use always has an owner once there are places. Without one, the
+    -- next guild would take it over and spread it to its members.
+    if not LivePlace() then
+        db.livePlace = nil
+        if next(db.places) ~= nil then
+            db.livePlace = NewPlace("").id
+        end
+    end
+
+    local want = RememberedPlace()
+    if want and want.id ~= db.livePlace then
+        local live = LivePlace()
+        if live then
+            Park(live)
+        end
+        Unpark(want)
+    end
+end
+
+-- The game's ID for the character's guild, as text, or nil.
+local function GuildClubId()
+    if not (C_Club and C_Club.GetGuildClubId) then
+        return nil
+    end
+    local ok, id = pcall(C_Club.GetGuildClubId)
+    if not ok or DW.IsSecret(id) or id == nil then
+        return nil
+    end
+    id = tostring(id)
+    return id ~= "" and id ~= "0" and id or nil
+end
+
 function DW.UpdateMembership()
-    local member = isMember
-    local known = true -- whether we know if this character is in Dragonworld
+    if type(DragonworldDB) ~= "table" or type(DragonworldDB.places) ~= "table" then
+        return -- the saved data has not been read yet
+    end
+    local member, waiting, guildName = isMember, waitingGuild, currentGuild
+    local known = true -- whether we know which guild this character is in
 
     if not (IsInGuild and IsInGuild()) then
-        currentGuild = nil
-        member = false
+        guildName, member, waiting = nil, false, nil
     else
         local name = GetGuildInfo("player")
-        if type(name) == "string" and not DW.IsSecret(name) then
-            currentGuild = name
-            -- Case and spaces do not matter, so
-            -- "Dragon World" and "dragonworld" are accepted too.
-            local function Plain(text)
-                return (text:lower():gsub("%s+", ""))
+        if type(name) == "string" and not DW.IsSecret(name) and name ~= "" then
+            guildName = name
+            local clubId = GuildClubId()
+            local place = FindPlace(name, clubId)
+            if not place then
+                place = NewPlace(name, clubId)
+                -- Nothing saved belongs to a guild yet (a new install): this
+                -- guild takes the storage as it is. Otherwise the new place
+                -- starts empty, and comes into use at the next /reload.
+                if not LivePlace() then
+                    DragonworldDB.livePlace = place.id
+                end
             end
-            member = (Plain(name) == Plain(DW.GUILD_NAME))
+            place.name, place.nameKey = name, Plain(name)
+            place.clubId = clubId or place.clubId
+            place.seen = time and time() or place.seen
+            RememberCharacter(place)
+            member = (place.id == DragonworldDB.livePlace)
+            waiting = (not member) and name or nil
         else
             -- The name can be missing right after login. Then we keep what we
             -- knew, and the game notifies us again when it is ready.
@@ -450,25 +702,37 @@ function DW.UpdateMembership()
     if list and key and known then
         list[key] = member and (time and time() or true) or nil
     end
-    local access = member or (list ~= nil and next(list) ~= nil)
+
+    chatName = (member and guildName) or ADDON_TITLE
+    local guildChanged = guildName ~= currentGuild or waiting ~= waitingGuild
+    local told = waiting ~= nil and waiting ~= waitingGuild
+    currentGuild, waitingGuild = guildName, waiting
 
     if member ~= isMember then
         isMember = member
         Notify(memberListeners, member)
     end
-    if access ~= hasAccess then
-        hasAccess = access
-        Notify(accessListeners, access)
+    if not hasAccess then
+        hasAccess = true
+        Notify(accessListeners, true)
+    end
+    if guildChanged then
+        Notify(guildListeners, guildName)
+    end
+    if told then
+        DW.Print(L.PLACE_RELOAD:format(waiting))
     end
 end
 
--- Explains in chat why the addon (or this part of it) is locked.
+-- Explains in chat why the guild tabs are locked.
 function DW.PrintLocked()
-    DW.Print(L.LOCKED:format(DW.GUILD_NAME))
-    DW.Print(currentGuild and L.LOCKED_GUILD:format(currentGuild) or L.LOCKED_NO_GUILD)
-    local alt = hasAccess and DW.MemberAlt()
-    if alt then
-        DW.Print(L.LOCKED_PERSONAL:format(alt))
+    if waitingGuild then
+        DW.Print(L.PLACE_RELOAD:format(waitingGuild))
+    elseif IsInGuild and IsInGuild() then
+        DW.Print(L.LOCKED_LOADING)
+    else
+        DW.Print(L.LOCKED_NO_GUILD)
+        DW.Print(L.LOCKED_PERSONAL)
     end
 end
 
@@ -603,7 +867,8 @@ frame:SetScript("OnEvent", function(self, event, name)
     end
     self:UnregisterEvent("ADDON_LOADED")
 
-    if type(DragonworldDB) ~= "table" then
+    local fresh = type(DragonworldDB) ~= "table" -- nothing was saved before: a new install
+    if fresh then
         DragonworldDB = {}
     end
     if type(DragonworldDB.modules) ~= "table" then
@@ -617,6 +882,13 @@ frame:SetScript("OnEvent", function(self, event, name)
     -- applies until the main window has asked.
     if DW.HasChosenLanguage() then
         DW.SetLanguage(DragonworldDB.language)
+    end
+
+    -- Before any module gets its storage: the guild data of the guild this
+    -- character belongs to comes into use.
+    local bound, bindProblem = pcall(DW.BindPlace, fresh)
+    if not bound then
+        DW.PrintError(L.ERROR, bindProblem)
     end
 
     for _, module in ipairs(DW.moduleOrder) do

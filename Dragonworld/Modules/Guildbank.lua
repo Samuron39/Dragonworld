@@ -13,7 +13,9 @@
 --   * Whoever logs in says which versions they have. If someone else has
 --     newer ones, they send them. If the one who logged in has newer ones,
 --     the others ask for them.
---   * None of this happens outside the guild Dragonworld.
+--   * None of this happens for a character that is not a member (DW.IsMember:
+--     no guild, or a guild whose data waits for a /reload). What is kept
+--     belongs to the guild it was read in (Core.lua, "Membership and places").
 --
 -- Who gets to see which tabs (guild rank):
 --   * A tab is only shown to ranks that can see it in the game. The game only
