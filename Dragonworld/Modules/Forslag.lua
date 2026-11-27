@@ -19,36 +19,57 @@
 -- then forgotten. (A test build once added a 9th field to deleted F
 -- messages; it is ignored.)
 --
--- Officers (Admin.lua: the Guild Master and the guild ranks that count as
--- officers) can mark a suggestion as done or rejected. It is then moved to
--- the archive, with status, who and when; an officer can also reopen it. The
--- buttons are shown to officers only. The status has its own timestamp, and
--- the newest wins.
+-- A suggestion can be marked as done or rejected. It is then moved to the
+-- archive, with status, who and when, and can be reopened. Who may do that
+-- depends on the guild, and the buttons are shown to them only:
+--   * In the guild the addon was first made for (DW.IsHomeGuild, Core.lua)
+--     the suggestions are for the maker of the addon: whoever is logged in
+--     with the admin code (Admin.lua), and nobody else. The maker need not be
+--     an officer there, and the officers do not handle the suggestions.
+--   * In every other guild: its officers (the Guild Master and the guild
+--     ranks that count as officers). The admin code does nothing there.
+-- The status has its own timestamp, and the newest wins. Every member passes
+-- on the statuses they have, so members who log in while the one who set a
+-- status is offline still get it; who sent the message does not matter.
 --
--- A status is taken in only when the one who set it (`who` in the message)
--- is an officer in the game's member list. Who sent the message does not
--- matter: every member passes on the statuses they have, so members who log
--- in while no officer is online still get them (DW.WhenRelayedAction, as for
--- announcements and polls). When the member list cannot tell yet, the status
--- waits for it. A status that is refused, or still waiting, is held
--- (DW.NewHeldStore): it counts as one we have, so it is not asked for again
--- at every login, and it is tried again when the officers change. Statuses
--- already saved are kept as they are, whoever set them.
+-- Which statuses are taken in follows the same split.
 --
--- This is not real access control. The member list says who is an officer,
--- but not who really set a status: a member who changes their own addon can
--- send a status in an officer's name, and it is taken. As before, everyone
--- in the guild can in principle send anything here. (Versions before 0.28
--- take a status from anyone, and show the buttons only to someone logged in
--- with the admin code they had.)
+-- In the home guild, only a status set with the admin code:
+--   * It carries a mark (a 6th field "A"), which is saved with the status, so
+--     everyone who passes it on later sends the mark too.
+--   * One without the mark is taken when its own time is before
+--     DW.SUG_STATUS_CUTOFF. Every status from before 0.28 was set with the
+--     admin code and has no mark; without this they would never reach members
+--     who do not have them yet. The time compared is the status's own, so
+--     those statuses stay valid for good. (Versions before 0.28 drop the mark
+--     when they pass a status on. A copy like that is taken while its time is
+--     before the cut-off, and refused after it.)
+--
+-- In every other guild, only a status whose `who` (the one who set it) is an
+-- officer in the game's member list (DW.WhenRelayedAction, as for
+-- announcements and polls). The mark and the cut-off mean nothing there. When
+-- the member list cannot tell yet, the status waits for it.
+--
+-- A status that is refused, or still waiting, is held (DW.NewHeldStore): it
+-- counts as one we have, so it is not asked for again at every login, and it
+-- is tried again when the officers change. Statuses already saved are kept
+-- as they are, whoever set them.
+--
+-- None of this is real access control. A member who changes their own addon
+-- can send a status with the mark, or dated before the cut-off, or in an
+-- officer's name, and it is taken. As before, everyone in the guild can in
+-- principle send anything here; the rules keep an unchanged addon honest,
+-- nothing more.
 --
 -- The messages (name DragonworldSug, fields separated by tab):
 --   F id changed deleted type module parts title      a suggestion
 --   N id changed no text                              a piece of the description
 --   B id player,agree,time ...                        who agrees
---   S id status time who                              status: D done, R rejected, O open again;
---                                                     who = "Name-Realm" of the officer who set it
---                                                     (versions before 0.28 send only the name)
+--   S id status time who [A]                          status: D done, R rejected, O open again;
+--                                                     who = "Name-Realm" of the one who set it
+--                                                     (versions before 0.28 send only the name);
+--                                                     A = set with the admin code (versions
+--                                                     before 0.28 ignore the extra field)
 --   H id,changed,count,newest ...   and then   Q      what I have ("newest" includes the status)
 --   G id ...                                          send me these
 --
@@ -80,7 +101,13 @@ local HELLO_DELAY = 12        -- after login
 local NOTE_WAIT = 20          -- how long we wait for the rest of a description
 
 local NEW, IMPROVE = "N", "I" -- the types: new thing, improvement of something that exists
-local DONE, REJECTED, OPEN = "D", "R", "O" -- the statuses an officer can set
+local DONE, REJECTED, OPEN = "D", "R", "O" -- the statuses an officer or admin can set
+local ADMIN_MARK = "A"        -- the 6th field of a status set with the admin code
+
+-- In the home guild, a status without the admin mark is taken in when it is
+-- dated before this server time (see the top of the file): 2026-12-20 00:00
+-- UTC. Exported so the tests can move it.
+DW.SUG_STATUS_CUTOFF = 1797724800
 
 -- Saved data. Set in OnLoad at the bottom.
 --   db.items[id] = {
@@ -93,8 +120,9 @@ local DONE, REJECTED, OPEN = "D", "R", "O" -- the statuses an officer can set
 --       noteParts = the pieces of the description while they are on their way,
 --       status   = "D" (done), "R" (rejected) or "O"/nil (open),
 --       statusAt = when the status was last set,
---       statusBy = the officer who set it ("Name-Realm"; only the name when
---                  it was set by a version before 0.28),
+--       statusBy = who set it ("Name-Realm"; only the name when it was set
+--                  by a version before 0.28),
+--       statusAdmin = true when it was set with the admin code (the mark),
 --   }
 --   db.seq = counter that makes each id unique
 --   db.statusHeld = statuses held for trust reasons (DW.NewHeldStore)
@@ -339,7 +367,11 @@ local function SendStatus(item)
     if not item.statusAt then
         return
     end
-    Send(table.concat({ "S", item.id, item.status or OPEN, Num(item.statusAt), item.statusBy or "" }, SEP))
+    local fields = { "S", item.id, item.status or OPEN, Num(item.statusAt), item.statusBy or "" }
+    if item.statusAdmin then
+        fields[6] = ADMIN_MARK -- set with the admin code: the mark goes with it
+    end
+    Send(table.concat(fields, SEP))
     MarkSeenStatus(item.id, item.statusAt)
 end
 
@@ -552,9 +584,9 @@ local function ApplyVote(id, player, v, updated)
     return true
 end
 
--- Takes in a status that has passed the trust rule (OnStatus). Returns true
--- if something changed.
-local function ApplyStatus(id, status, statusAt, who)
+-- Takes in a status that has passed the trust rule (OnStatus). admin: it has
+-- the admin mark. Returns true if something changed.
+local function ApplyStatus(id, status, statusAt, who, admin)
     local item = db.items[id]
     if item and item.statusAt and statusAt <= item.statusAt then
         return false
@@ -568,45 +600,49 @@ local function ApplyStatus(id, status, statusAt, who)
     item.status = (status ~= OPEN) and status or nil
     item.statusAt = statusAt
     item.statusBy = Clean(who, MAX_WHO_BYTES)
+    item.statusAdmin = admin or nil
     statusHeld:Clear(id, statusAt)
     return true
 end
 
--- Holds a status we do not take in (see the top of the file). Not one dated
--- well ahead of the server clock: no real status is, and while it was held
--- our list would say we have something newer than the real changes we are
--- missing, so nobody would send them to us.
+-- Holds a status we do not take in (see the top of the file), unless we have
+-- got one as new meanwhile. Not one dated well ahead of the server clock: no
+-- real status is, and while it was held our list would say we have something
+-- newer than the real changes we are missing, so nobody would send them to us.
 local function HoldStatus(id, statusAt, replay, sender)
-    if statusAt <= Now() + HOLD_FUTURE then
+    local item = db.items[id]
+    if statusAt <= Now() + HOLD_FUTURE and not (item and item.statusAt and statusAt <= item.statusAt) then
         statusHeld:Hold(id, statusAt, replay, sender)
     end
 end
 
--- Receives a status (S). It is taken in only when `who`, the one who set it,
--- is an officer in the game's member list; the sender is any guild member
--- passing it on. When the member list cannot tell yet, the answer comes
--- later. replay runs the message again (kept with a held status).
+-- Receives a status (S), from any guild member passing it on. In the home
+-- guild it is taken in when it has the admin mark or is dated before
+-- DW.SUG_STATUS_CUTOFF; in every other guild when `who`, the one who set it,
+-- is an officer in the game's member list. When the member list cannot tell
+-- yet, that answer comes later. replay runs the message again (kept with a
+-- held status).
 local function OnStatus(fields, sender, replay)
     local id, status, statusAt, who = fields[2], fields[3], tonumber(fields[4]), fields[5] or ""
+    local admin = fields[6] == ADMIN_MARK
     if id == "" or #id > 80 or not statusAt or statusAt <= 0 or statusAt ~= math.floor(statusAt) or statusAt > Now() + DAY
         or (status ~= DONE and status ~= REJECTED and status ~= OPEN) or #who > MAX_WHO_BYTES then
         return
     end
     local item = db.items[id]
     if item and item.statusAt and statusAt <= item.statusAt then
-        -- Not newer than the status we have. If it is the very one we have,
+        -- Not newer than the status we have. If it is the very one we have
+        -- (the mark too: a copy without it may be refused where ours is not),
         -- someone has now sent it, so we do not need to send it too.
-        if statusAt == item.statusAt and status == (item.status or OPEN) and Clean(who, MAX_WHO_BYTES) == item.statusBy then
+        if statusAt == item.statusAt and status == (item.status or OPEN) and Clean(who, MAX_WHO_BYTES) == item.statusBy
+            and admin == (item.statusAdmin == true) then
             MarkSeenStatus(id, statusAt)
         end
         return
     end
-    if who == "" then
-        return -- nobody to look up
-    end
     local function Decided(ok)
         if ok then
-            if ApplyStatus(id, status, statusAt, who) then
+            if ApplyStatus(id, status, statusAt, who, admin) then
                 MarkSeenStatus(id, statusAt)
                 if next(wanted) ~= nil then
                     ScheduleExchange()
@@ -619,6 +655,21 @@ local function OnStatus(fields, sender, replay)
             -- must still be asked for.
             HoldStatus(id, statusAt, replay, sender)
         end
+    end
+    if DW.IsHomeGuild() then
+        if admin or statusAt < (tonumber(DW.SUG_STATUS_CUTOFF) or 0) then
+            -- Set with the admin code, or by a version that had no mark for
+            -- it: taken as it is, whoever it names.
+            Decided(true)
+        else
+            -- Not set with the code. Held also when it names an officer:
+            -- here the officers do not handle the suggestions.
+            HoldStatus(id, statusAt, replay, sender)
+        end
+        return
+    end
+    if who == "" then
+        return -- nobody to look up
     end
     local result = DW.WhenRelayedAction("forslag:S:" .. id .. ":" .. Num(statusAt), sender, who, nil, Decided)
     if result == nil and DW.TrustedVersion(who) ~= true then
@@ -2269,17 +2320,33 @@ local function DeleteSuggestion(item)
     SendItem(item)
 end
 
--- An officer: marks the suggestion as done (DONE), rejected (REJECTED) or
--- open again (OPEN), and sends it to the guild.
+-- May I mark suggestions as done or rejected, and reopen them? In the home
+-- guild whoever is logged in with the admin code (Admin.lua), and nobody
+-- else; in every other guild its officers.
+local function MayHandle()
+    if not DW.IsMember() then
+        return false
+    end
+    if DW.IsHomeGuild() then
+        return DW.IsAdmin()
+    end
+    return DW.IsOfficer()
+end
+
+-- Admin or an officer: marks the suggestion as done (DONE), rejected
+-- (REJECTED) or open again (OPEN), and sends it to the guild.
 local function SetStatus(item, status)
     local me = MyKey()
-    if not me or #me > MAX_WHO_BYTES or not DW.IsOfficer() then
+    if not me or #me > MAX_WHO_BYTES or not MayHandle() then
         return
     end
     item.status = (status ~= OPEN) and status or nil
     -- Newer than the status it has, and than one we hold for it.
     item.statusAt = math.max(Now(), (item.statusAt or 0) + 1, (statusHeld:Version(item.id) or 0) + 1)
     item.statusBy = me
+    -- In the home guild it is set with the admin code, and carries the mark
+    -- that says so. An officer's status in another guild has none.
+    item.statusAdmin = DW.IsHomeGuild() or nil
     statusHeld:Clear(item.id, item.statusAt)
     SendStatus(item)
 end
@@ -2411,15 +2478,15 @@ local function RefreshDetail(item)
     d.delete.item = item
     d.delete:SetShown(item.author == me)
 
-    -- Officers: mark as done or reject; in the archive: reopen.
-    local officer = DW.IsOfficer()
+    -- Officers and admin: mark as done or reject; in the archive: reopen.
+    local handle = MayHandle()
     d.done.item, d.reject.item, d.reopen.item = item, item, item
     d.done.label:SetText(L.SUG_MARK_DONE)
     d.reject.label:SetText(L.SUG_REJECT)
     d.reopen.label:SetText(L.SUG_REOPEN)
-    d.done:SetShown(officer and not archived)
-    d.reject:SetShown(officer and not archived)
-    d.reopen:SetShown(officer and archived)
+    d.done:SetShown(handle and not archived)
+    d.reject:SetShown(handle and not archived)
+    d.reopen:SetShown(handle and archived)
 end
 
 RefreshPanel = function()
@@ -2441,6 +2508,9 @@ RefreshPanel = function()
     end
     panel.newButton:SetShown(not polls)
     panel.scroll:SetShown(not polls)
+    -- Only while logged in with the admin code.
+    panel.admin.label:SetText(L.SUG_ADMIN_LOGOUT)
+    panel.admin:SetShown(not polls and DW.IsAdmin())
     PollUI.SetShown(polls)
     if polls then
         panel.form:Hide()
@@ -3115,6 +3185,20 @@ local function CreatePanel(parent)
         f.modes[name] = chip
     end
 
+    -- Logged in with the admin code (Admin.lua; the way in is /dw admin): a
+    -- chip to log out again. Top right, clear of the mode chips; shown with
+    -- the suggestions only, and only while logged in, so in a guild where
+    -- nobody has the code there is nothing here.
+    f.admin = DW.CreateChip(f, 110, 26)
+    f.admin:SetPoint("TOPRIGHT", -14, -8)
+    f.admin.label:SetJustifyH("CENTER")
+    f.admin:SetScript("OnClick", function()
+        if DW.IsAdmin() then
+            DW.AdminLogout()
+        end
+    end)
+    f.admin:Hide()
+
     -- Filter: all, new things, improvements.
     f.filters = {}
     for index, name in ipairs({ "all", "new", "improve" }) do
@@ -3220,7 +3304,7 @@ local function CreatePanel(parent)
     d.status:SetWidth(rightWidth)
     d.status:SetJustifyH("LEFT")
 
-    -- Officers: done or rejected (moved to the archive), or reopen.
+    -- Officers and admin: done or rejected (moved to the archive), or reopen.
     local function StatusButton(button, status)
         button:SetScript("OnClick", function(self)
             if self.item then
@@ -3368,6 +3452,12 @@ DW.OnLanguageChanged(function()
     RefreshPanel()
 end)
 
+-- Logged in or out with the admin code: show or hide the status buttons and
+-- the chip to log out.
+DW.OnAdminChanged(function()
+    RefreshPanel()
+end)
+
 -- Promoted, demoted or a new officer limit: try held statuses and polls
 -- again, and show or hide the officers' buttons on suggestions and polls.
 DW.OnOfficersChanged(function()
@@ -3402,11 +3492,6 @@ DW.RegisterModule({
         end
         statusHeld = DW.NewHeldStore(saved.statusHeld, MODULE_ID)
         statusHeld:Purge()
-        -- Left by versions before 0.28: the login with the admin code, which
-        -- gave the right to set a status. Officers have it now (Admin.lua).
-        if type(DragonworldDB) == "table" then
-            DragonworldDB.admin = nil
-        end
         Poll.Load(saved)
     end,
 

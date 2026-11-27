@@ -1,8 +1,8 @@
 # Dragonworld: notes for Claude sessions
 
-Guild addon for World of Warcraft Forever (interface 16001, modern API), made by the guild Dragonworld and usable in any guild. The addon is in `Dragonworld/`, with its tabs in `Dragonworld/Modules/`. The guild leader of Dragonworld owns it and is not a programmer: talk to them in Norwegian, in plain words.
+Guild addon for World of Warcraft Forever (interface 16001, modern API), made by the guild Dragonworld and usable in any guild. The addon is in `Dragonworld/`, with its tabs in `Dragonworld/Modules/`. Its owner makes it for their guild and is not a programmer: talk to them in Norwegian, in plain words. In the game the owner is an ordinary member of that guild, not its guild master or an officer, so what only the owner should be able to do in the addon goes through the admin code (`/dw admin`, Admin.lua), never through guild rank.
 
-"Dragonworld" is two things: the addon's own name (folder, `/dw`, `DragonworldDB`, the names of addon messages, the updater), which never changes, and the name of one guild, which must not be written into code or texts. What the player sees carries their own guild's name (`DW.GuildName()`, `DW.DisplayName()`).
+"Dragonworld" is two things: the addon's own name (folder, `/dw`, `DragonworldDB`, the names of addon messages, the updater), which never changes, and the name of one guild, which must not be written into code or texts. What the player sees carries their own guild's name (`DW.GuildName()`, `DW.DisplayName()`). The one exception is `FIRST_GUILD` in Core.lua: guild data saved before 0.28 belongs to that guild, and it is the addon's home guild (`DW.IsHomeGuild()`), where the owner alone handles the suggestions, with the admin code. In every other guild the guild master and officers do, and the admin code does nothing.
 
 ## Code
 

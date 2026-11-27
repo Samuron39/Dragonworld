@@ -1277,7 +1277,8 @@ end
 local function ShowLimitTooltip(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
     GameTooltip:AddLine(L.OFF_TIP_TITLE)
-    GameTooltip:AddLine(L.OFF_TIP_TEXT, 1, 1, 1, true)
+    -- In the home guild the officers do not handle the suggestions (Forslag.lua).
+    GameTooltip:AddLine(DW.IsHomeGuild() and L.OFF_TIP_TEXT_HOME or L.OFF_TIP_TEXT, 1, 1, 1, true)
     local officers = DW.Officers()
     if #officers == 0 then
         GameTooltip:AddLine(L.OFF_TIP_NONE, 0.7, 0.7, 0.7, true)

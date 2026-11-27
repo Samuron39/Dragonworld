@@ -1476,6 +1476,27 @@ for _, event in ipairs({ "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE", "GUILDTAB
     pcall(Look.events.RegisterEvent, Look.events, event)
 end
 
+-- /dw debug: why the logo is the guild's emblem, or the addon's shield.
+DW.AddDebug("emblem", function(add)
+    local text = DW.DebugText
+    local read = C_GuildInfo and C_GuildInfo.GetGuildTabardInfo
+    add("SetLargeGuildTabardTextures: " .. text(type(SetLargeGuildTabardTextures) == "function")
+        .. " | SetSmallGuildTabardTextures: " .. text(type(SetSmallGuildTabardTextures) == "function")
+        .. " | GetGuildTabardInfo: " .. text(type(read) == "function"))
+    if type(read) == "function" then
+        local ok, info = pcall(read, "player")
+        local line = "svar: " .. text(ok) .. " | type: " .. (DW.IsSecret(info) and "hemmelig" or type(info))
+        if ok and not DW.IsSecret(info) and type(info) == "table" then
+            line = line .. " | emblemFileID: " .. text(info.emblemFileID) .. " | emblemStyle: " .. text(info.emblemStyle)
+        elseif not ok then
+            line = line .. " | feil: " .. text(info)
+        end
+        add(line)
+    end
+    add("guilden har emblem: " .. text(Look.GuildHasEmblem()) .. " | emblemet vises: "
+        .. text(window ~= nil and window.emblem ~= nil and window.emblem.icon:IsShown()))
+end)
+
 -- The compact view --------------------------------------------------------------
 --
 --   +------------------------------------------------+

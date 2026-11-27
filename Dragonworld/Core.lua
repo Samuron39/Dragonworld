@@ -338,6 +338,7 @@ DW.AddDebug("identitet", function(add)
     add("sted i bruk: " .. text(type(DragonworldDB) == "table" and DragonworldDB.livePlace) .. " | venter på /reload: "
         .. text(DW.NeedsReload()) .. " | guild-ID: " .. text(C_Club and C_Club.GetGuildClubId and select(2, pcall(C_Club.GetGuildClubId)))
         .. " | steder: " .. (listed[1] and table.concat(listed, ", ") or "ingen"))
+    add("forslag håndteres av: " .. (DW.IsHomeGuild() and "admin-koden (addonens egen guild)" or "guild master og officers"))
     add("språk: " .. text(DW.GetLanguage()) .. " | interface: " .. text(GetBuildInfo and select(4, GetBuildInfo())))
 
     local roster = DW.ReadGuildRoster()
@@ -389,7 +390,9 @@ end)
 --   DragonworldDB.characterPlace  [character key or GUID] = place id
 --
 -- Versions before 0.28 worked only in the guild Dragonworld, so guild data
--- saved by them belongs to that guild (FIRST_GUILD).
+-- saved by them belongs to that guild (FIRST_GUILD). It is also the guild of
+-- the addon's maker, the one guild where something works differently
+-- (DW.IsHomeGuild).
 --
 -- Modules that do something on their own (tooltip, events) must check
 -- DW.IsMember() (guild modules) or DW.HasAccess() (personal modules) first.
@@ -513,6 +516,16 @@ end
 local function LivePlace()
     local place = DragonworldDB.livePlace ~= nil and DragonworldDB.places[DragonworldDB.livePlace]
     return type(place) == "table" and place or nil
+end
+
+-- Is this the guild the addon was first made for (FIRST_GUILD)? Its
+-- suggestions are for the maker of the addon, who handles them with the admin
+-- code; in every other guild the officers do (Modules\Forslag.lua). The guild
+-- is known by its name, so every member's addon agrees without a message
+-- being sent, also one installed today.
+function DW.IsHomeGuild()
+    local place = isMember and LivePlace() or nil
+    return place ~= nil and place.nameKey == Plain(FIRST_GUILD)
 end
 
 -- The place of this guild, if the account has been in it before.
@@ -991,6 +1004,13 @@ SlashCmdList["DRAGONWORLD"] = function(message)
     -- "/dw nytt": the update window as it looks with this version's news (Update.lua).
     if (word == "nytt" or word == "news" or word == "nieuw") and DW.ShowUpdateSample then
         DW.ShowUpdateSample()
+        return
+    end
+
+    -- "/dw admin": the login of whoever makes the addon (Admin.lua). It has no
+    -- button: in every guild but the maker's own, nobody could use one.
+    if word == "admin" and DW.ShowAdminLogin then
+        DW.ShowAdminLogin()
         return
     end
 

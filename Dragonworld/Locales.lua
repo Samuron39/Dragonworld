@@ -273,7 +273,16 @@ strings.en = {
     SUG_MARK_DONE = "Mark as done",
     SUG_REJECT = "Reject",
     SUG_REOPEN = "Reopen",
-    SUG_ARCHIVE_EMPTY = "No suggestions in the archive yet. Suggestions that the Guild Master or an officer marks as done or rejected end up here.",
+    SUG_ARCHIVE_EMPTY = "No suggestions in the archive yet. Suggestions marked as done or rejected end up here.",
+    SUG_ADMIN_LOGOUT = "Log out admin",
+
+    -- Admin code (Admin.lua; Forslag only). The login opens with /dw admin.
+    ADM_TITLE = "Admin",
+    ADM_PROMPT = "Type the admin code. As admin you can mark suggestions as done or rejected.",
+    ADM_LOGIN = "Log in",
+    ADM_WRONG = "Wrong code.",
+    ADM_IN = "You are logged in as admin.",
+    ADM_OUT = "You are logged out as admin.",
 
     -- Polls (Modules\Forslag.lua)
     POLL_MODE = "Polls (%d)",
@@ -317,6 +326,7 @@ strings.en = {
     OFF_CHIP = "Officers: %s and up",
     OFF_TIP_TITLE = "Officers",
     OFF_TIP_TEXT = "Officers can write announcements, end or delete anyone's poll, mark suggestions as done or rejected, and delete spam events. Who is an officer comes from the guild rank in the game.",
+    OFF_TIP_TEXT_HOME = "Officers can write announcements, end or delete anyone's poll, and delete spam events. Who is an officer comes from the guild rank in the game.",
     OFF_TIP_GM = "As Guild Master you can click here to choose which ranks count as officers.",
     OFF_TIP_NONE = "No officers found in the roster yet.",
     OFF_MENU_TITLE = "Officers are this rank and up:",
@@ -1489,7 +1499,16 @@ strings.nb = {
     SUG_MARK_DONE = "Merk som utført",
     SUG_REJECT = "Avvis",
     SUG_REOPEN = "Åpne igjen",
-    SUG_ARCHIVE_EMPTY = "Ingen forslag i arkivet ennå. Forslag som Guild Master eller en offiser merker som utført eller avvist, havner her.",
+    SUG_ARCHIVE_EMPTY = "Ingen forslag i arkivet ennå. Forslag som merkes som utført eller avvist, havner her.",
+    SUG_ADMIN_LOGOUT = "Logg ut admin",
+
+    -- Admin code (Admin.lua; Forslag only). The login opens with /dw admin.
+    ADM_TITLE = "Admin",
+    ADM_PROMPT = "Skriv admin-koden. Som admin kan du merke forslag som utført eller avvist.",
+    ADM_LOGIN = "Logg inn",
+    ADM_WRONG = "Feil kode.",
+    ADM_IN = "Du er logget inn som admin.",
+    ADM_OUT = "Du er logget ut som admin.",
 
     -- Polls (Modules\Forslag.lua)
     POLL_MODE = "Avstemninger (%d)",
@@ -1533,6 +1552,7 @@ strings.nb = {
     OFF_CHIP = "Offiserer: %s og oppover",
     OFF_TIP_TITLE = "Offiserer",
     OFF_TIP_TEXT = "Offiserer kan skrive kunngjøringer, avslutte eller slette alles avstemninger, merke forslag som utført eller avvist, og slette spam-events. Hvem som er offiser, kommer fra guild-ranken i spillet.",
+    OFF_TIP_TEXT_HOME = "Offiserer kan skrive kunngjøringer, avslutte eller slette alles avstemninger, og slette spam-events. Hvem som er offiser, kommer fra guild-ranken i spillet.",
     OFF_TIP_GM = "Som Guild Master kan du klikke her for å velge hvilke ranker som teller som offiserer.",
     OFF_TIP_NONE = "Ingen offiserer funnet i medlemslisten ennå.",
     OFF_MENU_TITLE = "Offiserer er denne ranken og oppover:",
@@ -2691,7 +2711,16 @@ strings.nl = {
     SUG_MARK_DONE = "Markeer als klaar",
     SUG_REJECT = "Afwijzen",
     SUG_REOPEN = "Heropenen",
-    SUG_ARCHIVE_EMPTY = "Nog geen suggesties in het archief. Suggesties die de Guild Master of een officer als uitgevoerd of afgewezen markeert, komen hier.",
+    SUG_ARCHIVE_EMPTY = "Nog geen suggesties in het archief. Suggesties die als uitgevoerd of afgewezen zijn gemarkeerd, komen hier.",
+    SUG_ADMIN_LOGOUT = "Admin uitloggen",
+
+    -- Admin code (Admin.lua; Forslag only). The login opens with /dw admin.
+    ADM_TITLE = "Admin",
+    ADM_PROMPT = "Typ de admincode. Als admin kun je suggesties als uitgevoerd of afgewezen markeren.",
+    ADM_LOGIN = "Inloggen",
+    ADM_WRONG = "Verkeerde code.",
+    ADM_IN = "Je bent ingelogd als admin.",
+    ADM_OUT = "Je bent uitgelogd als admin.",
 
     -- Polls (Modules\Forslag.lua)
     POLL_MODE = "Peilingen (%d)",
@@ -2735,6 +2764,7 @@ strings.nl = {
     OFF_CHIP = "Officers: %s en hoger",
     OFF_TIP_TITLE = "Officers",
     OFF_TIP_TEXT = "Officers kunnen mededelingen schrijven, elke peiling beëindigen of verwijderen, suggesties als uitgevoerd of afgewezen markeren, en spam-events verwijderen. Wie officer is, volgt uit de rang in de guild in het spel.",
+    OFF_TIP_TEXT_HOME = "Officers kunnen mededelingen schrijven, elke peiling beëindigen of verwijderen, en spam-events verwijderen. Wie officer is, volgt uit de rang in de guild in het spel.",
     OFF_TIP_GM = "Als Guild Master kun je hier klikken om te kiezen welke rangen als officer tellen.",
     OFF_TIP_NONE = "Nog geen officers gevonden in de ledenlijst.",
     OFF_MENU_TITLE = "Officers zijn deze rang en hoger:",
@@ -3899,7 +3929,16 @@ strings.de = {
     SUG_MARK_DONE = "Als erledigt markieren",
     SUG_REJECT = "Ablehnen",
     SUG_REOPEN = "Wieder öffnen",
-    SUG_ARCHIVE_EMPTY = "Noch keine Vorschläge im Archiv. Vorschläge, die der Gildenmeister oder ein Offizier als erledigt oder abgelehnt markiert, landen hier.",
+    SUG_ARCHIVE_EMPTY = "Noch keine Vorschläge im Archiv. Vorschläge, die als erledigt oder abgelehnt markiert sind, landen hier.",
+    SUG_ADMIN_LOGOUT = "Admin abmelden",
+
+    -- Admin code (Admin.lua; Forslag only). The login opens with /dw admin.
+    ADM_TITLE = "Admin",
+    ADM_PROMPT = "Gib den Admin-Code ein. Als Admin kannst du Vorschläge als erledigt oder abgelehnt markieren.",
+    ADM_LOGIN = "Anmelden",
+    ADM_WRONG = "Falscher Code.",
+    ADM_IN = "Du bist als Admin angemeldet.",
+    ADM_OUT = "Du bist als Admin abgemeldet.",
 
     -- Polls (Modules\Forslag.lua)
     POLL_MODE = "Umfragen (%d)",
@@ -3943,6 +3982,7 @@ strings.de = {
     OFF_CHIP = "Offiziere: %s und höher",
     OFF_TIP_TITLE = "Offiziere",
     OFF_TIP_TEXT = "Offiziere können Ankündigungen schreiben, jede Umfrage beenden oder löschen, Vorschläge als erledigt oder abgelehnt markieren und Spam-Events löschen. Wer Offizier ist, ergibt sich aus dem Gildenrang im Spiel.",
+    OFF_TIP_TEXT_HOME = "Offiziere können Ankündigungen schreiben, jede Umfrage beenden oder löschen und Spam-Events löschen. Wer Offizier ist, ergibt sich aus dem Gildenrang im Spiel.",
     OFF_TIP_GM = "Als Gildenmeister kannst du hier klicken, um zu wählen, welche Ränge als Offiziere zählen.",
     OFF_TIP_NONE = "Noch keine Offiziere in der Mitgliederliste gefunden.",
     OFF_MENU_TITLE = "Offiziere sind dieser Rang und höher:",
@@ -5113,7 +5153,16 @@ strings.da = {
     SUG_MARK_DONE = "Marker som udført",
     SUG_REJECT = "Afvis",
     SUG_REOPEN = "Genåbn",
-    SUG_ARCHIVE_EMPTY = "Ingen forslag i arkivet endnu. Forslag som Guild Master eller en officer markerer som udført eller afvist, havner her.",
+    SUG_ARCHIVE_EMPTY = "Ingen forslag i arkivet endnu. Forslag der markeres som udført eller afvist, havner her.",
+    SUG_ADMIN_LOGOUT = "Log admin ud",
+
+    -- Admin code (Admin.lua; Forslag only). The login opens with /dw admin.
+    ADM_TITLE = "Admin",
+    ADM_PROMPT = "Skriv admin-koden. Som admin kan du markere forslag som udført eller afvist.",
+    ADM_LOGIN = "Log ind",
+    ADM_WRONG = "Forkert kode.",
+    ADM_IN = "Du er logget ind som admin.",
+    ADM_OUT = "Du er logget ud som admin.",
 
     -- Polls (Modules\Forslag.lua)
     POLL_MODE = "Afstemninger (%d)",
@@ -5157,6 +5206,7 @@ strings.da = {
     OFF_CHIP = "Officerer: %s og opefter",
     OFF_TIP_TITLE = "Officerer",
     OFF_TIP_TEXT = "Officerer kan skrive meddelelser, afslutte eller slette alles afstemninger, markere forslag som udført eller afvist og slette spam-events. Hvem der er officer, kommer fra guild-ranken i spillet.",
+    OFF_TIP_TEXT_HOME = "Officerer kan skrive meddelelser, afslutte eller slette alles afstemninger og slette spam-events. Hvem der er officer, kommer fra guild-ranken i spillet.",
     OFF_TIP_GM = "Som Guild Master kan du klikke her for at vælge, hvilke ranks der tæller som officerer.",
     OFF_TIP_NONE = "Ingen officerer fundet i medlemslisten endnu.",
     OFF_MENU_TITLE = "Officerer er denne rank og opefter:",
@@ -6327,7 +6377,16 @@ strings.sv = {
     SUG_MARK_DONE = "Markera som klart",
     SUG_REJECT = "Avvisa",
     SUG_REOPEN = "Öppna igen",
-    SUG_ARCHIVE_EMPTY = "Inga förslag i arkivet än. Förslag som Guild Master eller en officer markerar som klara eller avvisade hamnar här.",
+    SUG_ARCHIVE_EMPTY = "Inga förslag i arkivet än. Förslag som markeras som klara eller avvisade hamnar här.",
+    SUG_ADMIN_LOGOUT = "Logga ut admin",
+
+    -- Admin code (Admin.lua; Forslag only). The login opens with /dw admin.
+    ADM_TITLE = "Admin",
+    ADM_PROMPT = "Skriv admin-koden. Som admin kan du markera förslag som klara eller avvisade.",
+    ADM_LOGIN = "Logga in",
+    ADM_WRONG = "Fel kod.",
+    ADM_IN = "Du är inloggad som admin.",
+    ADM_OUT = "Du är utloggad som admin.",
 
     -- Polls (Modules\Forslag.lua)
     POLL_MODE = "Omröstningar (%d)",
@@ -6371,6 +6430,7 @@ strings.sv = {
     OFF_CHIP = "Officerare: %s och uppåt",
     OFF_TIP_TITLE = "Officerare",
     OFF_TIP_TEXT = "Officerare kan skriva meddelanden, avsluta eller ta bort allas omröstningar, markera förslag som klara eller avvisade och ta bort spam-events. Vem som är officer kommer från guild-ranken i spelet.",
+    OFF_TIP_TEXT_HOME = "Officerare kan skriva meddelanden, avsluta eller ta bort allas omröstningar och ta bort spam-events. Vem som är officer kommer från guild-ranken i spelet.",
     OFF_TIP_GM = "Som Guild Master kan du klicka här för att välja vilka ranker som räknas som officerare.",
     OFF_TIP_NONE = "Inga officerare hittade i medlemslistan än.",
     OFF_MENU_TITLE = "Officerare är den här ranken och uppåt:",
@@ -7541,7 +7601,16 @@ strings.fr = {
     SUG_MARK_DONE = "Marquer comme réalisée",
     SUG_REJECT = "Refuser",
     SUG_REOPEN = "Rouvrir",
-    SUG_ARCHIVE_EMPTY = "Aucune suggestion dans les archives pour l'instant. Les suggestions que le Maître de guilde ou un officier marque comme réalisées ou refusées arrivent ici.",
+    SUG_ARCHIVE_EMPTY = "Aucune suggestion dans les archives pour l'instant. Les suggestions marquées comme réalisées ou refusées arrivent ici.",
+    SUG_ADMIN_LOGOUT = "Quitter admin",
+
+    -- Admin code (Admin.lua; Forslag only). The login opens with /dw admin.
+    ADM_TITLE = "Admin",
+    ADM_PROMPT = "Tape le code admin. En tant qu'admin, tu peux marquer les suggestions comme réalisées ou refusées.",
+    ADM_LOGIN = "Connexion",
+    ADM_WRONG = "Code incorrect.",
+    ADM_IN = "Tu es maintenant admin.",
+    ADM_OUT = "Tu n'es plus admin.",
 
     -- Polls (Modules\Forslag.lua)
     POLL_MODE = "Sondages (%d)",
@@ -7585,6 +7654,7 @@ strings.fr = {
     OFF_CHIP = "Officiers : %s et plus",
     OFF_TIP_TITLE = "Officiers",
     OFF_TIP_TEXT = "Les officiers peuvent écrire des annonces, terminer ou supprimer n'importe quel sondage, marquer les suggestions comme réalisées ou refusées, et supprimer les événements indésirables. Le statut d'officier vient du rang de guilde dans le jeu.",
+    OFF_TIP_TEXT_HOME = "Les officiers peuvent écrire des annonces, terminer ou supprimer n'importe quel sondage, et supprimer les événements indésirables. Le statut d'officier vient du rang de guilde dans le jeu.",
     OFF_TIP_GM = "En tant que Maître de guilde, tu peux cliquer ici pour choisir quels rangs comptent comme officiers.",
     OFF_TIP_NONE = "Aucun officier trouvé dans la liste des membres pour l'instant.",
     OFF_MENU_TITLE = "Les officiers sont ce rang et au-dessus :",

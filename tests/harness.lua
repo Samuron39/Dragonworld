@@ -1317,7 +1317,6 @@ DragonworldDB = {
     },
     minimap = { angle = 90 },
     window = { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 100, y = -200 },
-    admin = { on = true },                                -- logged in with the admin code of versions before 0.28
 }
 
 local ns = {}
@@ -1440,7 +1439,6 @@ check("a failing module is reported by name (English until a language is chosen)
 check("modules after the failing one still load, with their own storage",
     laterLoadedWith ~= nil and laterLoadedWith == DragonworldDB.modules.etter and ns.modules.etter.db == laterLoadedWith)
 check("minimap button is still created after a module failed", DragonworldMinimapButton ~= nil)
-check("the admin login an older version saved is cleared when the saved data is loaded (officers handle suggestions now)", DragonworldDB.admin == nil)
 clearChat()
 fire("PLAYER_LOGIN")
 fire("PLAYER_ENTERING_WORLD")
@@ -6055,25 +6053,17 @@ end)()
     sugSent()
 
     -- Officers handle the suggestions: the Guild Master and the guild ranks
-    -- at or above the officer limit (Admin.lua). The admin code that versions
-    -- before 0.28 used for this is gone, with everything that belonged to it.
-    do
-        local left = {}
-        for _, name in ipairs({ "IsAdmin", "AdminLogin", "AdminLogout", "ShowAdminLogin", "OnAdminChanged", "AdminHash", "ADMIN_HASH", "Sha256", "MigrateAdmin" }) do
-            if ns[name] ~= nil then left[#left + 1] = name end
-        end
-        for code, strings in pairs(ns.strings) do
-            for key in pairs(strings) do
-                if key:find("^ADM_") or key:find("^SUG_ADMIN") then left[#left + 1] = code .. "." .. key end
-            end
-        end
-        check("nothing of the admin code is left: no functions, no fingerprint, no global for /run, no login window, no button and no texts",
-            #left == 0 and DragonworldAdminHash == nil and DragonworldAdminLogin == nil and p.admin == nil, table.concat(left, ", "))
-        -- (That the admin login in the saved data was cleared at load is checked right after the load, at the top.)
-        DragonworldDB.admin = { on = true }
-        ns.modules.forslag:OnLoad(sugDB()) -- as after a /reload
-        check("an admin login that comes back (an old copy of the saved file) is cleared at the next load", DragonworldDB.admin == nil)
-    end
+    -- at or above the officer limit (Admin.lua). That is so in every guild
+    -- but the one the addon was first made for, where the maker handles them
+    -- with the admin code (ns.IsHomeGuild; its own section right after this
+    -- one). The harness's guild is that one, so the answer is turned here.
+    -- The cut-off for statuses from before 0.28 belongs to the home guild
+    -- only: it stays where it is, after the harness clock, and must change
+    -- nothing here.
+    SUG_HOME_SAVED = ns.IsHomeGuild                       -- a global: this function has many locals already
+    ns.IsHomeGuild = function() return false end
+    check("the Suggestions tab has no Admin chip that every member sees: only one to log out, hidden while nobody is logged in",
+        ns.IsAdmin() == false and DragonworldDB.admin == nil and p.admin ~= nil and not p.admin:IsShown() and ns.strings.en.SUG_ADMIN == nil)
 
     for _, row in ipairs(sugRows()) do if row.label.text == "DKP-modul" then click(row) end end
     local dkp = sugDB().items[borinID]
@@ -6114,8 +6104,9 @@ end)()
     check("Reopen puts it back among the open ones",
         dkp.status == nil and dkp.statusAt == SERVER_NOW and #sent == 1 and sent[1] == table.concat({ "S", borinID, "O", tostring(SERVER_NOW), "Tester-Stormrage" }, "\t")
         and p.views.archive.label.text == "Arkiv (0)", all(sent))
-    check("an empty archive explains itself, and says who handles the suggestions", p.empty:IsShown() and p.empty.text == ns.strings.nb.SUG_ARCHIVE_EMPTY
-        and p.empty.text:find("Guild Master eller en offiser", 1, true) ~= nil, p.empty.text)
+    check("an empty archive explains itself, without naming who handles the suggestions (that differs between guilds)",
+        p.empty:IsShown() and p.empty.text == ns.strings.nb.SUG_ARCHIVE_EMPTY and p.empty.text:find("merkes som utført eller avvist", 1, true) ~= nil
+        and not p.empty.text:lower():find("offiser", 1, true) and not p.empty.text:find("Guild Master", 1, true), p.empty.text)
     click(p.views.active)
     guild.rankIndex = nil                                -- back to rank 3
     fire("GUILD_ROSTER_UPDATE")
@@ -6298,6 +6289,7 @@ end)()
     fire("GUILD_ROSTER_UPDATE")
     flush()
     check("...and as a member again, not", not ns.IsOfficer() and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown())
+    ns.IsHomeGuild = SUG_HOME_SAVED
     sugSent()
     clearChat()
 
@@ -6309,6 +6301,277 @@ end)()
     -- Leave things as the remaining tests expect.
     flush()
     sugSent()
+    kbChip.scripts.OnClick(kbChip)
+end)()
+
+-- ============ the admin code in Forslag (Admin.lua, Modules\Forslag.lua) ============
+-- In the guild the addon was first made for (the harness's guild), the maker
+-- of the addon handles the suggestions, logged in with a code, and nobody
+-- else does: not its officers either. The way in is /dw admin (Core.lua),
+-- which calls DW.ShowAdminLogin; that function is called directly here.
+;(function()
+    local function all(list) return table.concat(list, " ; ") end
+    local function click(button) button.scripts.OnClick(button) end
+    local SUG = "DragonworldSug"
+    local function sugDB() return DragonworldDB.modules.forslag end
+    local function sugReceive(text, sender) fire("CHAT_MSG_ADDON", SUG, text, "GUILD", sender) end
+    local function sugSent() return sentNow(SUG) end
+    -- An S message; mark is the sixth field ("A" = set with the admin code), or nil for none.
+    local function status(id, letter, at, who, mark) return table.concat({ "S", id, letter, tostring(at), who, mark }, "\t") end
+    local function exactly(message) return "^" .. message:gsub("%-", "%%-") .. "$" end
+    local function held(id) return sugDB().statusHeld.held[id] and sugDB().statusHeld.held[id].u end
+    local function rebuild() fire("GUILD_ROSTER_UPDATE"); flush() end
+    click(chipByID.forslag)
+    local p = DragonworldForslagScroll.parent
+    local detail = p.detail
+    local function pick(title)
+        for _, row in ipairs(DragonworldForslagScroll.scrollChild.children) do
+            if row:IsShown() and row.label.text == title then click(row); return true end
+        end
+        return false
+    end
+    -- A status without the admin mark is taken in when it is dated before a
+    -- cut-off (as every status was before 0.28). The real cut-off lies after
+    -- the harness clock: moved back, so only the mark counts.
+    local savedCutoff = ns.SUG_STATUS_CUTOFF
+    ns.SUG_STATUS_CUTOFF = SERVER_NOW - 30 * 86400
+    local savedHome = ns.IsHomeGuild
+    flush()
+    sugSent()
+    clearChat()
+    check("the harness's guild is the one the addon was first made for", ns.IsHomeGuild() == true and ns.GuildName() == "Dragonworld")
+
+    -- 1. The code: only a fingerprint of it is in the addon.
+    check("SHA-256 gives the standard answers",
+        ns.Sha256("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        and ns.Sha256("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        and ns.Sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+        ns.Sha256("abc"))
+    check("the admin fingerprint is salted and repeated (same as computed outside the game), and can be made with /run in the game",
+        ns.AdminHash("test-code") == "53ad21b07189dae7b3b20b87546e653ffd92ad5ccb807c76d850b23d81ca4c70" and DragonworldAdminHash == ns.AdminHash)
+    local adminSource = ""
+    for _, file in ipairs(ADDON_FILES) do
+        if file.name == "Admin.lua" then adminSource = file.source end
+    end
+    check("the fingerprint, the salt and the rounds are those of 0.27, so the code its owner has still works",
+        adminSource:find('local ADMIN_HASH = "0a032bcf1282b6b43dedf77d6cbc5cd3766687d32885352353c559058b4278e3"', 1, true) ~= nil
+        and adminSource:find('local SALT = "Dragonworld-admin:"', 1, true) ~= nil and adminSource:find("local ROUNDS = 100", 1, true) ~= nil)
+    check("the admin code is its own thing: not the officer check, and nobody is logged in to begin with",
+        ns.IsAdmin ~= ns.IsOfficer and ns.IsAdmin() == false and DragonworldDB.admin == nil and DragonworldAdminLogin == nil)
+    ns.ADMIN_HASH = ns.AdminHash("test-code") -- the tests use a code of their own
+
+    -- 2. Logging in.
+    check("not logged in, and not an officer: no buttons for marking suggestions, and nothing about admin in the tab",
+        not ns.IsOfficer() and pick("DKP-modul") and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown() and not p.admin:IsShown())
+    guild.rankIndex = 1
+    rebuild()
+    local officerHas = detail.done:IsShown() or detail.reject:IsShown() or detail.reopen:IsShown()
+    sugSent()
+    click(detail.done)
+    click(detail.reject)
+    local officerSent = #sugSent()
+    guild.rankIndex = 0
+    rebuild()
+    check("here an officer gets no buttons either, nor the Guild Master: only the code gives them",
+        ns.IsOfficer() and ns.IsGuildMaster() and detail:IsShown() and detail.title.text == "DKP-modul" and not officerHas
+        and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.reopen:IsShown() and officerSent == 0)
+    guild.rankIndex = nil                                 -- back to rank 3
+    rebuild()
+    ns.ShowAdminLogin()
+    local login = DragonworldAdminLogin
+    check("the login box, with the code shown as dots",
+        login ~= nil and login:IsShown() and login.code.password == true and login.title.text == "Admin" and login.login.label.text == "Logg inn"
+        and login.text.text == ns.strings.nb.ADM_PROMPT)
+    login.code:TypeText("wrong")
+    login.code.scripts.OnEnterPressed(login.code)
+    check("a wrong code says so, and gives nothing",
+        login:IsShown() and login.error.text == "Feil kode." and not ns.IsAdmin() and login.code.text == "" and not p.admin:IsShown() and not detail.done:IsShown())
+    clearChat()
+    login.code:TypeText("test-code")
+    click(login.login)
+    check("the right code logs in as admin, remembered on the account",
+        not login:IsShown() and ns.IsAdmin() and DragonworldDB.admin.on == true and has("Du er logget inn som admin."), chatText())
+    check("as admin, without an officer's rank: Mark as done and Reject on an open suggestion (but no delete on someone else's)",
+        not ns.IsOfficer() and detail.done:IsShown() and detail.reject:IsShown() and not detail.reopen:IsShown() and not detail.delete:IsShown()
+        and detail.done.label.text == "Merk som utført" and detail.reject.label.text == "Avvis")
+    check("...and a chip to log out again, at the top right", p.admin:IsShown() and p.admin.label.text == "Logg ut admin" and p.admin:GetPoint(1) == "TOPRIGHT")
+    rebuild()
+    ns.modules.forslag:OnLoad(sugDB()) -- as after a /reload
+    pick("DKP-modul")
+    check("the login stays over a roster update and a reload: nothing clears it but logging out",
+        ns.IsAdmin() and DragonworldDB.admin.on == true and p.admin:IsShown() and detail.done:IsShown())
+    click(p.modes.polls)
+    check("the chip is only on the suggestions", not p.admin:IsShown())
+    click(p.modes.suggestions)
+    check("...and back again", p.admin:IsShown())
+
+    -- 3. A status set with the code carries the mark.
+    local dkp
+    for _, item in pairs(sugDB().items) do
+        if item.title == "DKP-modul" then dkp = item end
+    end
+    sugSent()
+    SERVER_NOW = SERVER_NOW + 100
+    click(detail.reject)
+    local sent = sugSent()
+    check("a status set with the admin code carries the mark: a sixth field A in the message, saved with the status",
+        dkp.status == "R" and dkp.statusBy == "Tester-Stormrage" and dkp.statusAt == SERVER_NOW and dkp.statusAdmin == true
+        and #sent == 1 and sent[1] == status(dkp.id, "R", SERVER_NOW, "Tester-Stormrage", "A"), all(sent))
+    click(p.views.archive)
+    check("...in the archive it reads like any other, and admin can reopen it",
+        pick("DKP-modul") and detail.status.text == "Avvist av Tester, " .. date("%d.%m.%Y", SERVER_NOW) and detail.reopen:IsShown() and not detail.done:IsShown(),
+        detail.status.text)
+    guild.rankIndex = 1                                   -- an officer who is also logged in with the code
+    rebuild()
+    SERVER_NOW = SERVER_NOW + 10
+    click(detail.reopen)
+    sent = sugSent()
+    check("an officer who is logged in with the code sets it with the code here, like anyone: the mark is there",
+        ns.IsOfficer() and ns.IsAdmin() and dkp.status == nil and dkp.statusAt == SERVER_NOW and dkp.statusAdmin == true
+        and #sent == 1 and sent[1] == status(dkp.id, "O", SERVER_NOW, "Tester-Stormrage", "A"), all(sent))
+    guild.rankIndex = nil                                 -- back to rank 3
+    rebuild()
+    click(p.views.active)
+
+    -- 4. Receiving. A status with the mark is taken in from any guild member,
+    -- as every status was before 0.28, and no other. (Altine is an officer,
+    -- rank 1; Dagny is rank 4, Borin and Cedric rank 3.)
+    local T = SERVER_NOW
+    local pendingBefore = ns.PendingOfficerChecks()
+    local eiraID = "Eira-Stormrage:" .. T .. ":71"
+    sugReceive(table.concat({ "F", eiraID, T, "0", "N", "", "0", "Admin test" }, "\t"), "Eira-Stormrage")
+    local eira = sugDB().items[eiraID]
+    sugReceive(status(eiraID, "D", T + 1, "Dagny-Stormrage"), "Borin-Stormrage")
+    check("without the mark, a status is refused and held",
+        eira ~= nil and eira.status == nil and held(eiraID) == T + 1)
+    sugReceive(status(eiraID, "D", T + 2, "Dagny-Stormrage", "A"), "Borin-Stormrage")
+    check("with the admin mark it is taken in from an ordinary member, whoever it names, and the mark is saved with it",
+        eira.status == "D" and eira.statusBy == "Dagny-Stormrage" and eira.statusAt == T + 2 and eira.statusAdmin == true and held(eiraID) == nil)
+    sugReceive(status(eiraID, "R", T + 3, "Ghost-Stormrage", "A"), "Cedric-Stormrage")
+    check("...also when it names someone the member list does not have: nothing waits",
+        eira.status == "R" and eira.statusBy == "Ghost-Stormrage" and eira.statusAdmin == true and ns.PendingOfficerChecks() == pendingBefore)
+    flush()
+    sugSent()
+    sugReceive("G\t" .. eiraID, "Cedric-Stormrage")
+    flush()
+    sent = sugSent()
+    check("a marked status keeps its mark when we pass it on",
+        count(sent, "^S\t") == 1 and count(sent, exactly(status(eiraID, "R", T + 3, "Ghost-Stormrage", "A"))) == 1, all(sent))
+    sugReceive("G\t" .. eiraID, "Cedric-Stormrage")
+    sugReceive(status(eiraID, "R", T + 3, "Ghost-Stormrage"), "Borin-Stormrage")   -- as a version before 0.28 passes it on
+    flush()
+    sent = sugSent()
+    check("a copy without the mark from another member does not keep ours back: theirs may be refused where ours is not",
+        count(sent, exactly(status(eiraID, "R", T + 3, "Ghost-Stormrage", "A"))) == 1 and held(eiraID) == nil, all(sent))
+    sugReceive("G\t" .. eiraID, "Cedric-Stormrage")
+    sugReceive(status(eiraID, "R", T + 3, "Ghost-Stormrage", "A"), "Borin-Stormrage")
+    flush()
+    sent = sugSent()
+    check("...the very same one, mark and all, does", count(sent, "^F\t") == 1 and count(sent, "^S\t") == 0, all(sent))
+    sugReceive(status(eiraID, "D", T + 4, "Dagny-Stormrage", "B"), "Borin-Stormrage")
+    sugReceive(status(eiraID, "D", T + 5, "Dagny-Stormrage", "a"), "Borin-Stormrage")
+    check("a sixth field that is not the mark does not count", eira.status == "R" and eira.statusAt == T + 3 and held(eiraID) == T + 5)
+    sugReceive(status(eiraID, "D", T + 6, "Altine-Stormrage"), "Altine-Stormrage")
+    check("a status an officer set, without the mark, is refused and held too: here the officers do not handle the suggestions",
+        ns.IsOfficerKey("Altine-Stormrage") == true and eira.status == "R" and eira.statusBy == "Ghost-Stormrage" and eira.statusAt == T + 3
+        and eira.statusAdmin == true and held(eiraID) == T + 6 and ns.PendingOfficerChecks() == pendingBefore)
+    rebuild()
+    check("...and it stays refused when the officers change and held statuses are tried again",
+        eira.status == "R" and eira.statusAt == T + 3 and held(eiraID) == T + 6)
+
+    -- In every other guild it is the other way round: the officers handle
+    -- the suggestions, and the code and its mark mean nothing.
+    ns.IsHomeGuild = function() return false end
+    check("in another guild the login gives no buttons: only the chip to log out",
+        ns.IsAdmin() and not ns.IsOfficer() and pick("DKP-modul") and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown()
+        and p.admin:IsShown())
+    sugSent()
+    click(detail.done)
+    check("...and the hidden buttons do nothing there", #sugSent() == 0 and dkp.status == nil)
+    sugReceive(status(eiraID, "D", T + 7, "Dagny-Stormrage", "A"), "Borin-Stormrage")
+    check("...a marked status naming someone who is not an officer is refused there, and held",
+        eira.status == "R" and eira.statusAt == T + 3 and held(eiraID) == T + 7)
+    sugReceive(status(eiraID, "D", T + 8, "Altine-Stormrage"), "Borin-Stormrage")
+    check("...and an officer's is taken in, without a mark",
+        eira.status == "D" and eira.statusBy == "Altine-Stormrage" and eira.statusAt == T + 8 and eira.statusAdmin == nil and held(eiraID) == nil)
+    guild.rankIndex = 1                                   -- an officer there, still logged in with the code
+    rebuild()
+    pick("DKP-modul")
+    SERVER_NOW = SERVER_NOW + 10
+    sugSent()
+    click(detail.done)
+    sent = sugSent()
+    check("...an officer there sets a status as an officer, logged in with the code or not: no mark",
+        ns.IsOfficer() and ns.IsAdmin() and dkp.status == "D" and dkp.statusAt == SERVER_NOW and dkp.statusAdmin == nil
+        and #sent == 1 and sent[1] == status(dkp.id, "D", SERVER_NOW, "Tester-Stormrage"), all(sent))
+    click(p.views.archive)
+    pick("DKP-modul")
+    SERVER_NOW = SERVER_NOW + 10
+    click(detail.reopen)
+    click(p.views.active)
+    guild.rankIndex = nil                                 -- back to rank 3
+    rebuild()
+    sugSent()
+    ns.IsHomeGuild = savedHome
+    pick("DKP-modul")
+    check("back in the home guild the code gives the buttons again", ns.IsHomeGuild() and dkp.status == nil and detail.done:IsShown() and detail.reject:IsShown())
+
+    -- 5. Statuses from before 0.28 were set with the code and have no mark:
+    -- one dated before the cut-off is taken in as it always was.
+    check("the real cut-off is 20 December 2026, 00:00 UTC", savedCutoff == 1797724800, savedCutoff)
+    local C = ns.SUG_STATUS_CUTOFF
+    local oldID = "Eira-Stormrage:" .. (C - 5000) .. ":72"
+    sugReceive(table.concat({ "F", oldID, C - 5000, "0", "N", "", "0", "Gammelt forslag" }, "\t"), "Eira-Stormrage")
+    local old = sugDB().items[oldID]
+    sugReceive(status(oldID, "D", C - 100, "Borin"), "Cedric-Stormrage")
+    check("a status without the mark dated before the cut-off is taken in, though it names someone who is not an officer",
+        old ~= nil and old.status == "D" and old.statusBy == "Borin" and old.statusAt == C - 100 and old.statusAdmin == nil and held(oldID) == nil)
+    sugReceive(status(oldID, "R", C - 1, "Ghost"), "Cedric-Stormrage")
+    check("...up to the last second before it, also for a name the member list does not have: nothing waits",
+        old.status == "R" and old.statusBy == "Ghost" and old.statusAt == C - 1 and ns.PendingOfficerChecks() == pendingBefore)
+    sugReceive(status(oldID, "D", C, "Borin-Stormrage"), "Borin-Stormrage")
+    check("...from the cut-off on, one without the mark is refused and held",
+        old.status == "R" and old.statusAt == C - 1 and held(oldID) == C)
+    sugReceive(status(oldID, "D", C + 1, "Altine-Stormrage"), "Borin-Stormrage")
+    check("...also one naming an officer", old.status == "R" and old.statusAt == C - 1 and held(oldID) == C + 1)
+    sugReceive(status(oldID, "D", C + 2, "Borin-Stormrage", "A"), "Cedric-Stormrage")
+    check("...and one with the mark is taken in, and the held one it covers is forgotten",
+        old.status == "D" and old.statusBy == "Borin-Stormrage" and old.statusAt == C + 2 and old.statusAdmin == true and held(oldID) == nil)
+    ns.SUG_STATUS_CUTOFF = savedCutoff
+    sugReceive(status(oldID, "R", C + 3, "Borin-Stormrage"), "Borin-Stormrage")
+    check("with the real cut-off, everything on the harness clock is before it and taken in",
+        old.status == "R" and old.statusBy == "Borin-Stormrage" and old.statusAt == C + 3 and old.statusAdmin == nil)
+    ns.SUG_STATUS_CUTOFF = C
+
+    -- 6. Logging out.
+    pick("DKP-modul")
+    clearChat()
+    click(p.admin)
+    check("Log out admin: the buttons and the chip are gone, and nothing is saved",
+        not ns.IsAdmin() and DragonworldDB.admin == nil and not p.admin:IsShown() and detail:IsShown() and detail.title.text == "DKP-modul"
+        and not detail.done:IsShown() and not detail.reject:IsShown() and has("Du er logget ut som admin."), chatText())
+    sugSent()
+    click(detail.done)
+    check("...and the hidden buttons do nothing again", #sugSent() == 0 and dkp.status == nil)
+    ns.ShowAdminLogin()
+    ns.SetLanguage("en", true)
+    check("the login box follows the language", login:IsShown() and login.login.label.text == "Log in" and login.text.text == ns.strings.en.ADM_PROMPT
+        and login.cancel.label.text == "Cancel")
+    ns.SetLanguage("nb", true)
+    click(login.cancel)
+    check("Cancel closes it, with nobody logged in", not login:IsShown() and not ns.IsAdmin())
+
+    -- Leave things as the remaining tests expect. No status stays held: with
+    -- the real cut-off back, a held one tried again later (when the officers
+    -- change) would be taken in. The reload forgets the messages kept for that.
+    sugDB().items[eiraID], sugDB().items[oldID] = nil, nil
+    for id in pairs(sugDB().statusHeld.held) do sugDB().statusHeld.held[id] = nil end
+    ns.modules.forslag:OnLoad(sugDB())
+    ns.ADMIN_HASH = nil
+    ns.SUG_STATUS_CUTOFF = savedCutoff
+    flush()
+    sugSent()
+    clearChat()
     kbChip.scripts.OnClick(kbChip)
 end)()
 
@@ -11818,6 +12081,11 @@ end)()
     -- New rules apply to everything from here on (the real cutoff is after the harness clock).
     local savedCutoff = ns.F6_CUTOFF
     ns.F6_CUTOFF = SERVER_NOW - 30 * 86400
+    -- The suggestions are handled here as in every guild but the one the addon
+    -- was first made for: by the officers (the harness's guild is that one,
+    -- so the answer is turned; see the Forslag section).
+    SUG_HOME_SAVED = ns.IsHomeGuild                        -- a global: see the Forslag section
+    ns.IsHomeGuild = function() return false end
     -- The members this section adds to the roster would each get the welcome
     -- banner for new members (Achievements): it is turned off here, and the
     -- joins only go into the Milestones list.
@@ -11835,8 +12103,8 @@ end)()
     check("rank 0 is an officer and the Guild Master", ns.MyRankIndex() == 0 and ns.IsOfficer() and ns.IsGuildMaster())
     guild.rankIndex = 1
     rebuild()
-    check("rank 1 (inside the default limit) is an officer, not the Guild Master",
-        ns.OfficerLimit() == 1 and ns.IsOfficer() and not ns.IsGuildMaster())
+    check("rank 1 (inside the default limit) is an officer, not the Guild Master, and not admin (that is the code, Forslag only)",
+        ns.OfficerLimit() == 1 and ns.IsOfficer() and not ns.IsGuildMaster() and ns.IsAdmin() == false)
     guild.rankIndex = nil
     rebuild()
     check("rank 3 is neither", ns.MyRankIndex() == 3 and not ns.IsOfficer() and not ns.IsGuildMaster())
@@ -11901,9 +12169,9 @@ end)()
         return false
     end
     flush()
-    check("not an officer: no Done/Reject buttons and no delete on someone else's suggestion (and no Admin chip any more)",
+    check("not an officer (and not logged in as admin): no Done/Reject buttons, no delete on someone else's suggestion, and no admin chip",
         pick("Officer test A") and detail:IsShown() and not detail.done:IsShown() and not detail.reject:IsShown() and not detail.delete:IsShown()
-        and p.admin == nil)
+        and not p.admin:IsShown())
     guild.rankIndex = 1
     rebuild()
     check("promoted to rank 1 and the roster read again: the status buttons are there, but still no delete on Borin's suggestion",
@@ -12097,16 +12365,26 @@ end)()
     rebuild()
     check("limit restored to the default", ns.OfficerLimit() == 1)
 
-    -- 7. The admin code of versions before 0.28 is gone: the guild rank is
-    -- the only thing that counts. (More in the Forslag section.)
-    DragonworldDB.admin = { on = true }                  -- as if an old saved file came back
-    rebuild()
+    -- 7. The admin code is separate from officer ranks, and its saved login
+    -- is kept. It counts in the addon's home guild only. (The login itself
+    -- is in the admin code section, after Forslag.)
     click(p.views.archive)
-    check("a saved admin login gives nothing: a member (rank 3 here) sees no buttons on an open or an archived suggestion",
-        not ns.IsOfficer() and ns.IsAdmin == nil and ns.ShowAdminLogin == nil and DragonworldAdminLogin == nil
-        and pick("Officer test B") and detail:IsShown() and detail.status:IsShown() and not detail.reopen:IsShown() and not detail.done:IsShown())
-    click(p.views.active)
+    check("a member (rank 3 here) who is not logged in as admin sees no buttons on an archived suggestion",
+        not ns.IsOfficer() and not ns.IsAdmin() and pick("Officer test B") and detail:IsShown() and detail.status:IsShown()
+        and not detail.reopen:IsShown() and not detail.done:IsShown())
+    DragonworldDB.admin = { on = true }                  -- as saved by a login in an earlier session
+    rebuild()
+    check("a saved admin login gives no buttons in a guild where the officers handle the suggestions: only the chip to log out",
+        ns.IsAdmin() and not ns.IsOfficer() and pick("Officer test B") and not detail.reopen:IsShown() and p.admin:IsShown())
+    ns.IsHomeGuild = SUG_HOME_SAVED                      -- the addon's home guild
+    check("in the home guild it counts, whatever the rank, and nothing clears it: Reopen is there, and the chip to log out",
+        ns.IsHomeGuild() and ns.IsAdmin() and not ns.IsOfficer() and DragonworldDB.admin.on == true and ns.MigrateAdmin == nil
+        and type(ns.ShowAdminLogin) == "function" and type(ns.OnAdminChanged) == "function"
+        and pick("Officer test B") and detail.reopen:IsShown() and p.admin:IsShown())
     DragonworldDB.admin = nil
+    check("...and without it, not", pick("Officer test B") and not detail.reopen:IsShown() and not p.admin:IsShown())
+    ns.IsHomeGuild = function() return false end
+    click(p.views.active)
 
     -- 9. Deleting guild events as an officer.
     guild.rankIndex = 1
@@ -12178,8 +12456,8 @@ end)()
     -- 11. /dw debug.
     clearChat()
     dw("debug")
-    check("/dw debug has an [offiserer] part with the rank and the limit, and no line about the admin code any more", has("[offiserer]") and has("offiser: ja")
-        and has("grense: standard 1") and has("holdt: ") and not has("[admin]") and not has("admin:"), chatText())
+    check("/dw debug has an [offiserer] part with the rank and the limit, and the admin code login in a part of its own", has("[offiserer]") and has("offiser: ja")
+        and has("grense: standard 1") and has("holdt: ") and has("[admin]") and has("admin: false"), chatText())
     clearChat()
 
     -- Leave things as the remaining tests expect.
@@ -12188,6 +12466,7 @@ end)()
     ns.F6_CUTOFF = savedCutoff
     guild.rankIndex = nil
     rebuild()
+    ns.IsHomeGuild = SUG_HOME_SAVED
     sentNow(SUG); sentNow(OFF); sentNow(EV_PREFIX)
     clearChat()
     check("the members added in this section only joined the Milestones list, with no welcome banner",
@@ -12661,8 +12940,17 @@ end)()
     tip = table.concat(GameTooltip.lines, " / ")
     local listsAltine = false
     for _, text in ipairs(GameTooltip.lines) do if text:sub(-6) == "Altine" then listsAltine = true end end
-    check("...and the tooltip explains it and lists the officers", GameTooltip.lines[2] == L.OFF_TIP_TEXT and listsAltine and not tip:find(L.OFF_TIP_GM, 1, true), tip)
+    check("...and the tooltip explains it and lists the officers; in the addon's home guild it does not say they handle the suggestions",
+        ns.IsHomeGuild() and GameTooltip.lines[2] == L.OFF_TIP_TEXT_HOME and L.OFF_TIP_TEXT_HOME ~= L.OFF_TIP_TEXT
+        and not L.OFF_TIP_TEXT_HOME:lower():find("forslag", 1, true) and listsAltine and not tip:find(L.OFF_TIP_GM, 1, true), tip)
     o.officers:Fire("OnLeave")
+    SUG_HOME_SAVED = ns.IsHomeGuild                        -- a global: see the Forslag section
+    ns.IsHomeGuild = function() return false end
+    o.officers:Fire("OnEnter")
+    check("...in every other guild it does", GameTooltip.lines[2] == L.OFF_TIP_TEXT and L.OFF_TIP_TEXT:lower():find("forslag", 1, true) ~= nil,
+        GameTooltip.lines[2])
+    o.officers:Fire("OnLeave")
+    ns.IsHomeGuild = SUG_HOME_SAVED
     DragonworldDB.officerRanks = nil
     rebuild()
     check("(limit back to the default)", ns.OfficerLimit() == 1)
@@ -19282,6 +19570,7 @@ end)()
     check("places: ...the guild is found by its name whatever the capitals and spaces, and gets the game's ID and its name",
         dragon.clubId == "77" and dragon.nameKey == "dragonworld" and a.GuildName() == "Dragon World" and a.DisplayName() == "Dragon World"
         and a.NeedsReload() == nil and old.characterPlace["Tester-Stormrage"] == dragon.id and old.characterPlace["Player-1-Tester"] == dragon.id)
+    check("places: ...and it is the addon's home guild, where the maker handles the suggestions", a.IsHomeGuild() == true)
     clearChat()
     a.Print("hei")
     check("places: lines in chat start with the guild's name", has("|cff33ff99Dragon World:|r hei"), chatText())
@@ -19294,6 +19583,7 @@ end)()
         not b.IsMember() and b.HasAccess() and b.NeedsReload() == "Nightfall" and b.GuildName() == "Nightfall"
         and has(ns.L.PLACE_RELOAD:format("Nightfall")) and night ~= nil and night.id ~= dragon.id and night.clubId == "88"
         and old.livePlace == dragon.id and old.modules.events == events and old.memberCharacters["Nattugle-Stormrage"] == nil, chatText())
+    check("places: ...and is not in the home guild, though its data is the one in use", b.IsHomeGuild() == false)
     clearChat()
     check("places: ...a guild command is refused with that explanation, a personal one is not",
         b.Guard() == false and has(ns.L.PLACE_RELOAD:format("Nightfall")) and b.GuardPersonal() == true
@@ -19310,6 +19600,7 @@ end)()
         and old.modules.events ~= events and next(old.modules.events) == nil and c.modules.events.store == old.modules.events
         and old.profiles == nil and old.officerRanks == nil and old.syncedUntil == nil and old.fullSyncAt == nil and old.alts == nil
         and old.memberCharacters["Nattugle-Stormrage"] ~= nil and old.memberCharacters["Tester-Stormrage"] == nil, chatText())
+    check("places: ...another guild is not the addon's home guild", c.IsHomeGuild() == false)
     check("places: ...Dragonworld's is kept whole",
         dragon.data ~= nil and dragon.data.modules.events == events and dragon.data.top.profiles["Player-1-Tester"].level == 60
         and dragon.data.top.officerRanks.limit == 2 and dragon.data.top.syncedUntil == 100 and dragon.data.top.fullSyncAt == 90
@@ -19347,7 +19638,8 @@ end)()
     check("places: a character without a guild has the personal tabs and no guild tabs, and is told so",
         not f.IsMember() and f.HasAccess() and f.GuildName() == nil and f.DisplayName() == "Dragonworld" and f.NeedsReload() == nil
         and f.CanUseModule("ryddesekk") and not f.CanUseModule("events") and f.Guard() == false and has(ns.L.LOCKED_NO_GUILD)
-        and has(ns.L.LOCKED_PERSONAL) and f.GuardPersonal() == true and old.livePlace == dragon.id and old.modules.events == events, chatText())
+        and has(ns.L.LOCKED_PERSONAL) and f.GuardPersonal() == true and old.livePlace == dragon.id and old.modules.events == events
+        and f.IsHomeGuild() == false, chatText())
     local g = login(old, "Tester", "Dragon World", "77", true)
     clearChat()
     check("places: before the game has given the guild's name nothing of the guild is unlocked, and the player is told to wait",
@@ -19372,7 +19664,7 @@ end)()
     local watch = placeNamed("Night Watch")
     check("places: a new install is in at once: its first guild takes the storage as it is",
         n.IsMember() and n.NeedsReload() == nil and watch ~= nil and fresh.livePlace == watch.id and watch.clubId == nil
-        and fresh.characterPlace["Player-1-Solo"] == watch.id and placeNamed("Dragonworld") == nil)
+        and fresh.characterPlace["Player-1-Solo"] == watch.id and placeNamed("Dragonworld") == nil and n.IsHomeGuild() == false)
     PLACE_CLUB = "501"
     n.UpdateMembership()
     check("places: the game's ID for the guild is added when it comes", n.IsMember() and watch.clubId == "501")
@@ -19414,6 +19706,25 @@ end)()
     x = login(broken, "Ny", "Bravo", "5")
     check("places: ...it is put away, and the guild starts empty", x.IsMember() and next(broken.modules.events) == nil
         and placeNamed("").data.modules.events.list[1] == "x")
+
+    -- 9. The addon's home guild is known by its name alone, so a member who
+    -- installs the addon today agrees with everyone else about it.
+    local h = login(nil, "Fersk", "DRAGON  world", nil)
+    check("places: a new install in Dragonworld knows it is the home guild, with nothing saved and no ID from the game",
+        h.IsMember() and h.IsHomeGuild() == true and h.GuildName() == "DRAGON  world")
+    guild.name = "Dragon World"
+    PLACE_CLUB = "77"
+    h.UpdateMembership()
+    check("places: ...and still when the game's ID for the guild comes", h.IsMember() and h.IsHomeGuild() == true)
+    guild.name = "Drakeverden"
+    h.UpdateMembership()
+    check("places: ...a guild that takes another name is the same place, but no longer the home guild: that goes by the name",
+        h.IsMember() and h.GuildName() == "Drakeverden" and h.IsHomeGuild() == false)
+    guild.name = "Dragon World"
+    h.UpdateMembership()
+    guild.inGuild = false
+    h.UpdateMembership()
+    check("places: ...but not after leaving it", not h.IsMember() and h.IsHomeGuild() == false)
 
     DragonworldDB, character, C_Club, PLACE_CLUB = savedDB, savedCharacter, savedClub, nil
     guild.inGuild, guild.name = savedInGuild, savedGuildName
@@ -19747,6 +20058,38 @@ end)()
         ns.IsMember() and ns.GuildName() == "Dragonworld" and ns.NeedsReload() == nil and win.title.text == "DRAGONWORLD" and win.logo:IsShown()
         and away(win.emblem) and not notice:IsShown() and not secure:IsShown() and SetLargeGuildTabardTextures == realLarge
         and C_GuildInfo.GetGuildTabardInfo == realInfo and win:IsShown() == wasShown)
+end)()
+
+-- ================== /dw admin, and the emblem's lines in /dw debug ==================
+;(function()
+    local sentBefore = #wire
+    if DragonworldAdminLogin then DragonworldAdminLogin:Hide() end
+    clearChat()
+    dw("admin")
+    check("/dw admin opens the login of the addon's maker (there is no button for it)",
+        DragonworldAdminLogin ~= nil and DragonworldAdminLogin:IsShown(), chatText())
+    DragonworldAdminLogin:Hide()
+    setGuild("Other Guild")
+    clearChat()
+    dw("admin")
+    check("...but not on a character whose guild's data is not the one in use",
+        not DragonworldAdminLogin:IsShown() and has(ns.L.PLACE_RELOAD:format("Other Guild")), chatText())
+    setGuild("Dragonworld")
+    flush()
+    clearChat()
+    dw("debug")
+    check("/dw debug says why the logo is the guild's emblem or the addon's shield",
+        ns.IsMember() and has("[emblem]") and has("GetGuildTabardInfo: ") and has("guilden har emblem: false"), chatText())
+    check("...and who handles the suggestions in this guild: the admin code, in the guild the addon was first made for",
+        ns.IsHomeGuild() and has("forslag håndteres av: admin-koden"), chatText())
+    SUG_HOME_SAVED = ns.IsHomeGuild                        -- a global: see the Forslag section
+    ns.IsHomeGuild = function() return false end
+    clearChat()
+    dw("debug")
+    check("...and the officers in every other guild", has("forslag håndteres av: guild master og officers"), chatText())
+    ns.IsHomeGuild = SUG_HOME_SAVED
+    while #wire > sentBefore do table.remove(wire) end
+    clearChat()
 end)()
 
 -- ============================== error handling ==================================
