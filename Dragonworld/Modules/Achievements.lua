@@ -126,7 +126,8 @@ local LINK_SECONDS = 86400             -- the inviter's "Addon link" button in t
 --                     for A, line is the challenge's number, prof the title and
 --                     value the points;
 --                     exact = the time came from the one who reached the milestone
---   db.levels[key]  = level last seen in the roster
+--   db.levels[key]  = level last seen in the roster (0: a community member
+--                     seen while the game had not given its level)
 --   db.mine[key]    = { [profession] = skill } own professions last seen
 --   db.guild[id]    = { time } or { before = true } when a guild achievement was reached
 --   db.guildInit    = true once the addon has looked once
@@ -596,9 +597,11 @@ end
 
 -- Congratulates in guild chat, once per milestone. A new member (J) is
 -- greeted with one of three welcomes instead, in the clicker's language,
--- and a guild first (F) names the boss and the group.
+-- and a guild first (F) names the boss and the group. Not in a community:
+-- an addon cannot post in its chat, so the buttons for this are hidden, or
+-- read Hooray! and only close the banner.
 local function Gratz(entry)
-    if type(entry) ~= "table" or entry.gratz or entry.sample then
+    if type(entry) ~= "table" or entry.gratz or entry.sample or DW.IsCommunity() then
         return false
     end
     local text
@@ -752,7 +755,7 @@ local function FillBanner()
         banner.button.label:SetText(L.ACH_HOORAY)
     else
         banner.text:SetText(other:format(ClassName(entry.name, entry.class), Gold(WhatText(entry))))
-        banner.button.label:SetText(L.ACH_GRATZ)
+        banner.button.label:SetText(DW.IsCommunity() and L.ACH_HOORAY or L.ACH_GRATZ)
     end
 end
 
@@ -1472,9 +1475,10 @@ local function NameFromSystem(text, patterns)
     return nil
 end
 
--- You invited someone to the guild (only this PC knows).
+-- You invited someone to the guild (only this PC knows). Not in a community:
+-- the invite is then to a real guild, which is not the place in use.
 local function RememberInvite(name)
-    if not DW.IsMember() or type(name) ~= "string" or DW.IsSecret(name) then
+    if not DW.IsMember() or DW.IsCommunity() or type(name) ~= "string" or DW.IsSecret(name) then
         return
     end
     local nameKey = DW.NameKey(name)
@@ -1559,13 +1563,14 @@ local function ShowWelcome(entry, sample)
             return text
         end,
         button = function()
-            return L.WEL_BUTTON
+            return DW.IsCommunity() and L.ACH_HOORAY or L.WEL_BUTTON
         end,
         buttonActive = function()
             return not (state.welcomed or (entry.gratz and not sample))
         end,
         onClick = function()
-            if not sample and not entry.gratz and not Gratz(entry) then
+            -- In a community nothing is posted: the button only closes the banner.
+            if not sample and not entry.gratz and not DW.IsCommunity() and not Gratz(entry) then
                 DW.Print(L.GC_BLOCKED)
                 return true
             end
@@ -1728,8 +1733,13 @@ local function RekeyJoin(nameKey, guidKey, member)
     end
 end
 
--- A system message: an invite you sent went out, or someone joined.
+-- A system message: an invite you sent went out, or someone joined. Both are
+-- about a real guild, so not in a community (its new members are found in
+-- its member list).
 local function OnSystemMessage(text)
+    if DW.IsCommunity() then
+        return
+    end
     local invited = NameFromSystem(text, InvitePatterns())
     if invited then
         RememberInvite(invited)
@@ -1820,7 +1830,7 @@ function Firsts.Settled()
 end
 
 -- The gold banner. own = you were in the group (Hooray!, posts nothing);
--- otherwise Gratz! congratulates in guild chat.
+-- otherwise Gratz! congratulates in guild chat (in a community: Hooray! too).
 function Firsts.Show(e, own)
     return DW.ShowBanner({
         key = "first:" .. e.key,
@@ -1834,7 +1844,7 @@ function Firsts.Show(e, own)
             return L.ACH_FIRST_OTHER:format(WhoText(e, true), Gold(e.boss), e.instance)
         end,
         button = function()
-            return own and L.ACH_HOORAY or L.ACH_GRATZ
+            return (own or DW.IsCommunity()) and L.ACH_HOORAY or L.ACH_GRATZ
         end,
         onClick = function()
             if not own then
@@ -2526,11 +2536,15 @@ local function ReadRoster()
     -- list can arrive bit by bit, so only later it is something that happens now.
     local joinLive = now - firstReadAt > 60
     local myKey = MyKey()
+    -- A community's list can give an offline member without a level (0) and
+    -- fill it in later. Such a member is saved with level 0: it is known, so
+    -- it is not new when the level comes, and that is no milestone either.
+    local community = DW.IsCommunity()
     for _, member in ipairs(members) do
         local key = KeyOf(member.guid, member.key)
         local level = member.level
         local before = Num(db.levels[key])
-        if level > 0 and before and level > before then
+        if level > 0 and before and before > 0 and level > before then
             -- If we have seen the member before in this session, and they are
             -- online, it happened now. Otherwise while you were away.
             local live = rosterSeen[key] and member.online
@@ -2556,10 +2570,10 @@ local function ReadRoster()
         if member.guid then
             RekeyJoin(nameKey, key, member)
         end
-        if db.joinInit and level > 0 and db.levels[key] == nil and db.levels[nameKey] == nil then
+        if db.joinInit and (level > 0 or community) and db.levels[key] == nil and db.levels[nameKey] == nil then
             OnRosterJoin(member, key, joinLive and member.online)
         end
-        if level > 0 then
+        if level > 0 or (community and db.levels[key] == nil) then
             db.levels[key] = level
         end
         rosterSeen[key] = true
@@ -2621,8 +2635,12 @@ local function SortedFeed()
 end
 
 -- A join seen only in the roster gets a Welcome! button only while the new
--- member is online (it may have happened while you were away).
+-- member is online (it may have happened while you were away). Never in a
+-- community: Gratz! posts in guild chat, and a community has none.
 local function CanGratz(entry)
+    if DW.IsCommunity() then
+        return false
+    end
     if entry.kind == "F" then
         return not entry.gratz and not entry.mine and not entry.sample and Now() - (entry.time or 0) <= GRATZ_HOURS * 3600
     end
@@ -3169,6 +3187,9 @@ DW.OnMembershipChanged(function(member)
         QueueRosterRead()
     end
 end)
+
+-- A community's GUILD_ROSTER_UPDATE.
+DW.OnCommunityRosterChanged(QueueRosterRead)
 
 DW.OnLanguageChanged(function()
     RefreshPanel()

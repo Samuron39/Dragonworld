@@ -4,6 +4,8 @@
 -- filter on where they are (all, in bags, in bank) and by character.
 -- "Everything" shows all items instead of only the materials, and the gold
 -- on each character is shown too, so you can see what your alts are holding.
+-- The Bank tab (Bank.lua) shows the same numbers its own way: what is in
+-- the bank, character by character (see "For the Bank tab" below).
 --
 -- How the numbers are collected:
 --   * The bags are read when you log in and every time their contents change.
@@ -236,6 +238,24 @@ local function RememberItem(itemID)
             C_Item.RequestLoadItemDataByID(itemID)
         end
     end
+end
+
+-- The item's name and quality. A name the game has not loaded yet comes as
+-- "item:<id>", and the game is asked for it.
+local function ItemName(itemID)
+    local known = db.items[itemID]
+    local name, quality = known and known.name, known and known.quality
+    if type(name) ~= "string" then
+        local loadedName, _, loadedQuality = GetItemInfo(itemID)
+        if type(loadedName) == "string" then
+            name, quality = loadedName, loadedQuality
+            db.items[itemID] = { name = name, quality = quality }
+        else
+            name = "item:" .. itemID
+            RememberItem(itemID) -- asks the game to load the name
+        end
+    end
+    return name, quality
 end
 
 -- Counts the items in the given slots: the materials, and everything. Also
@@ -480,18 +500,7 @@ local function Collect()
 
     local entries = {}
     for itemID, count in pairs(totals) do
-        local known = db.items[itemID]
-        local name, quality = known and known.name, known and known.quality
-        if type(name) ~= "string" then
-            local loadedName, _, loadedQuality = GetItemInfo(itemID)
-            if type(loadedName) == "string" then
-                name, quality = loadedName, loadedQuality
-                db.items[itemID] = { name = name, quality = quality }
-            else
-                name = "item:" .. itemID
-                RememberItem(itemID) -- asks the game to load the name
-            end
-        end
+        local name, quality = ItemName(itemID)
         if needle == "" or name:lower():find(needle, 1, true) then
             local _, _, _, _, icon = C_Item.GetItemInfoInstant(itemID)
             entries[#entries + 1] = { itemID = itemID, count = count, name = name, quality = quality, icon = icon }
@@ -517,27 +526,30 @@ local function SetCharacter(key)
     RefreshPanel()
 end
 
--- The menu for choosing a character. data is the key, or false for "all".
-local function OpenCharacterMenu(owner)
+-- The menu for choosing a character: current is the key that is chosen now
+-- (nothing for all), and choose(key) is called with the new one (nothing
+-- for all). In the menu, data is the key, or false for "all".
+local function OpenCharacterMenu(owner, current, choose)
     local keys = SortedCharacterKeys()
 
     if not (MenuUtil and MenuUtil.CreateContextMenu) then
         -- Without a menu: go to the next character on each click, and finally all.
         local nextKey = keys[1]
         for index, key in ipairs(keys) do
-            if key == filterCharacter then
+            if key == current then
                 nextKey = keys[index + 1]
             end
         end
-        SetCharacter(nextKey)
+        choose(nextKey)
         return
     end
 
     local function IsSelected(data)
-        return (filterCharacter or false) == data
+        return (current or false) == data
     end
     local function Select(data)
-        SetCharacter(data or nil)
+        current = data or nil
+        choose(current)
     end
 
     MenuUtil.CreateContextMenu(owner, function(_, root)
@@ -694,7 +706,7 @@ local function CreatePanel(parent)
     f.characterChip = DW.CreateChip(f, 230, 26)
     f.characterChip:SetPoint("TOPRIGHT", -14, -40)
     f.characterChip:SetScript("OnClick", function(self)
-        OpenCharacterMenu(self)
+        OpenCharacterMenu(self, filterCharacter, SetCharacter)
     end)
 
     -- Search box: the list narrows as you type.
@@ -795,6 +807,97 @@ local function CreatePanel(parent)
     return f
 end
 
+-- For the Bank tab ---------------------------------------------------------------
+--
+-- Modules\Bank.lua shows the same saved numbers in its own way: what is in
+-- the bank, character by character. It reads them through DW.Stored, and
+-- changes nothing that is saved.
+
+local readCallbacks = {}
+
+-- Everything the character has in the bags or the bank ("bags" or "bank"),
+-- whatever the Materials tab is set to show.
+local function Everything(character, where)
+    local counts = character[where == "bags" and "allBags" or "allBank"]
+    if type(counts) ~= "table" then
+        counts = character[where] -- read before "Everything" existed: the materials only
+    end
+    return type(counts) == "table" and counts or {}
+end
+
+DW.Stored = {}
+
+-- The keys of the characters that are remembered, A-Z.
+function DW.Stored.Characters()
+    return SortedCharacterKeys()
+end
+
+-- The name to show for a character (with the realm when two share the
+-- name), and its class.
+function DW.Stored.Name(key)
+    local character = db.characters[key]
+    return DisplayName(key), type(character) == "table" and character.class or nil
+end
+
+-- Everything in the character's bank, { [itemID] = count }, and when it was
+-- read. Nothing when its bank has never been read.
+function DW.Stored.Bank(key)
+    local character = db.characters[key]
+    if type(character) ~= "table" or type(character.bankTime) ~= "number" then
+        return nil
+    end
+    return Everything(character, "bank"), character.bankTime
+end
+
+-- The item's name, quality and icon. A name the game has not loaded yet
+-- comes as "item:<id>"; the OnRead callbacks run when it arrives.
+function DW.Stored.Item(itemID)
+    local name, quality = ItemName(itemID)
+    local _, _, _, _, icon = C_Item.GetItemInfoInstant(itemID)
+    return name, quality, icon
+end
+
+-- Where the item is: a list of { name, bags, bank } for the characters that
+-- have it, A-Z.
+function DW.Stored.Where(itemID)
+    local list = {}
+    for _, key in ipairs(SortedCharacterKeys()) do
+        local character = db.characters[key]
+        local inBags = Everything(character, "bags")[itemID] or 0
+        local inBank = Everything(character, "bank")[itemID] or 0
+        if inBags + inBank > 0 then
+            list[#list + 1] = { name = DisplayName(key), bags = inBags, bank = inBank }
+        end
+    end
+    return list
+end
+
+-- Reads this character's bags again now, and its bank when that is open.
+function DW.Stored.Read()
+    if DW.HasAccess() then
+        Scan()
+    end
+end
+
+-- The menu for choosing a character (see OpenCharacterMenu).
+DW.Stored.CharacterMenu = OpenCharacterMenu
+
+-- callback() runs after the numbers were read again, or a name arrived.
+function DW.Stored.OnRead(callback)
+    readCallbacks[#readCallbacks + 1] = callback
+end
+
+-- The numbers were read again: what is on the screen follows.
+local function Changed()
+    RefreshPanel()
+    for _, callback in ipairs(readCallbacks) do
+        local ok, problem = pcall(callback)
+        if not ok then
+            DW.PrintError(L.ERROR, problem)
+        end
+    end
+end
+
 -- Events ----------------------------------------------------------------------
 
 -- Bag changes often come several in a row. Collect them and read once.
@@ -806,7 +909,7 @@ local function QueueScan()
     end
     if not (C_Timer and C_Timer.After) then
         Scan()
-        RefreshPanel()
+        Changed()
         return
     end
     scanQueued = true
@@ -814,7 +917,7 @@ local function QueueScan()
         scanQueued = false
         if DW.HasAccess() then
             Scan()
-            RefreshPanel()
+            Changed()
         end
     end)
 end
@@ -908,6 +1011,7 @@ end)
 DW.RegisterModule({
     id = MODULE_ID,
     personal = true, -- alts outside the guild may use it (Core.lua)
+    under = "professions", -- in the menu its chip lies under that tab's (MainWindow.lua)
     titleKey = "MAT_TITLE",
     notesKey = "MAT_NOTES",
     icon = "Interface\\Icons\\Trade_BlackSmithing",

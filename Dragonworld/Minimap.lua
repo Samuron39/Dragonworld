@@ -9,8 +9,10 @@
 -- the right side (see "The tab in the guild window"), in the Professions window shortcuts to
 -- the Dragonworld tabs Professions and Materialer, in Looking For Group a
 -- shortcut to Dungeons, and in the Legacy window a shortcut to Achievements (see
--- "Shortcuts under the game's side tabs"). The Dragonworld tab opens the whole
--- addon; the other shortcuts open only their pane, beside the game window.
+-- "Shortcuts under the game's side tabs"). Beside an open bag stand three small
+-- icons, for Materials, Guild Bank and Tidy Bag (see "Shortcuts beside the bags"). The
+-- Dragonworld tab opens the whole addon; the other shortcuts open only their
+-- pane, beside the game window.
 
 local ADDON_NAME, DW = ...
 local L = DW.L
@@ -171,6 +173,8 @@ end
 -- beside the guild window (the compact view in MainWindow.lua; it has the addon's
 -- shield in the corner, so you can see it is Dragonworld's).
 -- They are only shown when the guild (not another community) is chosen in the window.
+-- On a character that represents a community they are not shown at all: they
+-- sit on the page of its real guild, which is not the place the addon is for.
 --
 -- The window is only loaded when it is first opened, so the tab is made then. We
 -- only hook into the game's code (hooksecurefunc), and don't change it.
@@ -204,7 +208,7 @@ local function UpdateGuildTab()
     local window = guildTab:GetParent()
     local below = LowestTab(window)
     local roster, info = window.RosterTab, window.GuildInfoTab
-    local show = DW.IsMember() and below ~= nil and type(roster) == "table" and roster:IsShown()
+    local show = DW.IsMember() and not DW.IsCommunity() and below ~= nil and type(roster) == "table" and roster:IsShown()
         and (type(info) ~= "table" or info:IsShown())
     if show then
         guildTab:ClearAllPoints()
@@ -276,7 +280,7 @@ local function CreateAchievementsTab(window)
 
     tab:SetScript("OnClick", function()
         PlayClickSound()
-        if DW.OpenCompact and DW.IsMember() then
+        if DW.OpenCompact and DW.IsMember() and not DW.IsCommunity() then
             DW.OpenCompact("achievements", window, GUILD_TAB_ROOM)
         end
     end)
@@ -308,7 +312,9 @@ local function CreateGuildTab(window)
 
     tab:SetScript("OnClick", function()
         PlayClickSound()
-        DW.ClickOpen()
+        if not DW.IsCommunity() then
+            DW.ClickOpen()
+        end
     end)
     tab:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -508,10 +514,223 @@ local function CreateSideTab(window, first, shortcut)
     return tab
 end
 
+-- Shortcuts beside the bags ---------------------------------------------------------
+--
+-- While a bag is open, small icons stand beside it: Materials, Guild Bank and
+-- Tidy Bag. A click opens that tab's pane beside the bags (the compact view), a second
+-- click closes it, and the icon is lit while its pane is open. The pane
+-- closes with the last bag.
+--
+-- The game's bag windows (Blizzard_UIPanels_Game, ContainerFrame): one per
+-- bag, ContainerFrame1 (the backpack) and up, or all bags in one window,
+-- ContainerFrameCombinedBags. They stand in columns from the right edge of
+-- the screen, 11 apart, so nothing fits between two columns. The icons
+-- stand left of the leftmost bag that is open, at its bottom; of several in
+-- that column, the lowest one.
+--
+-- Items are used from the bags, and the game guards that closely: an addon
+-- that writes on those frames or calls their functions can make the game
+-- refuse to use an item. So they are only hooked and asked where they are.
+-- The icons are frames of our own on UIParent, anchored to a bag.
+
+local BAG_ICON, BAG_ICON_GAP = 26, 4
+local BAG_STRIP_GAP = 3    -- between the bag and the icons
+local MAX_BAG_WINDOWS = 13
+local BAG_SHORTCUTS = {
+    -- Ore, as in the Professions window: the tab's own anvil is Blacksmithing's icon.
+    { module = "materialer", icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+    { module = "guildbank" },
+    { module = "ryddesekk" },
+}
+local bagStrip        -- our frame beside the bags; the icons are its children
+local bagIcons = {}
+local bagWindows = {} -- the game's bag windows that are hooked
+local bagRoom = 0     -- how far the bag reaches on the right of the icons
+local bagUpdateQueued = false
+
+-- A number the addon may calculate with: the game may hand out secret values
+-- for where its frames are.
+local function PlainNumber(value)
+    return type(value) == "number" and not DW.IsSecret(value)
+end
+
+-- The open bag the icons stand beside: the leftmost one, and of several in
+-- that column the lowest. Where the game will not say where its bags are,
+-- the first one that is open.
+local function BagToStandBeside()
+    local best, bestLeft, bestBottom
+    for _, bag in ipairs(bagWindows) do
+        if bag:IsShown() then
+            local left, bottom, scale = bag:GetLeft(), bag:GetBottom(), bag:GetEffectiveScale()
+            if PlainNumber(left) and PlainNumber(bottom) and PlainNumber(scale) then
+                left, bottom = left * scale, bottom * scale
+                if not bestLeft or left < bestLeft - 1 or (left <= bestLeft + 1 and bottom < bestBottom) then
+                    best, bestLeft, bestBottom = bag, left, bottom
+                end
+            elseif not best then
+                best = bag
+            end
+        end
+    end
+    return best
+end
+
+-- Shows the icons beside the bag (those whose tab this character may use),
+-- the first one on top, or hides them when no bag is open.
+local function UpdateBagStrip()
+    bagUpdateQueued = false
+    if not bagStrip then
+        return
+    end
+    local ok, bag = pcall(BagToStandBeside)
+    if not ok or not DW.HasAccess() then
+        bag = nil
+    end
+    local count = 0
+    for _, icon in ipairs(bagIcons) do
+        local show = bag ~= nil and DW.modules[icon.module] ~= nil and DW.CanUseModule(icon.module)
+        if show then
+            icon:ClearAllPoints()
+            icon:SetPoint("TOP", 0, -count * (BAG_ICON + BAG_ICON_GAP))
+            count = count + 1
+        end
+        icon:SetShown(show and true or false)
+    end
+    if count == 0 then
+        bagStrip:Hide()
+        return
+    end
+    bagStrip:SetSize(BAG_ICON, count * BAG_ICON + (count - 1) * BAG_ICON_GAP)
+    bagStrip:ClearAllPoints()
+    if not pcall(bagStrip.SetPoint, bagStrip, "BOTTOMRIGHT", bag, "BOTTOMLEFT", -BAG_STRIP_GAP, 0) then
+        bagStrip:Hide()
+        return
+    end
+    -- The pane opens beside the icons: on their right only past the bag.
+    local width, scale, own = bag:GetWidth(), bag:GetEffectiveScale(), bagStrip:GetEffectiveScale()
+    if PlainNumber(width) and PlainNumber(scale) and PlainNumber(own) and own > 0 then
+        bagRoom = BAG_STRIP_GAP + width * scale / own
+    else
+        bagRoom = 0
+    end
+    bagStrip:Show()
+end
+
+-- The game shows, hides and moves several bags in one go: look once, after it.
+local function QueueBagStrip()
+    if bagUpdateQueued then
+        return
+    end
+    bagUpdateQueued = true
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, UpdateBagStrip)
+    else
+        UpdateBagStrip()
+    end
+end
+
+local function CreateBagIcon(strip, shortcut)
+    local icon = CreateFrame("Button", nil, strip)
+    icon:SetSize(BAG_ICON, BAG_ICON)
+    icon.module = shortcut.module
+    icon:RegisterForClicks("LeftButtonUp")
+
+    -- A thin gold edge around a dark square, like the addon's own window.
+    icon.edge = icon:CreateTexture(nil, "BACKGROUND")
+    icon.edge:SetAllPoints(icon)
+    icon.edge:SetColorTexture(0.90, 0.72, 0.30, 1)
+    icon.back = icon:CreateTexture(nil, "BORDER")
+    icon.back:SetPoint("TOPLEFT", 1, -1)
+    icon.back:SetPoint("BOTTOMRIGHT", -1, 1)
+    icon.back:SetColorTexture(0.04, 0.04, 0.06, 1)
+    icon.picture = icon:CreateTexture(nil, "ARTWORK")
+    icon.picture:SetPoint("TOPLEFT", 2, -2)
+    icon.picture:SetPoint("BOTTOMRIGHT", -2, 2)
+    icon.picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local module = DW.modules[shortcut.module]
+    icon.picture:SetTexture(shortcut.icon or (module and module.icon) or DW.ICON)
+
+    -- The addon's small shield, so you can see whose icon it is.
+    icon.badge = icon:CreateTexture(nil, "OVERLAY", nil, 7)
+    icon.badge:SetSize(12, 12)
+    icon.badge:SetPoint("BOTTOMLEFT", -3, -3)
+    icon.badge:SetTexture(DW.ICON)
+
+    -- Lit while its pane is open.
+    icon.checked = icon:CreateTexture(nil, "OVERLAY")
+    icon.checked:SetAllPoints(icon)
+    icon.checked:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    icon.checked:SetBlendMode("ADD")
+    icon.checked:Hide()
+    icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+
+    icon:SetScript("OnClick", function(self)
+        PlayClickSound()
+        if DW.OpenCompact and DW.CanUseModule(self.module) then
+            DW.OpenCompact(self.module, bagStrip, bagRoom, true)
+        end
+    end)
+    icon:SetScript("OnEnter", function(self)
+        local shown = DW.modules[self.module]
+        if not shown then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("Dragonworld: " .. DW.ModuleTitle(shown))
+        GameTooltip:AddLine(DW.ModuleNotes(shown), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    icon:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    icon:Hide()
+    return icon
+end
+
+-- Finds the game's bag windows and makes the icons, once. Another addon may
+-- have replaced the bags: then the game's own never open, and nothing shows.
+local function SetUpBagStrip()
+    if bagStrip then
+        return
+    end
+    local found = { _G.ContainerFrameCombinedBags }
+    for index = 1, MAX_BAG_WINDOWS do
+        found[#found + 1] = _G["ContainerFrame" .. index]
+    end
+    for _, bag in ipairs(found) do
+        if type(bag) == "table" and type(bag.HookScript) == "function" and type(bag.IsShown) == "function"
+            and type(bag.GetLeft) == "function" and type(bag.GetBottom) == "function"
+            and pcall(bag.HookScript, bag, "OnShow", QueueBagStrip) and pcall(bag.HookScript, bag, "OnHide", QueueBagStrip) then
+            bagWindows[#bagWindows + 1] = bag
+        end
+    end
+    if #bagWindows == 0 then
+        return
+    end
+    -- The game moves its bags when one opens or closes, and when the bars change.
+    if type(_G.UpdateContainerFrameAnchors) == "function" then
+        pcall(hooksecurefunc, "UpdateContainerFrameAnchors", QueueBagStrip)
+    end
+    bagStrip = CreateFrame("Frame", "DragonworldBagShortcuts", UIParent)
+    bagStrip:SetFrameStrata("MEDIUM")
+    bagStrip:SetSize(BAG_ICON, BAG_ICON)
+    bagStrip:Hide()
+    for _, shortcut in ipairs(BAG_SHORTCUTS) do
+        bagIcons[#bagIcons + 1] = CreateBagIcon(bagStrip, shortcut)
+    end
+    UpdateBagStrip()
+end
+
+DW.OnMembershipChanged(UpdateBagStrip)
+DW.OnAccessChanged(UpdateBagStrip)
+
 -- The shortcut whose pane is open in the compact view looks selected, like
 -- the game's own tab for the page that is showing.
 local function UpdateShortcutsChecked()
     local id, dockedTo = DW.CompactView()
+    for _, icon in ipairs(bagIcons) do
+        icon.checked:SetShown(id ~= nil and id == icon.module and dockedTo == bagStrip)
+    end
     for _, side in ipairs(SIDE_WINDOWS) do
         for _, tab in ipairs(side.created or {}) do
             if tab.SetChecked then
@@ -575,6 +794,7 @@ frame:SetScript("OnEvent", function(self, event, name)
     if event == "PLAYER_LOGIN" then
         Place()
         SetUpGuildTab()
+        SetUpBagStrip()
     elseif name == GUILD_WINDOW_ADDON then
         SetUpGuildTab()
     end

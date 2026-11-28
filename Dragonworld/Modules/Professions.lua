@@ -10,11 +10,13 @@
 --     that you make yourself along the way are listed separately, and the
 --     materials for them are included.
 --
--- The route is Wowhead's "Tried & Tested in Forever" (see ProfessionData.lua,
--- which is made by tools\make_profession_data.js). How many crafts a step takes
--- is worked out from the color the recipe has at your skill, with the same
--- model as Wowhead: orange always gives a point, from yellow the chance drops
--- evenly to zero at gray.
+-- The routes are in ProfessionData.lua. tools\make_profession_data.js works
+-- them out from recipe facts that this file collects in the game (see "Recipe
+-- facts" further down), the game client's own tables and Warcraft Wiki's lists
+-- of what the trainers teach: three routes for each profession (fewest crafts,
+-- fewest materials, cheapest). How many crafts a step takes is worked out from
+-- the color the recipe has at your skill: orange always gives a point, from
+-- yellow the chance drops evenly to zero at gray.
 --
 -- Skill is read from the game (GetProfessions). The bags are read when they
 -- change, the bank while it is open (and remembered until next time). All of
@@ -44,6 +46,7 @@ local CHECK_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"
 --       targets = { [skillLine] = target }, chosen target per profession
 --   }
 --   db.safe = true   count a bit extra (9 out of 10 have enough)
+--   db.kind = "lean" or "cheap"   the kind of route shown (nothing: fewest crafts)
 --   db.alts = true   count what the other characters have
 local db = { characters = {} }
 
@@ -372,25 +375,36 @@ local function ReadMyProfessions()
     return mine
 end
 
--- Remembers which of the route's recipes you know, when your own crafting
--- window is open. (Someone else's profession you opened from the Roster tab doesn't count.)
-local function LearnKnownRecipes()
+-- The game's crafting functions when the crafting window shows your own
+-- profession, otherwise nil. (Someone else's profession you opened from the
+-- Roster tab doesn't count.)
+local function OwnTradeSkill()
     local ui = C_TradeSkillUI
     if not (ui and ui.GetAllRecipeIDs and ui.GetRecipeInfo) then
-        return false
+        return nil
     end
     if ui.IsTradeSkillLinked then
         local ok, linked = pcall(ui.IsTradeSkillLinked)
         if ok and linked then
-            return false
+            return nil
         end
     end
     if ui.GetTradeSkillListLink then
         local ok, link = pcall(ui.GetTradeSkillListLink)
         local owner = ok and type(link) == "string" and not DW.IsSecret(link) and link:match("|Htrade:([^:|]+)")
         if owner and owner ~= DW.MyGUID() then
-            return false
+            return nil
         end
+    end
+    return ui
+end
+
+-- Remembers which of the route's recipes you know, when your own crafting
+-- window is open.
+local function LearnKnownRecipes()
+    local ui = OwnTradeSkill()
+    if not ui then
+        return false
     end
     local character = CurrentCharacter()
     local ok, recipes = pcall(ui.GetAllRecipeIDs)
@@ -462,6 +476,24 @@ local function StepCrafts(recipe, from, to, safe)
 end
 DW.ProfessionStepCrafts = StepCrafts -- for the tests
 
+-- The kinds of route the data can have for a profession. "fast" (fewest crafts)
+-- is profession.steps; the others are in profession.routes. The choice is saved
+-- for the whole account (db.kind; nothing saved means "fast").
+local KINDS = { "fast", "lean", "cheap" }
+local KIND_TEXT = { fast = "PROF_KIND_FAST", lean = "PROF_KIND_LEAN", cheap = "PROF_KIND_CHEAP" }
+
+local function RouteKind(profession)
+    local kind = db.kind
+    if kind and profession and type(profession.routes) == "table" and profession.routes[kind] then
+        return kind
+    end
+    return "fast"
+end
+
+local function RouteSteps(profession, kind)
+    return (kind and type(profession.routes) == "table" and profession.routes[kind]) or profession.steps
+end
+
 -- The order the targets can be chosen in.
 local function TargetChoices(skill)
     local list = {}
@@ -480,9 +512,9 @@ end
 --   plan.make  intermediate products you make yourself: { itemID, crafts, count, have, used }
 --   plan.tools tools: { key, name, items, bags, bank, madeIn }
 --   plan.crafts  crafts in total
-local function BuildPlan(line, skill, max, target, owned, safe)
+local function BuildPlan(line, skill, max, target, owned, safe, kind)
     local profession = DATA.professions[line]
-    local plan = { line = line, skill = skill, max = max, target = target, rows = {}, shop = {}, make = {}, tools = {}, crafts = 0 }
+    local plan = { line = line, skill = skill, max = max, target = target, kind = kind, rows = {}, shop = {}, make = {}, tools = {}, crafts = 0 }
 
     local produced = {} -- made in earlier steps, can be used in later ones
     local left = {}     -- what you have that is not used up yet
@@ -527,7 +559,7 @@ local function BuildPlan(line, skill, max, target, owned, safe)
 
     local toolSeen = {}
     local gateIndex = 1
-    for _, step in ipairs(profession.steps) do
+    for _, step in ipairs(RouteSteps(profession, kind)) do
         local from, to = math.max(step[1], skill), math.min(step[2], target)
         if from < to then
             -- Rank requirement that must be learned before this step can be completed.
@@ -617,7 +649,7 @@ local function MyPlans()
     local owned = Owned()
     for line, info in pairs(ReadMyProfessions()) do
         if info.level < MAX_SKILL then
-            tooltipPlans[line] = BuildPlan(line, info.level, info.max, TargetFor(line, info.level), owned, db.safe)
+            tooltipPlans[line] = BuildPlan(line, info.level, info.max, TargetFor(line, info.level), owned, db.safe, RouteKind(DATA.professions[line]))
         end
     end
     return tooltipPlans
@@ -686,7 +718,9 @@ local function RankName(index)
 end
 
 local function GateText(gate)
-    local how = gate.how == "book" and L.PROF_GATE_BOOK or gate.how == "quest" and L.PROF_GATE_QUEST or L.PROF_GATE_TRAINER
+    -- How the rank is learned; nothing is said when the data does not know.
+    local how = gate.how == "book" and L.PROF_GATE_BOOK or gate.how == "quest" and L.PROF_GATE_QUEST
+        or gate.how == "trainer" and L.PROF_GATE_TRAINER or nil
     local needs = {}
     if (gate.needSkill or 0) > 0 then
         needs[#needs + 1] = L.PROF_GATE_SKILL:format(gate.needSkill)
@@ -694,7 +728,7 @@ local function GateText(gate)
     if (gate.needLevel or 0) > 0 then
         needs[#needs + 1] = L.PROF_GATE_LEVEL:format(gate.needLevel)
     end
-    local text = L.PROF_GATE:format(RankName(gate.rank), gate.before) .. " " .. how
+    local text = L.PROF_GATE:format(RankName(gate.rank), gate.before) .. (how and (" " .. how) or "")
     if #needs > 0 then
         text = text .. " - " .. L.PROF_GATE_NEEDS:format(table.concat(needs, ", "))
     end
@@ -703,6 +737,10 @@ end
 
 -- Can you learn the rank now (skill and level are enough)?
 local function GateReady(gate, skill)
+    -- Nothing is claimed when the data does not know what the rank asks for.
+    if gate.how == nil or gate.how == "" then
+        return nil
+    end
     local level = Number(UnitLevel and UnitLevel("player")) or 0
     return skill >= (gate.needSkill or 0) and level >= (gate.needLevel or 0)
 end
@@ -725,7 +763,7 @@ local function SourceText(recipeID, recipe)
         return L.PROF_SRC_STARTER
     elseif recipe.trainer then
         return L.PROF_SRC_TRAINER
-    elseif recipe.vendors then
+    elseif recipe.vendors or recipe.vendor then
         local vendors = RecipeVendors(recipe)
         return vendors[1] and (L.PROF_SRC_VENDOR .. ": " .. vendors[1].name) or L.PROF_SRC_VENDOR
     elseif recipe.drop then
@@ -764,6 +802,10 @@ local function ShowStepTooltip(owner, row)
     GameTooltip:AddLine(("%d - %d: %s"):format(row.from, row.to, CraftsText(row)), 1, 1, 1)
     local c = recipe[3]
     GameTooltip:AddLine(L.PROF_TIP_COLORS:format(c[2], c[3], c[4], c[4]), 0.75, 0.75, 0.75, true)
+    if recipe.est then
+        -- The game only tells a recipe's colour at your own skill (see ProfessionData.lua).
+        GameTooltip:AddLine(L.PROF_TIP_ESTIMATE, 0.75, 0.75, 0.75, true)
+    end
     if recipe.creates then
         local name, quality = ItemName(recipe.creates)
         local made = (recipe.makes or 1) ~= 1 and (" x" .. recipe.makes) or ""
@@ -810,6 +852,10 @@ local function ShowStepTooltip(owner, row)
             text = text .. " (" .. L.PROF_TIP_LIMITED .. ")"
         end
         GameTooltip:AddLine(text, 1, 1, 1, true)
+    end
+    if recipe.vendor then
+        -- A vendor sells the recipe; the data does not know which.
+        GameTooltip:AddLine(L.PROF_SRC_VENDOR, 1, 1, 1)
     end
     if recipe.drop then
         GameTooltip:AddLine(L.PROF_TIP_DROP, 1, 1, 1, true)
@@ -1233,6 +1279,56 @@ local function OpenTargetMenu(owner, skill)
     end)
 end
 
+-- The menu for choosing the kind of route: fewest crafts, fewest materials or cheapest.
+local function OpenKindMenu(owner)
+    local profession = DATA.professions[selectedLine]
+    if not profession then
+        return
+    end
+    local choices = {}
+    for _, kind in ipairs(KINDS) do
+        if kind == "fast" or (type(profession.routes) == "table" and profession.routes[kind]) then
+            choices[#choices + 1] = kind
+        end
+    end
+    local function Set(kind)
+        db.kind = kind ~= "fast" and kind or nil
+        version = version + 1
+        RefreshPanel()
+    end
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then
+        local current = RouteKind(profession)
+        local nextKind = choices[1]
+        for index, kind in ipairs(choices) do
+            if kind == current then
+                nextKind = choices[index % #choices + 1]
+            end
+        end
+        Set(nextKind)
+        return
+    end
+    -- Each choice says how many crafts that route has left for you, so they can be compared.
+    local function Name(kind)
+        local name = L[KIND_TEXT[kind]]
+        local plan = currentPlan
+        if plan and plan.line == selectedLine then
+            local ok, other = pcall(BuildPlan, plan.line, plan.skill, plan.max, plan.target, Owned(), db.safe, kind)
+            if ok and other.crafts > 0 then
+                name = name .. " (" .. (other.crafts == 1 and L.PROF_CRAFT_ONE or L.PROF_CRAFTS:format(other.crafts)) .. ")"
+            end
+        end
+        return name
+    end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle(L.PROF_KIND_TITLE)
+        for _, kind in ipairs(choices) do
+            root:CreateRadio(Name(kind), function(data)
+                return data == RouteKind(DATA.professions[selectedLine])
+            end, Set, kind)
+        end
+    end)
+end
+
 RefreshPanel = function()
     if not panel or not panel:IsVisible() then
         return
@@ -1247,7 +1343,7 @@ RefreshPanel = function()
     local max = info and info.max or 0
     local target = TargetFor(line, skill)
     local owned = Owned()
-    local plan = BuildPlan(line, skill, max, target, owned, db.safe)
+    local plan = BuildPlan(line, skill, max, target, owned, db.safe, RouteKind(profession))
     currentPlan = plan
 
     -- Chips for your own professions, and one for choosing any profession.
@@ -1318,6 +1414,13 @@ RefreshPanel = function()
     panel.shopChip:SetSelected(view == "shop")
     panel.targetChip.label:SetText(L.PROF_TARGET:format(target))
     panel.targetChip:SetEnabled(skill < MAX_SKILL)
+    -- The kind of route can be chosen when the data has more than one.
+    if type(profession.routes) == "table" and next(profession.routes) ~= nil then
+        panel.kindChip.label:SetText(L.PROF_KIND_CHIP:format(L[KIND_TEXT[RouteKind(profession)]]))
+        panel.kindChip:Show()
+    else
+        panel.kindChip:Hide()
+    end
     panel.safeCheck:SetChecked(db.safe and true or false)
     panel.safeCheck.label:SetText(L.PROF_SAFE)
     panel.altsCheck:SetChecked(db.alts and true or false)
@@ -1348,7 +1451,8 @@ RefreshPanel = function()
     local character = CurrentCharacter()
     local updated = profession.updated or ""
     local y, m, d = updated:match("^(%d+)-(%d+)-(%d+)$")
-    local footer = L.PROF_FOOTER:format(profession.guide, d and (("%d.%d.%s"):format(tonumber(d), tonumber(m), y)) or updated)
+    updated = d and (("%d.%d.%s"):format(tonumber(d), tonumber(m), y)) or updated
+    local footer = L.PROF_FOOTER_ROUTE:format(updated)
     if character and character.bankTime then
         footer = footer .. " " .. L.PROF_BANK_SEEN:format(date("%d.%m. %H:%M", character.bankTime))
     else
@@ -1378,15 +1482,40 @@ local function CreatePanel(parent)
         OpenProfessionMenu(self, ReadMyProfessions())
     end)
 
+    -- To the right of the status lines: which kind of route is shown. It names
+    -- what it chooses ("Route type: ...") and has the game's small arrow, so it
+    -- is seen to open a menu.
+    f.kindChip = DW.CreateChip(f, 270, 26)
+    f.kindChip:SetPoint("TOPRIGHT", -14, -42)
+    f.kindChip.arrow = f.kindChip:CreateTexture(nil, "OVERLAY")
+    f.kindChip.arrow:SetSize(14, 14)
+    f.kindChip.arrow:SetPoint("RIGHT", -8, -1)
+    f.kindChip.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+    f.kindChip.label:SetPoint("RIGHT", f.kindChip.arrow, "LEFT", -4, 0)
+    f.kindChip.label:SetJustifyH("CENTER")
+    f.kindChip:SetScript("OnClick", function(self)
+        OpenKindMenu(self)
+    end)
+    f.kindChip:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L.PROF_KIND_TITLE, 1, 0.82, 0)
+        GameTooltip:AddLine(L.PROF_KIND_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.kindChip:HookScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    f.kindChip:Hide()
+
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.status:SetPoint("TOPLEFT", 16, -40)
-    f.status:SetPoint("RIGHT", -14, 0)
+    f.status:SetPoint("RIGHT", f.kindChip, "LEFT", -8, 0)
     f.status:SetJustifyH("LEFT")
     f.status:SetWordWrap(false)
 
     f.warning = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.warning:SetPoint("TOPLEFT", 16, -58)
-    f.warning:SetPoint("RIGHT", -14, 0)
+    f.warning:SetPoint("RIGHT", f.kindChip, "LEFT", -8, 0)
     f.warning:SetJustifyH("LEFT")
     f.warning:SetWordWrap(false)
     f.warning:SetTextColor(1, 0.5, 0.25)
@@ -1463,6 +1592,492 @@ local function CreatePanel(parent)
     return f
 end
 
+-- Recipe facts ------------------------------------------------------------------------
+--
+-- The route in ProfessionData.lua is worked out by tools\make_profession_data.js
+-- from facts the game itself gives. This part collects those facts while you
+-- play and keeps them in the saved data (db.facts), so the route can be worked
+-- out again after a patch. Nothing is sent to anyone.
+--   * Your own crafting window: every recipe the game lists, with what it needs
+--     and makes, the skill where it turns gray, how many points a craft gives,
+--     and the colour it has at your skill right now. The game does not tell
+--     where a recipe turns yellow or green, only the colour it has now, so we
+--     remember the lowest and the highest skill each colour was seen at.
+--   * A profession trainer: the skill each recipe needs and what it costs.
+--   * A vendor of materials or recipes: what is sold there and for how much.
+-- Names are in the language of the game client.
+--
+--   db.facts = { v = 1, build, locale,
+--     lines[skillLine] = { name, max = highest cap seen, at = { [skill] = true },
+--       recipes[recipeID] = { n = name, g = gray from, u = points per craft,
+--         st = source type, src = source text, p = the profession the game puts it in,
+--         r = { { itemID, count } }, i = made item, q1/q2 = made count,
+--         req = { { name, type } },            tools and places it needs
+--         k = lowest skill it was seen learned at,
+--         c  = { o1, o2, y1, y2, e1, e2, t1, t2 }, colour seen while learned:
+--         cu = the same while not learned         lowest/highest skill per colour
+--       } },
+--     trainers[npc] = { n, z = zone, f = side, s[service name] = { s = skill name,
+--       r = skill needed, c = cost, l = level needed, step = true for the next rank } },
+--     vendors[npc] = { n, z, f, i[itemID] = { p = price, k = count per purchase,
+--       a = in stock (-1 = no limit), x = costs something else too, c/s = item class,
+--       tt = the tooltip lines of a recipe (one tells the skill it needs) } },
+--     items[itemID] = { n, q = quality, k = stack, p = what a vendor pays, c/s = item class } }
+
+local FACTS_VERSION = 1
+local COLOUR_KEY = { [0] = "o", [1] = "y", [2] = "e", [3] = "t" } -- orange, yellow, green (easy), gray (trivial)
+local TRADE_CLASSES = { [5] = true, [7] = true, [9] = true }      -- reagent, trade goods, recipe
+local factsRead = {}       -- [skillLine] = "skill:recipes" at the last reading this session
+local factsDetailed = {}   -- [recipeID] = true when its materials were read this session
+local factItemWaiting = {} -- [itemID] = true while the game loads the item
+local factsDirty = false   -- a recipe was learned since the last reading
+local factReagents         -- [itemID] = true for everything a collected recipe uses
+
+local function Facts()
+    local facts = db.facts
+    if type(facts) ~= "table" or facts.v ~= FACTS_VERSION then
+        facts = { v = FACTS_VERSION }
+        db.facts = facts
+    end
+    for _, field in ipairs({ "lines", "items", "trainers", "vendors" }) do
+        if type(facts[field]) ~= "table" then
+            facts[field] = {}
+        end
+    end
+    return facts
+end
+
+local function ItemClass(itemID)
+    if C_Item and C_Item.GetItemInfoInstant then
+        local ok, _, _, _, _, _, classID, subclassID = pcall(C_Item.GetItemInfoInstant, itemID)
+        if ok then
+            return Number(classID), Number(subclassID)
+        end
+    end
+    return nil
+end
+
+-- Remembers what the game says about an item a recipe uses or makes.
+local function FactItem(itemID, noRequest)
+    local facts = Facts()
+    if type(facts.items[itemID]) == "table" and facts.items[itemID].n then
+        return
+    end
+    local name, _, quality, _, _, _, _, stack, _, _, sell, classID, subclassID = GetItemInfo(itemID)
+    if Text(name) ~= "" then
+        facts.items[itemID] = { n = name, q = Number(quality), k = Number(stack), p = Number(sell),
+            c = Number(classID), s = Number(subclassID) }
+        factItemWaiting[itemID] = nil
+    elseif not noRequest then
+        factItemWaiting[itemID] = true
+        RequestItem(itemID)
+    end
+end
+
+-- true / false when the game says the recipe is / is not in the profession,
+-- nil when it does not say. Also gives the profession the game puts it in.
+local function RecipeInLine(ui, recipeID, line)
+    local answer, claimed
+    if ui.IsRecipeInSkillLine then
+        local ok, yes = pcall(ui.IsRecipeInSkillLine, recipeID, line)
+        if ok and type(yes) == "boolean" then
+            answer = yes
+        end
+    end
+    if ui.GetProfessionInfoByRecipeID then
+        local ok, info = pcall(ui.GetProfessionInfoByRecipeID, recipeID)
+        if ok and type(info) == "table" then
+            local own, parent = Number(info.professionID) or 0, Number(info.parentProfessionID) or 0
+            claimed = (parent > 0 and parent) or (own > 0 and own) or nil
+            if answer ~= true and (own > 0 or parent > 0) then
+                answer = own == line or parent == line
+            end
+        end
+    end
+    return answer, claimed
+end
+
+local function SeeColour(fact, field, colour, skill)
+    local key = COLOUR_KEY[colour]
+    if not key then
+        return
+    end
+    local seen = fact[field]
+    if type(seen) ~= "table" then
+        seen = {}
+        fact[field] = seen
+    end
+    local low, high = key .. "1", key .. "2"
+    if type(seen[low]) ~= "number" or skill < seen[low] then
+        seen[low] = skill
+    end
+    if type(seen[high]) ~= "number" or skill > seen[high] then
+        seen[high] = skill
+    end
+end
+
+-- What a recipe needs and makes. These do not change while you play, so they
+-- are read once per session. Returns true when the game had the materials.
+local function ReadRecipeDetails(ui, recipeID, fact)
+    local complete = false
+    if ui.GetRecipeSchematic then
+        local ok, schematic = pcall(ui.GetRecipeSchematic, recipeID, false)
+        if ok and type(schematic) == "table" then
+            local reagents = {}
+            for _, slot in ipairs(type(schematic.reagentSlotSchematics) == "table" and schematic.reagentSlotSchematics or {}) do
+                local reagent = type(slot) == "table" and type(slot.reagents) == "table" and slot.reagents[1]
+                local itemID = type(reagent) == "table" and Number(reagent.itemID)
+                local count = type(slot) == "table" and Number(slot.quantityRequired)
+                if itemID and count and count > 0 and slot.required ~= false then
+                    reagents[#reagents + 1] = { itemID, count }
+                    FactItem(itemID)
+                end
+            end
+            if #reagents > 0 then
+                fact.r = reagents
+                complete = true
+            end
+            local made = Number(schematic.outputItemID)
+            if made and made > 0 then
+                fact.i = made
+                fact.q1, fact.q2 = Number(schematic.quantityMin), Number(schematic.quantityMax)
+                FactItem(made)
+            end
+        end
+    end
+    if ui.GetRecipeRequirements then
+        local ok, list = pcall(ui.GetRecipeRequirements, recipeID)
+        if ok and type(list) == "table" then
+            local needs = {}
+            for _, requirement in ipairs(list) do
+                local name = type(requirement) == "table" and Text(requirement.name) or ""
+                if name ~= "" then
+                    needs[#needs + 1] = { name, Number(requirement.type) or 0 }
+                end
+            end
+            fact.req = #needs > 0 and needs or nil
+        end
+    end
+    if ui.GetRecipeSourceText then
+        local ok, text = pcall(ui.GetRecipeSourceText, recipeID)
+        text = ok and Text(text) or ""
+        if text ~= "" then
+            fact.src = text:sub(1, 300)
+        end
+    end
+    return complete
+end
+
+-- Reads the recipes in your own crafting window. Returns true if it read them.
+local function CollectRecipeFacts()
+    local ui = OwnTradeSkill()
+    if not ui then
+        return false
+    end
+    for _, name in ipairs({ "IsNPCCrafting", "IsTradeSkillGuild", "IsRuneforging", "IsDataSourceChanging" }) do
+        if ui[name] then
+            local ok, yes = pcall(ui[name])
+            if ok and yes == true then
+                return false
+            end
+        end
+    end
+    local info
+    for _, getter in ipairs({ "GetBaseProfessionInfo", "GetChildProfessionInfo" }) do
+        if not info and ui[getter] then
+            local ok, result = pcall(ui[getter])
+            if ok and type(result) == "table" and (Number(result.professionID) or 0) > 0 and (Number(result.maxSkillLevel) or 0) > 0 then
+                info = result
+            end
+        end
+    end
+    local skill = info and Number(info.skillLevel)
+    if not skill then
+        return false
+    end
+    local line = info.professionID
+    local ok, ids = pcall(ui.GetAllRecipeIDs)
+    if not ok or type(ids) ~= "table" or #ids == 0 then
+        return false
+    end
+    -- The window fires for every item you craft. Read again only when your
+    -- skill or the list has changed, or you learned a recipe.
+    local stamp = skill .. ":" .. #ids
+    if factsRead[line] == stamp and not factsDirty then
+        return false
+    end
+
+    -- Read first, store afterwards: right after you switch profession the game
+    -- can still give the previous profession's list.
+    local read, confirmed, learned = {}, 0, 0
+    for _, recipeID in ipairs(ids) do
+        if type(recipeID) == "number" and not DW.IsSecret(recipeID) and recipeID > 0 then
+            local fine, recipe = pcall(ui.GetRecipeInfo, recipeID)
+            if fine and type(recipe) == "table" then
+                local inLine, claimed = RecipeInLine(ui, recipeID, line)
+                read[#read + 1] = { id = recipeID, recipe = recipe, inLine = inLine, claimed = claimed }
+                if inLine == true then
+                    confirmed = confirmed + 1
+                end
+                if recipe.learned == true then
+                    learned = learned + 1
+                end
+            end
+        end
+    end
+    if learned == 0 then
+        return false -- every crafting profession has a recipe from the start: the list is not ready
+    end
+
+    local facts = Facts()
+    local entry = facts.lines[line]
+    if type(entry) ~= "table" then
+        entry = {}
+        facts.lines[line] = entry
+    end
+    if type(entry.recipes) ~= "table" then
+        entry.recipes = {}
+    end
+    if type(entry.at) ~= "table" then
+        entry.at = {}
+    end
+    entry.name = Text(info.professionName)
+    entry.max = math.max(Number(entry.max) or 0, Number(info.maxSkillLevel) or 0)
+    entry.at[skill] = true
+    entry.t = time()
+    if GetBuildInfo then
+        local version, build = GetBuildInfo()
+        facts.build = Text(version) .. "." .. Text(build)
+    end
+    facts.locale = GetLocale and Text(GetLocale()) or nil
+
+    -- A bonus to the skill (from a race, say) may move the colours: then they are not noted.
+    local plain = (Number(info.skillModifier) or 0) == 0
+    for _, item in ipairs(read) do
+        -- When the game confirms some recipes, the ones it denies are left out.
+        if not (confirmed > 0 and item.inLine == false) then
+            local recipe, recipeID = item.recipe, item.id
+            local fact = entry.recipes[recipeID]
+            if type(fact) ~= "table" then
+                fact = {}
+                entry.recipes[recipeID] = fact
+            end
+            if Text(recipe.name) ~= "" then
+                fact.n = recipe.name
+            end
+            fact.p = item.claimed
+            local gray = Number(recipe.maxTrivialLevel)
+            if gray and gray > 0 then
+                fact.g = gray
+            end
+            local points = Number(recipe.numSkillUps)
+            if points and points > (Number(fact.u) or 0) then
+                fact.u = points
+            end
+            fact.st = Number(recipe.sourceType) or fact.st
+            if recipe.learned == true then
+                fact.k = math.min(Number(fact.k) or skill, skill)
+            end
+            local colour = Number(recipe.relativeDifficulty)
+            if plain and colour then
+                SeeColour(fact, recipe.learned == true and "c" or "cu", colour, skill)
+            end
+            if not factsDetailed[recipeID] then
+                factsDetailed[recipeID] = ReadRecipeDetails(ui, recipeID, fact) or nil
+            end
+        end
+    end
+    factsRead[line] = stamp
+    factsDirty = false
+    factReagents = nil
+    return true
+end
+
+-- The NPC whose window is open: a key for it (its ID, or its name when the
+-- game hides the ID), its name, the zone and your side.
+local function FactNpc()
+    local name = Text(UnitName and UnitName("npc"))
+    local guid = UnitGUID and UnitGUID("npc")
+    local id = type(guid) == "string" and not DW.IsSecret(guid) and guid:match("^%a+%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-(%d+)%-")
+    local key = tonumber(id) or (name ~= "" and name) or nil
+    local zone = Text(GetRealZoneText and GetRealZoneText())
+    return key, name, zone
+end
+
+local function FactPlace(list, key, name, zone)
+    local place = list[key]
+    if type(place) ~= "table" then
+        place = {}
+        list[key] = place
+    end
+    place.n, place.z, place.f, place.t = name, zone, MySide(), time()
+    return place
+end
+
+-- A profession trainer: the skill each service needs and what it costs. Only
+-- what the trainer's list shows is read, so tick all three boxes in its filter.
+local function CollectTrainerFacts()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo and GetTrainerServiceSkillReq) then
+        return false
+    end
+    if IsTradeskillTrainer then
+        local ok, yes = pcall(IsTradeskillTrainer)
+        if ok and yes == false then
+            return false
+        end
+    end
+    local key, name, zone = FactNpc()
+    local ok, count = pcall(GetNumTrainerServices)
+    count = ok and Number(count) or 0
+    if not key or count == 0 then
+        return false
+    end
+    local step
+    if GetTrainerServiceStepIndex then
+        local fine, index = pcall(GetTrainerServiceStepIndex)
+        step = fine and Number(index) or nil
+    end
+    local services, withSkill = {}, 0
+    for index = 1, count do
+        local fine, serviceName, serviceType, _, level = pcall(GetTrainerServiceInfo, index)
+        serviceName = fine and Text(serviceName) or ""
+        if serviceName ~= "" and serviceType ~= "header" then
+            local service = { l = Number(level) or 0, known = serviceType == "used" or nil, step = index == step or nil }
+            local good, skill, rank = pcall(GetTrainerServiceSkillReq, index)
+            if good and Text(skill) ~= "" then
+                service.s, service.r = skill, Number(rank) or 0
+                withSkill = withSkill + 1
+            end
+            if GetTrainerServiceCost then
+                local paid, cost = pcall(GetTrainerServiceCost, index)
+                service.c = paid and Number(cost) or 0
+            end
+            services[serviceName] = service
+        end
+    end
+    if withSkill == 0 then
+        return false -- a class trainer: nothing there needs a profession
+    end
+    local place = FactPlace(Facts().trainers, key, name, zone)
+    if type(place.s) ~= "table" then
+        place.s = {}
+    end
+    for serviceName, service in pairs(services) do
+        place.s[serviceName] = service
+    end
+    return true
+end
+
+-- Everything the collected recipes use.
+local function FactReagents()
+    if not factReagents then
+        factReagents = {}
+        for _, entry in pairs(Facts().lines) do
+            for _, fact in pairs(type(entry) == "table" and type(entry.recipes) == "table" and entry.recipes or {}) do
+                for _, reagent in ipairs(type(fact) == "table" and type(fact.r) == "table" and fact.r or {}) do
+                    factReagents[reagent[1]] = true
+                end
+            end
+        end
+    end
+    return factReagents
+end
+
+-- The tooltip of a recipe a vendor sells, line by line as the game writes it.
+-- One of the lines tells the skill it needs ("Requires Tailoring (125)"); the
+-- tool finds it, so nothing here depends on the game's language or wording.
+local function MerchantRecipeLines(index)
+    if not (C_TooltipInfo and C_TooltipInfo.GetMerchantItem) then
+        return nil
+    end
+    local ok, data = pcall(C_TooltipInfo.GetMerchantItem, index)
+    local lines = {}
+    for _, line in ipairs(ok and type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+        local text = type(line) == "table" and Text(line.leftText) or ""
+        if text ~= "" and #lines < 16 then
+            lines[#lines + 1] = text:sub(1, 120)
+        end
+    end
+    return #lines > 0 and lines or nil
+end
+
+-- A vendor that sells materials or recipes: its whole stock, with prices.
+local function CollectVendorFacts()
+    if not (GetMerchantNumItems and GetMerchantItemID) then
+        return false
+    end
+    local key, name, zone = FactNpc()
+    local ok, count = pcall(GetMerchantNumItems)
+    count = ok and Number(count) or 0
+    if not key or count == 0 then
+        return false
+    end
+    local reagents = FactReagents()
+    local stock, useful = {}, {}
+    for index = 1, count do
+        local fine, itemID = pcall(GetMerchantItemID, index)
+        itemID = fine and Number(itemID) or nil
+        if itemID then
+            local item = {}
+            if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+                local good, info = pcall(C_MerchantFrame.GetItemInfo, index)
+                if good and type(info) == "table" then
+                    item.p, item.k, item.a = Number(info.price), Number(info.stackCount), Number(info.numAvailable)
+                    item.x = info.hasExtendedCost == true or nil
+                end
+            elseif GetMerchantItemInfo then
+                local good, _, _, price, stack, available, _, _, extended = pcall(GetMerchantItemInfo, index)
+                if good then
+                    item.p, item.k, item.a = Number(price), Number(stack), Number(available)
+                    item.x = extended == true or nil
+                end
+            end
+            if item.p then
+                item.c, item.s = ItemClass(itemID)
+                if TRADE_CLASSES[item.c or -1] or reagents[itemID] then
+                    useful[#useful + 1] = itemID
+                end
+                if item.c == 9 then
+                    item.tt = MerchantRecipeLines(index)
+                end
+                stock[itemID] = item
+            end
+        end
+    end
+    if #useful == 0 then
+        return false -- sells nothing a profession uses
+    end
+    local place = FactPlace(Facts().vendors, key, name, zone)
+    place.i = stock
+    for _, itemID in ipairs(useful) do
+        FactItem(itemID)
+    end
+    return true
+end
+
+-- The crafting window fires many times in a row, and its list is not ready at
+-- the first one: read a moment after the last.
+local factsQueued = false
+
+local function QueueRecipeFacts()
+    if factsQueued then
+        return
+    end
+    if not (C_Timer and C_Timer.After) then
+        pcall(CollectRecipeFacts)
+        return
+    end
+    factsQueued = true
+    C_Timer.After(0.5, function()
+        factsQueued = false
+        if DW.HasAccess() then
+            pcall(CollectRecipeFacts)
+        end
+    end)
+end
+
+DW.ProfessionFacts = { Recipes = CollectRecipeFacts, Trainer = CollectTrainerFacts, Vendor = CollectVendorFacts } -- for the tests
+
 -- Events ------------------------------------------------------------------------------
 
 -- Changes often come several in a row. Collect them and do it once.
@@ -1499,12 +2114,29 @@ frame:SetScript("OnEvent", function(self, event, arg)
         bankOpen = false
         return
     elseif event == "GET_ITEM_INFO_RECEIVED" then
+        if type(arg) == "number" and factItemWaiting[arg] then
+            factItemWaiting[arg] = nil
+            pcall(FactItem, arg, true)
+        end
         if not (type(arg) == "number" and waitingForItem[arg]) then
             return
         end
         waitingForItem[arg] = nil
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "NEW_RECIPE_LEARNED" then
         LearnKnownRecipes()
+        if event == "NEW_RECIPE_LEARNED" then
+            factsDirty = true
+        end
+        QueueRecipeFacts()
+    elseif event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
+        QueueRecipeFacts()
+        return
+    elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+        pcall(CollectTrainerFacts)
+        return
+    elseif event == "MERCHANT_SHOW" or event == "MERCHANT_UPDATE" then
+        pcall(CollectVendorFacts)
+        return
     end
     Queue()
 end)
@@ -1523,6 +2155,11 @@ for _, event in ipairs({
     "TRADE_SKILL_LIST_UPDATE",
     "NEW_RECIPE_LEARNED",
     "LEARNED_SPELL_IN_TAB",
+    "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "TRAINER_SHOW",
+    "TRAINER_UPDATE",
+    "MERCHANT_SHOW",
+    "MERCHANT_UPDATE",
 }) do
     pcall(frame.RegisterEvent, frame, event)
 end
@@ -1566,6 +2203,54 @@ DW.AddDebug("professions", function(add)
     local ui = C_TradeSkillUI
     add("GetAllRecipeIDs: " .. text(ui ~= nil and ui.GetAllRecipeIDs ~= nil) .. " | GetRecipeInfo: " .. text(ui ~= nil and ui.GetRecipeInfo ~= nil)
         .. " | IsPlayerSpell: " .. text(IsPlayerSpell ~= nil) .. " | C_Spell.GetSpellName: " .. text(C_Spell ~= nil and C_Spell.GetSpellName ~= nil))
+
+    -- The recipe facts collected from the game (see "Recipe facts" above).
+    add("fakta fra spillet: GetRecipeSourceText: " .. text(ui ~= nil and ui.GetRecipeSourceText ~= nil)
+        .. " | GetRecipeRequirements: " .. text(ui ~= nil and ui.GetRecipeRequirements ~= nil)
+        .. " | trainer: " .. text(GetTrainerServiceSkillReq ~= nil) .. " | vendor: " .. text(GetMerchantItemID ~= nil)
+        .. " | C_TooltipInfo.GetMerchantItem: " .. text(C_TooltipInfo ~= nil and C_TooltipInfo.GetMerchantItem ~= nil))
+    local facts = Facts()
+    local lines = {}
+    for line in pairs(facts.lines) do
+        lines[#lines + 1] = line
+    end
+    table.sort(lines)
+    for _, line in ipairs(lines) do
+        local entry = facts.lines[line]
+        local all, learned, gray, colours, materials, source, skills = 0, 0, 0, 0, 0, 0, {}
+        for _, fact in pairs(type(entry.recipes) == "table" and entry.recipes or {}) do
+            all = all + 1
+            learned = learned + (fact.k and 1 or 0)
+            gray = gray + (fact.g and 1 or 0)
+            colours = colours + ((fact.c or fact.cu) and 1 or 0)
+            materials = materials + (fact.r and 1 or 0)
+            source = source + (fact.src and 1 or 0)
+        end
+        for skill in pairs(type(entry.at) == "table" and entry.at or {}) do
+            skills[#skills + 1] = skill
+        end
+        table.sort(skills)
+        add(("fakta %s (%s): %d oppskrifter, %d lært, %d med grå-grense, %d med farge, %d med materialer, %d med kilde | lest ved skill %s"):format(
+            text(entry.name), text(line), all, learned, gray, colours, materials, source, table.concat(skills, ",")))
+    end
+    local trainers, services, vendors, sold, items = 0, 0, 0, 0, 0
+    for _, place in pairs(facts.trainers) do
+        trainers = trainers + 1
+        for _ in pairs(type(place.s) == "table" and place.s or {}) do
+            services = services + 1
+        end
+    end
+    for _, place in pairs(facts.vendors) do
+        vendors = vendors + 1
+        for _ in pairs(type(place.i) == "table" and place.i or {}) do
+            sold = sold + 1
+        end
+    end
+    for _ in pairs(facts.items) do
+        items = items + 1
+    end
+    add(("fakta: %d trainere (%d ting de lærer bort), %d vendorer (%d varer), %d gjenstander | klient %s %s"):format(
+        trainers, services, vendors, sold, items, text(facts.build), text(facts.locale)))
 end)
 
 -- Module ------------------------------------------------------------------------------

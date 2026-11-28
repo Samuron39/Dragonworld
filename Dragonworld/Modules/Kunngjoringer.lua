@@ -1154,8 +1154,10 @@ DeleteAnnouncement = function(item)
     Changed()
 end
 
+-- Posts the announcement in guild chat. Not in a community, which has no
+-- guild chat (the button is hidden there).
 local function ShareAnnouncement(item)
-    if not DW.IsOfficer() or item.deleted then
+    if not DW.IsOfficer() or item.deleted or DW.IsCommunity() then
         return
     end
     local body = (item.body or ""):gsub("\n", " ")
@@ -1383,6 +1385,9 @@ local function RefreshDetail(item, pinnedSet, officer)
     d.pin:SetActive(complete)
     for _, button in ipairs({ d.edit, d.pin, d.share, d.delete }) do
         button:SetShown(officer)
+    end
+    if DW.IsCommunity() then
+        d.share:Hide() -- it posts in guild chat, and a community has none
     end
 end
 

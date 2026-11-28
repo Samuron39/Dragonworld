@@ -600,12 +600,12 @@ function GROUP_SEND(prefix, message, chatType)
 end
 C_ChatInfo = {
     RegisterAddonMessagePrefix = function(prefix) assert(type(prefix) == "string" and #prefix <= 16, "prefix too long"); prefixes[prefix] = true; return 0 end,
-    SendAddonMessage = function(prefix, message, chatType)
+    SendAddonMessage = function(prefix, message, chatType, target)
         assert(prefixes[prefix], "sending on a prefix that was never registered")
         if GROUP_PREFIXES[prefix] then return GROUP_SEND(prefix, message, chatType) end
         assert(type(message) == "string" and #message <= 255 and not message:find("\0", 1, true), "bad addon message")
         assert(not chatLock, "sent an addon message while the game had chat locked")
-        if sendResult == 0 then wire[#wire + 1] = { prefix = prefix, message = message, chatType = chatType } end
+        if sendResult == 0 then wire[#wire + 1] = { prefix = prefix, message = message, chatType = chatType, target = target } end
         return sendResult
     end,
     InChatMessagingLockdown = function() return chatLock end,
@@ -846,6 +846,29 @@ function Region:GetHeight() return self.height or 0 end
 function Region.notLocked(self, what)
     assert(not (self.protected and inCombat), "ADDON_ACTION_BLOCKED: " .. what .. " on a protected frame in combat")
 end
+-- Like the game: a protected (secure) frame can't be anchored to a text or a
+-- texture, nor to a frame whose own place follows one. The game then throws
+-- "Action[SetPoint] failed because[Cannot anchor protected frames to
+-- regions]" (seen in the game 2026-11-28, for a secure button put over a line
+-- in the list under "Switch"). Texts and textures have no kind here; frames do.
+function Region.followsRegion(target, depth)
+    depth = depth or 0
+    if type(target) ~= "table" or depth > 30 then return false end
+    if target.kind == nil then return true end
+    -- (A point without a region to stand by stands by the frame's parent.)
+    local all = target.allPoints == true and target.parent or target.allPoints
+    if type(all) == "table" and Region.followsRegion(all, depth + 1) then return true end
+    for _, p in ipairs(target.points or {}) do
+        local to = p[2] or target.parent
+        if to ~= nil and Region.followsRegion(to, depth + 1) then return true end
+    end
+    return false
+end
+function Region.notToRegion(self, relTo)
+    if self.protected and Region.followsRegion(relTo) then
+        error("Action[SetPoint] failed because[Cannot anchor protected frames to regions]", 0)
+    end
+end
 function Region:SetPoint(point, a, b, c, d)
     Region.notLocked(self, "SetPoint")
     assert(type(point) == "string", "SetPoint needs a point name")
@@ -855,11 +878,17 @@ function Region:SetPoint(point, a, b, c, d)
     else
         assert(type(a) == "table", "SetPoint relativeTo must be a region")
         relTo, relPoint, x, y = a, b or point, c or 0, d or 0
+        Region.notToRegion(self, relTo)
     end
     self.points = self.points or {}
     self.points[#self.points + 1] = { point, relTo, relPoint, x, y }
 end
-function Region:SetAllPoints(relTo) Region.notLocked(self, "SetAllPoints"); assert(relTo == nil or type(relTo) == "table"); self.allPoints = relTo or true end
+function Region:SetAllPoints(relTo)
+    Region.notLocked(self, "SetAllPoints")
+    assert(relTo == nil or type(relTo) == "table")
+    Region.notToRegion(self, relTo)
+    self.allPoints = relTo or true
+end
 function Region:GetPoint(i)
     local p = self.points and self.points[i or 1]
     if p then return p[1], p[2], p[3], p[4], p[5] end
@@ -1100,6 +1129,7 @@ end
 function Frame:SetClipsChildren(clips) self.clips = clips and true or false end
 function Frame:GetLeft() return self.screenLeft or 0 end
 function Frame:GetTop() return self.screenTop or 0 end
+function Frame:GetBottom() return self.screenBottom or 0 end
 function Frame:SetScale(scale) assert(type(scale) == "number" and scale > 0, "SetScale needs a positive number"); self.ownScale = scale end
 function Frame:GetScale() return self.ownScale or 1 end
 -- A greyed-out button runs OnEnter and OnLeave only when it is told to.
@@ -1435,11 +1465,24 @@ ns.RegisterModule({ id = "kaputt", title = "Kaputt", CreatePanel = function() er
 fire("ADDON_LOADED", "SomeOtherAddon")
 check("saved mark not applied before our ADDON_LOADED", verdict(7) == nil)
 fire("ADDON_LOADED", "Dragonworld")
+-- The Extras folder in the menu (MainWindow.lua) has a section of its own near
+-- the end. Until then every tab lies outside it, so the sections in between
+-- see each tab with a chip of its own (all but Materials, which lies under
+-- Professions and shows only while one of the two is open).
+DragonworldDB.folder = { ryddesekk = false, keybinds = false }
 check("a failing module is reported by name (English until a language is chosen)", has("Error in Boom:") and has("kaboom"), chatText())
 check("modules after the failing one still load, with their own storage",
     laterLoadedWith ~= nil and laterLoadedWith == DragonworldDB.modules.etter and ns.modules.etter.db == laterLoadedWith)
 check("minimap button is still created after a module failed", DragonworldMinimapButton ~= nil)
 clearChat()
+-- The game's bag windows (Blizzard_UIPanels_Game): the backpack, two more bags
+-- and the window for all bags in one. They are there from the start, closed
+-- until the section about the shortcuts beside the bags.
+for _, name in ipairs({ "ContainerFrame1", "ContainerFrame2", "ContainerFrame3", "ContainerFrameCombinedBags" }) do
+    CreateFrame("Frame", name, UIParent):Hide()
+end
+BAG_ANCHOR_CALLS = 0
+function UpdateContainerFrameAnchors() BAG_ANCHOR_CALLS = BAG_ANCHOR_CALLS + 1 end
 fire("PLAYER_LOGIN")
 fire("PLAYER_ENTERING_WORLD")
 
@@ -1532,7 +1575,7 @@ do
         and intro.next.label.text == "Volgende" and #intro.tips == 5 and intro.tips[1].text == "- " .. ns.strings.nl.INTRO_TIP_BANK
         and intro.tips[2].text == "- " .. ns.strings.nl.INTRO_TIP_PROFESSIONS and intro.tips[3].text == "- " .. ns.strings.nl.INTRO_TIP_GUILDBANK)
     check("the intro lists every tab in tab order, with its icon, name and what it does",
-        #intro.rows == 16 and intro.rows[1].icon.texture == ns.modules.home.icon
+        #intro.rows == 17 and intro.rows[1].icon.texture == ns.modules.home.icon
         and intro.rows[1].text.text == "|cffffd100" .. ns.ModuleTitle(ns.modules.home) .. "|r  " .. ns.ModuleNotes(ns.modules.home)
         and intro.rows[2].text.text:find(ns.ModuleTitle(ns.modules.roster), 1, true) ~= nil
         and intro.rows[3].text.text:find(ns.strings.nl.GC_TITLE, 1, true) ~= nil, intro.rows[1] and intro.rows[1].text.text)
@@ -1631,23 +1674,27 @@ local rsChip, etterChip, kaputtChip = chipByID.ryddesekk, chipByID.etter, chipBy
 local matChip, kbChip, evChip, roChip = chipByID.materialer, chipByID.keybinds, chipByID.events, chipByID.roster
 check("the module asked for (/kast) is the one that opens", rsPanel ~= nil and rsPanel:IsVisible() and rsChip.selected and isGold(rsChip.borderColor))
 check("one chip per module that has content, top to bottom in order",
-    #chipOrder == 16 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
-    and chipOrder[5] == roChip and chipOrder[6] == chipByID.guildchat and chipOrder[7] == chipByID.guildbank and chipOrder[8] == chipByID.forslag
-    and chipOrder[9] == chipByID.dungeons and chipOrder[10] == chipByID.quest and chipOrder[11] == chipByID.tactics and chipOrder[12] == chipByID.professions
-    and chipOrder[13] == chipByID.achievements and chipOrder[14] == chipByID.home and chipOrder[15] == etterChip and chipOrder[16] == kaputtChip
-    and chipByID.boom == nil, #chipOrder)
+    #chipOrder == 17 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
+    and chipOrder[5] == roChip and chipOrder[6] == chipByID.guildchat and chipOrder[7] == chipByID.guildbank and chipOrder[8] == chipByID.bank
+    and chipOrder[9] == chipByID.forslag and chipOrder[10] == chipByID.dungeons and chipOrder[11] == chipByID.quest and chipOrder[12] == chipByID.tactics
+    and chipOrder[13] == chipByID.professions and chipOrder[14] == chipByID.achievements and chipOrder[15] == chipByID.home
+    and chipOrder[16] == etterChip and chipOrder[17] == kaputtChip and chipByID.boom == nil, #chipOrder)
 do
     local ok = true
     -- The default order (the guild leader's choice), test modules last.
-    local position = { home = 1, roster = 2, guildchat = 3, dungeons = 4, tactics = 5, quest = 6, guildbank = 7, events = 8, achievements = 9, professions = 10,
-                       materialer = 11, ryddesekk = 12, keybinds = 13, forslag = 14, etter = 15, kaputt = 16 }
+    -- Materials lies under Professions and Guild Bank under Bank: each shows only
+    -- while one of its two is open.
+    local position = { home = 1, roster = 2, guildchat = 3, dungeons = 4, tactics = 5, quest = 6, bank = 7, events = 8, achievements = 9, professions = 10,
+                       ryddesekk = 11, keybinds = 12, forslag = 13, etter = 14, kaputt = 15 }
     for _, chip in ipairs(chipOrder) do
         local index = position[chip.id] or 99
         local point, relTo, _, x, y = chip:GetPoint(1)
-        -- Sixteen tabs (fourteen modules and two test ones) do not fit 48 apart above
-        -- Settings (434 - 48 = 386 high), so they move to floor(386 / 16) = 24 apart and get 22 tall.
-        if not (point == "TOPLEFT" and x == 0 and y == -(index - 1) * 24 and chip:GetWidth() == 190 and chip:GetHeight() == 22
-            and (index - 1) * 24 + 22 <= 434 - 40) then ok = false end
+        -- Fifteen tabs (thirteen modules and two test ones) do not fit 48 apart above
+        -- Settings (434 - 48 = 386 high), so they move to floor(386 / 15) = 25 apart and get 23 tall.
+        if chip == matChip or chip == chipByID.guildbank then
+            if chip:IsShown() then ok = false end
+        elseif not (point == "TOPLEFT" and x == 0 and y == -(index - 1) * 25 and chip:GetWidth() == 190 and chip:GetHeight() == 23
+            and (index - 1) * 25 + 23 <= 434 - 40) then ok = false end
     end
     local sPoint, _, _, sx, sy = win.settingsChip:GetPoint(1)
     check("chips are stacked down the left side, Settings at the bottom", ok and sPoint == "BOTTOMLEFT" and sx == 0 and sy == 0)
@@ -5075,7 +5122,7 @@ sentNow(RO_PREFIX)
     sentNow(RO_PREFIX)
 
     -- Altine's addon sends her Alchemy recipes. One recipe is answered by the
-    -- game itself (GetRecipeSchematic); the others come from the Wowhead data.
+    -- game itself (GetRecipeSchematic); the others come from the profession data file.
     local t1 = SERVER_NOW - 500
     roReceive(("C\tPlayer-1-Altine\tAlchemy\t%d\t2\t2\t%s"):format(t1, "93ci"), "Altine-Stormrage") -- 424242 in base 36
     check("an incomplete list is not stored (the older one stays)", roDB().crafts["Player-1-Altine"].Alchemy.ids == "1sr")
@@ -5132,7 +5179,7 @@ sentNow(RO_PREFIX)
     check("the recipe window lists what she can make A-Z, with what each recipe needs",
         rv:IsVisible() and rv.title.text == "Altine - Alchemy 300/300" and not rv.empty:IsShown()
         and rv.info.text == "3 oppskrifter. Oppdatert DATE(" .. t1 .. ")."
-        and rvDescribe() == "Elixir of Minor Fortitude [2 Earthroot, 1 Peacebloom, 1 Empty Vial] | Forge Iron Sword [3 Copper Ore] | Minor Mana Potion [1 Mageroyal, 1 Peacebloom, 1 Empty Vial]",
+        and rvDescribe() == "Elixir of Minor Fortitude [3 Earthroot, 1 Empty Vial] | Forge Iron Sword [3 Copper Ore] | Minor Mana Potion [2 Mageroyal, 1 Empty Vial]",
         rvDescribe())
     do
         local sword = rvRows()[2]
@@ -5160,7 +5207,7 @@ sentNow(RO_PREFIX)
         ChatFrame_SendTell, ChatEdit_InsertLink, IsModifiedClick = savedTell, savedInsert, savedModified
     end
     typeInto(rv.searchBox, "MANA")
-    check("searching narrows the list, ignoring capitals", rvDescribe() == "Minor Mana Potion [1 Mageroyal, 1 Peacebloom, 1 Empty Vial]", rvDescribe())
+    check("searching narrows the list, ignoring capitals", rvDescribe() == "Minor Mana Potion [2 Mageroyal, 1 Empty Vial]", rvDescribe())
     typeInto(rv.searchBox, "zzz")
     check("...and says so when nothing matches", #rvRows() == 0 and rv.empty:IsShown() and rv.empty.text == ns.strings.nb.RC_NO_MATCH)
     typeInto(rv.searchBox, "")
@@ -5169,7 +5216,7 @@ sentNow(RO_PREFIX)
     roReceive(("C\tPlayer-1-Altine\tAlchemy\t%d\t1\t1\t1sr"):format(t1 + 5), "Altine-Stormrage")
     flush()
     check("a newer list replaces the old one, and the open window follows",
-        roDB().crafts["Player-1-Altine"].Alchemy.ids == "1sr" and rvDescribe() == "Minor Mana Potion [1 Mageroyal, 1 Peacebloom, 1 Empty Vial]", rvDescribe())
+        roDB().crafts["Player-1-Altine"].Alchemy.ids == "1sr" and rvDescribe() == "Minor Mana Potion [2 Mageroyal, 1 Empty Vial]", rvDescribe())
     ns.SetLanguage("en", true)
     check("the recipe window follows the language", rv.info.text == "1 recipes. Updated DATE(" .. (t1 + 5) .. ")." and rv.close.label.text == "Close"
         and rv.searchLabel.text == "Search:", rv.info.text)
@@ -5235,7 +5282,7 @@ sentNow(RO_PREFIX)
     roRow("Altine").buttons[1].scripts.OnClick(roRow("Altine").buttons[1])
     check("a list with things worn in different places gets a slot filter, set to all",
         rv:IsVisible() and rv.slotChip:IsShown() and rv.slotChip.label.text == "Plass: Alle"
-        and rvDescribe() == "Minor Mana Potion [1 Mageroyal, 1 Peacebloom, 1 Empty Vial] | Test Leather Belt [] | Test Leather Tunic [] | Test Leather Vest []",
+        and rvDescribe() == "Minor Mana Potion [2 Mageroyal, 1 Empty Vial] | Test Leather Belt [] | Test Leather Tunic [] | Test Leather Vest []",
         rvDescribe())
     lastMenu = nil
     rv.slotChip.scripts.OnClick(rv.slotChip)
@@ -5818,7 +5865,7 @@ end)()
     local function orderNames()
         local names = {}
         for _, row in ipairs(settings.orderRows) do
-            if row:IsShown() then names[#names + 1] = row.id end
+            if row:IsShown() and row.id and not row.child then names[#names + 1] = row.id end
         end
         return table.concat(names, ",")
     end
@@ -5828,21 +5875,36 @@ end)()
             if row:IsShown() and row.id == id then return row end
         end
     end
-    local DEFAULT_ORDER = "home,roster,guildchat,dungeons,tactics,quest,guildbank,events,achievements,professions,materialer,ryddesekk,keybinds,forslag,etter,kaputt"
+    -- (The tabs with a box and arrows. Guild Bank and Materials lie under Bank and
+    -- Professions: each has a line right below that tab's, without them.)
+    local DEFAULT_ORDER = "home,roster,guildchat,dungeons,tactics,quest,bank,events,achievements,professions,ryddesekk,keybinds,forslag,etter,kaputt"
     check("Settings lists the tabs in the default order (the guild leader's), in the chosen language",
-        settings.orderLabel.text == "Rekkefølgen på fanene til venstre (bruk pilene)" and orderNames() == DEFAULT_ORDER
+        settings.orderLabel.text == ns.strings.nb.TAB_ORDER and settings.orderLabel.text:find("pilene", 1, true) ~= nil and orderNames() == DEFAULT_ORDER
         and settings.orderRows[1].name.text == ns.ModuleTitle(ns.modules.home) and settings.orderRows[1].icon.texture == ns.modules.home.icon, orderNames())
     check("the top tab cannot move up, and the bottom one cannot move down",
         not settings.orderRows[1].up:IsEnabled() and settings.orderRows[1].down:IsEnabled()
-        and settings.orderRows[16].up:IsEnabled() and not settings.orderRows[16].down:IsEnabled() and settings.orderRows[17] == nil)
+        and settings.orderRows[17].up:IsEnabled() and not settings.orderRows[17].down:IsEnabled() and settings.orderRows[18] == nil)
+    do
+        local bank, under, prof, mat = settings.orderRows[7], settings.orderRows[8], settings.orderRows[11], settings.orderRows[12]
+        check("the list is laid out as the menu: a tab that lies under another one stands right below it, a step in, without box and arrows",
+            bank.id == "bank" and under.id == "guildbank" and under.child == true and under.name.text == ns.ModuleTitle(ns.modules.guildbank)
+            and under.icon.texture == ns.modules.guildbank.icon and (select(4, under.icon:GetPoint(1))) == 16 and (select(4, bank.icon:GetPoint(1))) == 0
+            and not under.folder:IsShown() and not under.up:IsShown() and not under.down:IsShown()
+            and bank.folder:IsShown() and bank.up:IsShown() and bank.down:IsShown()
+            and prof.id == "professions" and mat.id == "materialer" and mat.child == true and not mat.up:IsShown(),
+            tostring(under.id) .. " " .. tostring(mat.id))
+    end
     check("the arrows use the game's own arrow pictures", settings.orderRows[1].up.normalTexture == "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up"
         and settings.orderRows[1].down.disabledTexture == "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Disabled")
 
     rowFor("roster").down.scripts.OnClick(rowFor("roster").down)
     check("moving Members down swaps it with Guild chat in the sidebar at once",
-        chipY("home") == 0 and chipY("guildchat") == -24 and chipY("roster") == -48 and chipY("dungeons") == -72 and orderNames():find("^home,guildchat,roster,dungeons,") ~= nil, orderNames())
-    check("...and the order is saved", DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 16)
-    -- Forslag is 14th of 16 now: click its up arrow for as long as it can move.
+        chipY("home") == 0 and chipY("guildchat") == -25 and chipY("roster") == -50 and chipY("dungeons") == -75 and orderNames():find("^home,guildchat,roster,dungeons,") ~= nil, orderNames())
+    check("...and the order is saved, Materials right after Professions and Guild Bank right after Bank",
+        DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 17
+        and DragonworldDB.tabOrder[7] == "bank" and DragonworldDB.tabOrder[8] == "guildbank"
+        and DragonworldDB.tabOrder[11] == "professions" and DragonworldDB.tabOrder[12] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
+    -- Forslag is 13th of 15 now: click its up arrow for as long as it can move.
     local row = rowFor("forslag")
     while row.up:IsEnabled() do
         row.up.scripts.OnClick(row.up)
@@ -5854,21 +5916,30 @@ end)()
     DragonworldDB.tabOrder = { "guildbank", "nothing-here", 42, "guildbank", "forslag" }
     ns.MoveModule("forslag", 1)
     check("a saved order with unknown or repeated names still works; tabs missing from it get their default place, others come last",
-        orderNames() == "home,roster,guildchat,dungeons,tactics,quest,guildbank,events,achievements,professions,materialer,ryddesekk,keybinds,etter,forslag,kaputt"
-        and chipY("home") == 0 and chipY("roster") == -24 and chipY("kaputt") == -15 * 24, orderNames())
+        orderNames() == "home,roster,guildchat,dungeons,tactics,quest,bank,events,achievements,professions,ryddesekk,keybinds,etter,forslag,kaputt"
+        and chipY("home") == 0 and chipY("roster") == -25 and chipY("kaputt") == -14 * 25, orderNames())
+    DragonworldDB.tabOrder = { "guildbank", "home", "roster", "guildchat", "dungeons", "quest", "events" }
+    ns.MoveModule("etter", 1)
+    check("an order saved before Bank existed: Bank takes the place the player had given Guild Bank, which now lies under it",
+        orderNames():find("^bank,home,roster,guildchat,dungeons,tactics,quest,events,") ~= nil
+        and table.concat(DragonworldDB.tabOrder, ","):find("^bank,guildbank,home,roster,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "forslag", "roster", "dungeons", "guildbank", "events", "professions", "materialer", "ryddesekk", "keybinds" }
     ns.MoveModule("etter", 1)
     check("a tab that is new since the order was saved lands right under the one before it by default (Guild chat under Members)",
         orderNames():find("^home,forslag,roster,guildchat,dungeons,") ~= nil, orderNames())
 
     ns.SetLanguage("en", true)
-    check("the list follows the language", settings.orderLabel.text == "Order of the tabs on the left (use the arrows)" and rowFor("forslag").name.text == "Suggestions")
+    check("the list follows the language", settings.orderLabel.text == ns.strings.en.TAB_ORDER and settings.orderLabel.text:find("arrows", 1, true) ~= nil and rowFor("forslag").name.text == "Suggestions")
     ns.SetLanguage("nb", true)
 
     DragonworldDB.tabOrder = nil
-    ns.MoveModule("materialer", -1)
-    ns.MoveModule("materialer", 1)
-    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -24, orderNames())
+    check("a tab that lies under another one cannot be moved by itself", ns.MoveModule("materialer", -1) == false and DragonworldDB.tabOrder == nil)
+    ns.MoveModule("ryddesekk", -1)
+    check("...it goes with its tab: Professions moved down takes Materials along",
+        orderNames():find(",achievements,ryddesekk,professions,keybinds,", 1, true) ~= nil
+        and table.concat(DragonworldDB.tabOrder, ","):find(",ryddesekk,professions,materialer,keybinds,", 1, true) ~= nil, table.concat(DragonworldDB.tabOrder, ","))
+    ns.MoveModule("ryddesekk", 1)
+    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -25, orderNames())
 
     -- Forslag ---------------------------------------------------------------------
     local SUG_PREFIX = "DragonworldSug"
@@ -8412,59 +8483,88 @@ end)()
     character = { name = "Tester", realm = "Stormrage", class = "PALADIN" }
     C_TradeSkillUI = nil
 
-    -- The data from Wowhead: every route goes from 1 to 300 without gaps, and
-    -- everything it points to is there.
-    do
-        local problems = {}
-        local count = 0
-        for line, profession in pairs(DATA.professions) do
+    -- The profession data is whole: every route goes from 1 to 300 without
+    -- gaps, and everything it points to is there. Checked for the tests' own
+    -- data (tests\fixtures) and for the file the addon ships, which a tool makes.
+    local function dataProblems(data)
+        local problems, count = {}, 0
+        for _, profession in pairs(data.professions) do
             count = count + 1
-            local last = 1
-            for _, step in ipairs(profession.steps) do
+            -- Every kind of route the profession has: fewest crafts (steps) and the others.
+            local routes = { profession.steps }
+            for _, steps in pairs(profession.routes or {}) do routes[#routes + 1] = steps end
+            local last
+            for _, steps in ipairs(routes) do
+            last = 1
+            for _, step in ipairs(steps) do
                 if step[1] ~= last then problems[#problems + 1] = profession.name .. " gap at " .. step[1] end
                 last = step[2]
                 if step[3] ~= 0 then
-                    local recipe = DATA.recipes[step[3]]
+                    local recipe = data.recipes[step[3]]
                     if not recipe then
                         problems[#problems + 1] = profession.name .. " missing recipe " .. step[3]
                     else
+                        local c = recipe[3]
+                        if not (c[1] <= c[2] and c[2] <= c[3] and c[3] <= c[4]) then problems[#problems + 1] = "colours out of order for " .. step[3] end
+                        if step[2] - 1 >= c[4] then problems[#problems + 1] = profession.name .. " " .. step[1] .. "-" .. step[2] .. " uses a gray recipe" end
                         for _, reagent in ipairs(recipe[4]) do
-                            if not DATA.items[reagent[1]] then problems[#problems + 1] = "missing item " .. reagent[1] end
+                            if not data.items[reagent[1]] then problems[#problems + 1] = "missing item " .. reagent[1] end
                         end
                         for _, key in ipairs(recipe.tools or {}) do
-                            if not DATA.tools[key] then problems[#problems + 1] = "missing tool " .. key end
+                            if not data.tools[key] then problems[#problems + 1] = "missing tool " .. key end
+                        end
+                        for _, vendor in ipairs(recipe.vendors or {}) do
+                            if not data.vendors[vendor[1]] then problems[#problems + 1] = "missing vendor " .. tostring(vendor[1]) end
                         end
                     end
                 elseif not step.note then
-                    problems[#problems + 1] = profession.name .. " text step without text"
+                    problems[#problems + 1] = profession.name .. " step without recipe or text"
                 end
-            end
-            if last ~= 300 then problems[#problems + 1] = profession.name .. " ends at " .. last end
-            for itemID, recipeID in pairs(profession.makes) do
-                local recipe = DATA.recipes[recipeID]
-                if not (recipe and recipe.creates == itemID) then problems[#problems + 1] = "bad maker for " .. itemID end
-            end
-            for _, step in ipairs(profession.steps) do
                 if step.note and step.note:match("^PROF_NOTE_") then
-                    for _, code in ipairs({ "en", "nb", "nl" }) do
-                        ns.SetLanguage(code)
-                        if ns.L[step.note] == step.note then problems[#problems + 1] = "note " .. step.note .. " missing in " .. code end
+                    for _, language in ipairs(ns.LANGUAGES) do
+                        ns.SetLanguage(language.code)
+                        if ns.L[step.note] == step.note then problems[#problems + 1] = "note " .. step.note .. " missing in " .. language.code end
                     end
                 end
             end
+            if last ~= 300 then problems[#problems + 1] = profession.name .. " ends at " .. last end
+            end
+            if #profession.gates ~= 3 then problems[#problems + 1] = profession.name .. " has " .. #profession.gates .. " ranks" end
+            for itemID, recipeID in pairs(profession.makes) do
+                local recipe = data.recipes[recipeID]
+                if not (recipe and recipe.creates == itemID) then problems[#problems + 1] = "bad maker for " .. itemID end
+            end
         end
         ns.SetLanguage("nb")
-        check("the Wowhead routes for all 8 professions go from 1 to 300, and every recipe, material and note exists", count == 8 and #problems == 0, table.concat(problems, "; "))
+        for _, line in ipairs({ 171, 164, 333, 202, 165, 197, 185, 129 }) do
+            if not data.professions[line] then problems[#problems + 1] = "no route for profession " .. line end
+        end
+        return problems, count
+    end
+    do
+        local problems, count = dataProblems(DATA)
+        check("the tests' own profession data is whole: 8 routes from 1 to 300, and every recipe, material, tool and note exists",
+            count == 8 and #problems == 0, table.concat(problems, "; "))
+        local real = {}
+        local chunk, problem = load(REAL_FILES["Modules\\ProfessionData.lua"], "@Modules\\ProfessionData.lua")
+        if chunk then chunk(ADDON_FOLDER, real) end
+        problems = real.ProfessionData and dataProblems(real.ProfessionData) or { tostring(problem) }
+        check("the profession data the addon ships is whole too: every profession has a route from 1 to 300 that never uses a gray recipe",
+            real.ProfessionData ~= nil and #problems == 0, table.concat(problems, "; "))
     end
 
-    -- The skill-up model gives what Wowhead's planner shows ("1 -> 28: 29 crafts, 32 to be safe").
-    check("crafts per step match Wowhead's planner",
-        Crafts(DATA.recipes[2660], 1, 28) == 29 and Crafts(DATA.recipes[2660], 1, 28, true) == 32
-        and Crafts(DATA.recipes[2668], 80, 100) == 20 and Crafts(DATA.recipes[2668], 80, 100, true) == 20
-        and Crafts(DATA.recipes[2674], 100, 109) == 13 and Crafts(DATA.recipes[2674], 100, 109, true) == 17
-        and Crafts(DATA.recipes[8768], 125, 129) == 6 and Crafts(DATA.recipes[8768], 125, 129, true) == 10
-        and Crafts(DATA.recipes[3501], 140, 175) == 37 and Crafts(DATA.recipes[3501], 140, 175, true) == 40,
-        Crafts(DATA.recipes[2660], 1, 28) .. "/" .. Crafts(DATA.recipes[2660], 1, 28, true))
+    -- The skill-up model: a craft always gives a point while the recipe is
+    -- orange; from yellow the chance falls evenly, to nothing at gray. For a
+    -- recipe that is yellow from 20 and gray from 40, the ten points from 20
+    -- take 20/20 + 20/19 + ... + 20/11 = 13.4 crafts on average.
+    local model = { "Model", 1, { 1, 20, 30, 40 }, {} }
+    check("crafts per step follow the colours: sure while orange, then more and more",
+        Crafts(model, 1, 20) == 19 and Crafts(model, 1, 20, true) == 19
+        and Crafts(model, 20, 30) == 13 and Crafts(model, 20, 30, true) == 17
+        and Crafts(model, 30, 38) == 29 and Crafts(model, 30, 38, true) == 41
+        and Crafts(model, 15, 25) == 11 and Crafts(model, 15, 25, true) == 12,
+        Crafts(model, 20, 30) .. "/" .. Crafts(model, 20, 30, true))
+    check("a recipe that gives two points a craft takes half as many", Crafts({ "Model", 1, { 1, 20, 30, 40 }, {}, up = 2 }, 1, 21) == 10)
     check("orange recipes always give a point: one craft per point", Crafts(DATA.recipes[2668], 80, 90) == 10)
 
     -- Blacksmithing at 87 (cap 150), with 40 Bronze Bars and 3 Coarse Grinding Stones.
@@ -8519,7 +8619,7 @@ end)()
         powder and bombs and rough and powder.crafts == bombs.crafts * 2 - eng.rows[1].crafts and rough.need == eng.rows[1].crafts + powder.crafts,
         powder and (powder.crafts .. " extra, rough stone " .. rough.need))
     local spanner
-    for _, tool in ipairs(eng.tools) do if tool.key == "c14" then spanner = tool end end
+    for _, tool in ipairs(eng.tools) do if tool.key == "spanner" then spanner = tool end end
     check("a tool the route makes itself (Arclight Spanner) says so", spanner and spanner.madeIn ~= nil)
     check("a profession you have not learned shows every rank", (function()
         local n = 0
@@ -8531,8 +8631,8 @@ end)()
     local engSafe = Plan(202, 1, 0, 300, {}, true)
     check("'a little extra' counts more crafts", engSafe.crafts > eng.crafts, engSafe.crafts .. " vs " .. eng.crafts)
     local ench = Plan(333, 5, 75, 300, {}, false)
-    check("Enchanting's disenchant step has no recipe: one point per disenchant",
-        ench.rows[1].recipeID == 0 and ench.rows[1].crafts == 15 and ench.rows[1].note == "PROF_NOTE_DISENCHANT")
+    check("a step without a recipe (disenchanting, say) counts one point each time",
+        ench.rows[1].recipeID == 0 and ench.rows[1].crafts == 15 and ench.rows[1].note == "PROF_NOTE_KEEP")
 
     -- The tab. Tester has Mining 225/300, Engineering 210/225 and Cooking 150/225.
     ITEMS[3860] = { name = "Mithril Bar", quality = 1, classID = 7, sub = 7, bind = 0 }
@@ -8575,13 +8675,15 @@ end)()
     check("the rank you need next is in the route, and says you can learn it now (level 60, skill 210)",
         list[2].name.text:find("Lær Artisan før 225 hos en trainer", 1, true) ~= nil and list[2].name.text:find("du kan lære den nå", 1, true) ~= nil, list[2].name.text)
     check("the footer says where the route is from and when the bank was read",
-        profPanel.footer.text:find("Wowhead «Tried & Tested in Forever»", 1, true) ~= nil and profPanel.footer.text:find("Banken lest", 1, true) ~= nil, profPanel.footer.text)
+        profPanel.footer.text:find("Rute: regnet ut av Dragonworld fra spillets oppskriftsdata og Warcraft Wikis trainer-lister (28.11.2026).", 1, true) ~= nil
+        and profPanel.footer.text:find("Banken lest", 1, true) ~= nil, profPanel.footer.text)
 
     list[1].scripts.OnEnter(list[1])
     local tip = table.concat(GameTooltip.lines, " / ")
     check("hovering a step shows the recipe, the colours and each material with what you have",
         GameTooltip.lines[1] == "Unstable Trigger" and tip:find("Oransje til 200", 1, true) ~= nil and tip:find("Mithril Bar", 1, true) ~= nil
         and tip:find("du har 35", 1, true) ~= nil and tip:find("Trainer", 1, true) ~= nil, tip)
+    check("...and says so when the yellow and green points are estimated", tip:find("er et anslag", 1, true) ~= nil, tip)
     list[1].scripts.OnLeave(list[1])
 
     profPanel.shopChip.scripts.OnClick(profPanel.shopChip)
@@ -8641,6 +8743,54 @@ end)()
         and profPanel.otherChip.selected and profPanel.otherChip.label.text == "Blacksmithing", profPanel.status.text)
     check("the choice is remembered for the character", me.selected == 164)
 
+    -- The kind of route: Cooking in the tests' data has all three.
+    check("a profession with one route only has no chooser for the kind of route", not profPanel.kindChip:IsShown())
+    profPanel.otherChip.scripts.OnClick(profPanel.otherChip)
+    lastMenu.radios[7].click() -- Cooking (150)
+    list = shownRows()
+    check("a profession with several kinds of route gets a chooser, set to fewest crafts",
+        me.selected == 185 and profPanel.kindChip:IsShown() and profPanel.kindChip.label.text == "Rutetype: Færrest crafts" and profPanel.kindChip.arrow ~= nil and list[2].name.text == "Test Roast", profPanel.kindChip.label.text)
+    profPanel.kindChip.scripts.OnClick(profPanel.kindChip)
+    check("the chooser offers the kinds the profession has, each with the crafts it has left for you",
+        lastMenu and #lastMenu.radios == 3 and lastMenu.radios[1].text == "Færrest crafts (150 crafts)"
+        and lastMenu.radios[2].text == "Færrest materialer (150 crafts)" and lastMenu.radios[3].text == "Billigst (150 crafts)", lastMenu and lastMenu.radios[1].text)
+    lastMenu.radios[3].click()
+    list = shownRows()
+    check("choosing the cheapest route shows that route, and is saved",
+        profDB().kind == "cheap" and profPanel.kindChip.label.text == "Rutetype: Billigst" and list[2].name.text == "Test Soup" and list[2].range.text == "150 - 300", list[2].name.text .. " " .. list[2].range.text)
+    -- The shopping list is made from the route that is shown: 150 soups of 3 meat, not 150 roasts of 2.
+    profPanel.shopChip.scripts.OnClick(profPanel.shopChip)
+    local meat
+    for _, row in ipairs(shownRows()) do if row.name.text:find("Chunk of Boar Meat", 1, true) then meat = row.right.text end end
+    check("the shopping list follows the chosen route", meat ~= nil and tonumber(meat:match("trenger (%d+)")) == 450, tostring(meat))
+    profPanel.routeChip.scripts.OnClick(profPanel.routeChip)
+    list = shownRows()
+    check("...and a plan can be asked for by kind (the first row is the rank you need)", ns.ProfessionBuildPlan(185, 150, 225, 300, {}, false, "cheap").rows[2].recipeID == 900303
+        and ns.ProfessionBuildPlan(185, 150, 225, 300, {}, false).rows[2].recipeID == 900302)
+    profPanel.otherChip.scripts.OnClick(profPanel.otherChip)
+    lastMenu.radios[2].click() -- Blacksmithing has only the one
+    list = shownRows()
+    check("a saved choice the profession does not have falls back to fewest crafts", not profPanel.kindChip:IsShown() and list[1].range.text == "1 - 30")
+    profPanel.otherChip.scripts.OnClick(profPanel.otherChip)
+    lastMenu.radios[7].click()
+    profPanel.kindChip.scripts.OnClick(profPanel.kindChip)
+    lastMenu.radios[1].click()
+    check("choosing fewest crafts again clears the saved choice", profDB().kind == nil and profPanel.kindChip.label.text == "Rutetype: Færrest crafts")
+    profPanel.otherChip.scripts.OnClick(profPanel.otherChip)
+    lastMenu.radios[2].click() -- back to Blacksmithing
+    list = shownRows()
+
+    -- First Aid in the tests' data does not know how its ranks are learned.
+    profPanel.otherChip.scripts.OnClick(profPanel.otherChip)
+    lastMenu.radios[8].click()
+    list = shownRows()
+    check("a rank the data knows nothing about is named without how or what it needs",
+        me.selected == 129 and list[1].name.text:find("Lær Journeyman før 75", 1, true) ~= nil and list[1].name.text:find("trainer", 1, true) == nil
+        and list[1].name.text:find("krever", 1, true) == nil and list[1].name.text:find("du kan lære", 1, true) == nil, list[1].name.text)
+    profPanel.otherChip.scripts.OnClick(profPanel.otherChip)
+    lastMenu.radios[2].click() -- back to Blacksmithing
+    list = shownRows()
+
     -- Recipes you know, read from your own profession window.
     C_TradeSkillUI = {
         GetAllRecipeIDs = function() return { 3320, 2661 } end,
@@ -8679,6 +8829,176 @@ end)()
     kbChip.scripts.OnClick(kbChip)
 end)()
 
+-- ========================== Professions: recipe facts ============================
+-- The facts the route is worked out from are read from the game itself: your
+-- own crafting window, profession trainers and vendors (Professions.lua).
+;(function()
+    local function profDB() return DragonworldDB.modules.professions end
+    local savedTradeSkill, savedUnitName, savedUnitGUID = C_TradeSkillUI, UnitName, UnitGUID
+    local savedMerchant, savedTooltipInfo = C_MerchantFrame, C_TooltipInfo
+    FACT_NPC = nil -- the NPC whose window is open: { name, guid }
+    UnitName = function(unit) if unit == "npc" then return FACT_NPC and FACT_NPC.name end return savedUnitName(unit) end
+    UnitGUID = function(unit) if unit == "npc" then return FACT_NPC and FACT_NPC.guid end return savedUnitGUID(unit) end
+
+    local skill, modifier, linked = 150, 0, false
+    local RECIPES = {
+        [9001] = { name = "Copper Thing", learned = true, relativeDifficulty = 2, maxTrivialLevel = 170, numSkillUps = 1, sourceType = 1 },
+        [9002] = { name = "Bronze Thing", learned = false, relativeDifficulty = 0, maxTrivialLevel = 215, numSkillUps = 1 },
+        [9003] = { name = "From The Previous Window", learned = true, relativeDifficulty = 1, maxTrivialLevel = 100, numSkillUps = 1 },
+    }
+    C_TradeSkillUI = {
+        GetAllRecipeIDs = function() return { 9001, 9002, 9003 } end,
+        GetRecipeInfo = function(id) return RECIPES[id] end,
+        IsTradeSkillLinked = function() return linked end,
+        GetBaseProfessionInfo = function()
+            return { professionName = "Blacksmithing", professionID = 164, skillLevel = skill, maxSkillLevel = 225, skillModifier = modifier }
+        end,
+        IsRecipeInSkillLine = function(id) return id ~= 9003 end,
+        GetRecipeSchematic = function()
+            return { outputItemID = 22, quantityMin = 1, quantityMax = 2, reagentSlotSchematics = {
+                { reagents = { { itemID = 20 } }, quantityRequired = 6 },
+                { reagents = { { itemID = 24 } }, quantityRequired = 1 },
+            } }
+        end,
+        GetRecipeRequirements = function() return { { name = "Anvil", type = 1, met = true }, { name = "Blacksmith Hammer", type = 2, met = false } } end,
+        GetRecipeSourceText = function(id) return id == 9002 and "Trainer" or nil end,
+    }
+    -- The other tabs read the crafting window too. So they do not see this one,
+    -- the events are fired without a window, and the reading is asked for directly.
+    local window = C_TradeSkillUI
+    local Read = ns.ProfessionFacts.Recipes
+    C_TradeSkillUI = nil
+    profDB().facts = nil
+    ITEMS[24].unloaded = true
+    flush()
+    fire("TRADE_SKILL_SHOW")
+    check("recipe facts: the crafting window is read a moment after it opens", queued(0.5) == 1)
+    flush()
+    check("recipe facts: nothing is noted without a crafting window", Read() == false and (profDB().facts == nil or next(profDB().facts.lines) == nil))
+    C_TradeSkillUI = window
+    check("recipe facts: your own crafting window is read", Read() == true)
+    local facts = profDB().facts
+    local line = facts and facts.lines and facts.lines[164]
+    local one, two = line and line.recipes[9001], line and line.recipes[9002]
+    check("recipe facts: your own crafting window gives every recipe the game lists, learned or not",
+        one ~= nil and two ~= nil and line.name == "Blacksmithing" and line.max == 225 and line.at[150] == true
+        and one.n == "Copper Thing" and one.g == 170 and one.u == 1 and one.st == 1 and one.k == 150
+        and two.n == "Bronze Thing" and two.g == 215 and two.k == nil and two.src == "Trainer" and one.src == nil)
+    check("recipe facts: what a recipe needs, makes and must have at hand",
+        one ~= nil and #one.r == 2 and one.r[1][1] == 20 and one.r[1][2] == 6 and one.r[2][1] == 24 and one.i == 22 and one.q1 == 1 and one.q2 == 2
+        and #one.req == 2 and one.req[2][1] == "Blacksmith Hammer" and one.req[2][2] == 2)
+    check("recipe facts: the colour at your skill is noted, apart for recipes you have not learned",
+        one ~= nil and one.c.e1 == 150 and one.c.e2 == 150 and one.cu == nil and two.cu.o1 == 150 and two.cu.o2 == 150 and two.c == nil)
+    check("recipe facts: a recipe the game puts in another profession is left out", line ~= nil and line.recipes[9003] == nil)
+    check("recipe facts: the client version and language are noted", facts ~= nil and facts.build == "1.60.1.71037" and facts.v == 1)
+    check("recipe facts: the items are described, the ones the game has loaded",
+        facts ~= nil and facts.items[20] ~= nil and facts.items[20].n == "Copper Ore" and facts.items[20].c == 7 and facts.items[22].n == "Strange Dust" and facts.items[24] == nil)
+    ITEMS[24].unloaded = nil
+    fire("GET_ITEM_INFO_RECEIVED", 24, true)
+    check("recipe facts: an item is described when the game has loaded it", facts ~= nil and facts.items[24] ~= nil and facts.items[24].n == "Unloaded Ore")
+    flush()
+
+    -- Ten points later the second recipe has been learned and turned yellow.
+    skill = 160
+    RECIPES[9002].learned, RECIPES[9002].relativeDifficulty = true, 1
+    Read()
+    check("recipe facts: each colour keeps the lowest and the highest skill it was seen at",
+        one ~= nil and one.c.e1 == 150 and one.c.e2 == 160 and two.cu.o2 == 150 and two.c.y1 == 160 and two.c.y2 == 160 and two.k == 160
+        and line.at[150] == true and line.at[160] == true)
+
+    -- Crafting fires the same event again and again: nothing is read twice.
+    RECIPES[9001].maxTrivialLevel = 171
+    check("recipe facts: the list is not read again while your skill and the list are the same", Read() == false and one ~= nil and one.g == 170)
+    C_TradeSkillUI = nil
+    fire("NEW_RECIPE_LEARNED", 9002)
+    flush()
+    C_TradeSkillUI = window
+    check("recipe facts: ...but it is after you learn a recipe", Read() == true and one ~= nil and one.g == 171)
+
+    skill, modifier = 175, 15
+    RECIPES[9001].relativeDifficulty = 3
+    Read()
+    check("recipe facts: with a bonus to the skill the colours are not noted", one ~= nil and line.at[175] == true and one.c.t1 == nil and one.c.e2 == 160)
+    skill, modifier, linked = 200, 0, true
+    check("recipe facts: someone else's crafting window is not read", Read() == false and line ~= nil and line.at[200] == nil)
+    linked = false
+    C_TradeSkillUI = nil
+
+    -- A profession trainer.
+    local SERVICES = {
+        { "Blacksmithing", "header" },
+        { "Copper Thing", "used", 0, "Blacksmithing", 1, 50 },
+        { "Bronze Thing", "available", 0, "Blacksmithing", 110, 500 },
+        { "Expert", "unavailable", 20, "Blacksmithing", 125, 5000 },
+    }
+    GetNumTrainerServices = function() return #SERVICES end
+    GetTrainerServiceInfo = function(index) return SERVICES[index][1], SERVICES[index][2], 123, SERVICES[index][3] end
+    GetTrainerServiceSkillReq = function(index)
+        if SERVICES[index][4] then return SERVICES[index][4], SERVICES[index][5], true end
+    end
+    GetTrainerServiceCost = function(index) return SERVICES[index][6] or 0, true end
+    GetTrainerServiceStepIndex = function() return 4 end
+    FACT_NPC = { name = "Bengus Deepforge", guid = "Creature-0-4444-0-55-4258-00001234AB" }
+    fire("TRAINER_SHOW")
+    local trainer = facts and facts.trainers[4258]
+    check("recipe facts: a profession trainer gives the skill each recipe needs and what it costs",
+        trainer ~= nil and trainer.n == "Bengus Deepforge" and trainer.s["Blacksmithing"] == nil
+        and trainer.s["Bronze Thing"].s == "Blacksmithing" and trainer.s["Bronze Thing"].r == 110 and trainer.s["Bronze Thing"].c == 500
+        and trainer.s["Copper Thing"].known == true and trainer.s["Expert"].step == true and trainer.s["Expert"].l == 20 and trainer.s["Expert"].r == 125)
+    SERVICES = { { "Fireball", "available", 4 } }
+    FACT_NPC = { name = "Mage Trainer", guid = "Creature-0-4444-0-55-999-00001234AB" }
+    fire("TRAINER_SHOW")
+    check("recipe facts: a class trainer is not noted", facts ~= nil and facts.trainers[999] == nil)
+    GetNumTrainerServices, GetTrainerServiceInfo, GetTrainerServiceSkillReq, GetTrainerServiceCost, GetTrainerServiceStepIndex = nil, nil, nil, nil, nil
+
+    -- A vendor.
+    ITEMS[9100] = { name = "Plans: Bronze Thing", quality = 1, classID = 9, sub = 4, bind = 0 }
+    local STOCK = { { 20, 400, 5, -1 }, { 7, 1500, 1, -1 }, { 9100, 2000, 1, 1 } } -- item, price, count per purchase, in stock
+    GetMerchantNumItems = function() return #STOCK end
+    GetMerchantItemID = function(index) return STOCK[index][1] end
+    C_MerchantFrame = { GetItemInfo = function(index)
+        return { price = STOCK[index][2], stackCount = STOCK[index][3], numAvailable = STOCK[index][4], hasExtendedCost = false }
+    end }
+    C_TooltipInfo = { GetMerchantItem = function(index)
+        return { lines = { { leftText = ITEMS[STOCK[index][1]].name }, { leftText = "Requires Blacksmithing (110)" }, { leftText = "Use: Teaches you how to make it." } } }
+    end }
+    FACT_NPC = { name = "Trade Supplier", guid = "Creature-0-4444-0-55-5101-00001234AC" }
+    fire("MERCHANT_SHOW")
+    local vendor = facts and facts.vendors[5101]
+    check("recipe facts: a vendor of materials gives its whole stock with prices",
+        vendor ~= nil and vendor.n == "Trade Supplier" and vendor.i[20].p == 400 and vendor.i[20].k == 5 and vendor.i[20].a == -1 and vendor.i[20].c == 7
+        and vendor.i[7] ~= nil and vendor.i[7].p == 1500)
+    check("recipe facts: a recipe it sells comes with its tooltip, which tells the skill it needs",
+        vendor ~= nil and vendor.i[9100].a == 1 and #vendor.i[9100].tt == 3 and vendor.i[9100].tt[2] == "Requires Blacksmithing (110)"
+        and vendor.i[20].tt == nil and facts.items[9100].n == "Plans: Bronze Thing" and facts.items[7] == nil)
+    STOCK = { { 7, 1500, 1, -1 } }
+    FACT_NPC = { name = "Weaponsmith", guid = "Creature-0-4444-0-55-5102-00001234AC" }
+    fire("MERCHANT_SHOW")
+    check("recipe facts: a vendor that sells nothing a profession uses is not noted", facts ~= nil and facts.vendors[5102] == nil)
+    -- ...unless a recipe we have read uses it: then the item itself is enough.
+    STOCK = { { 24, 80, 1, -1 } }
+    ITEMS[24].classID = 0
+    FACT_NPC = { name = "Innkeeper", guid = nil }
+    fire("MERCHANT_SHOW")
+    check("recipe facts: something a read recipe uses counts whatever kind of item it is, and an NPC without an ID goes by name",
+        facts ~= nil and facts.vendors["Innkeeper"] ~= nil and facts.vendors["Innkeeper"].i[24].p == 80)
+    ITEMS[24].classID = 7
+
+    clearChat()
+    dw("debug")
+    check("/dw debug shows the recipe facts that were collected",
+        has("fakta Blacksmithing (164): 2 oppskrifter, 2 lært, 2 med grå-grense, 2 med farge, 2 med materialer, 1 med kilde | lest ved skill 150,160,175")
+        and has("fakta: 1 trainere (3 ting de lærer bort), 2 vendorer (4 varer)"), chatText())
+    clearChat()
+
+    -- Leave things as the remaining tests expect.
+    profDB().facts = nil
+    ITEMS[9100] = nil
+    GetMerchantNumItems, GetMerchantItemID, FACT_NPC = nil, nil, nil
+    C_MerchantFrame, C_TooltipInfo = savedMerchant, savedTooltipInfo
+    C_TradeSkillUI, UnitName, UnitGUID = savedTradeSkill, savedUnitName, savedUnitGUID
+end)()
+
 -- ================================ guild lock ====================================
 local function setGuild(name)
     guild.inGuild = name ~= nil
@@ -8695,7 +9015,7 @@ clearChat()
 setGuild("Other Guild")
 check("in another guild than the one whose data is in use: not a member, and told to /reload",
     not ns.IsMember() and ns.NeedsReload() == "Other Guild" and ns.GuildName() == "Other Guild"
-    and has("Du er nå i guilden Other Guild") and has("/reload"), chatText())
+    and has("Addonen skal nå bruke Other Guild") and has("/reload"), chatText())
 check("...the window and the minimap button stay: the personal tabs work in every guild", ns.HasAccess() and win:IsShown() and mm:IsShown())
 check("...and so do the lines in tooltips", verdict(5) ~= nil)
 check("...the guild that was in use keeps its data, and the new one waits with none",
@@ -8707,7 +9027,7 @@ check("...the guild that was in use keeps its data, and the new one waits with n
 clearChat()
 dw("events")
 check("...a guild tab is refused, with the reason, in the chosen language",
-    has("Du er nå i guilden Other Guild") and has("/reload"), chatText())
+    has("Addonen skal nå bruke Other Guild") and has("/reload"), chatText())
 clearChat()
 kast("merk " .. link(4))
 check("...the commands of a personal tab work as before", saved().marks[4] ~= nil and not has("/reload"), chatText())
@@ -8814,8 +9134,9 @@ ns.SetMinimapButtonShown(true)
         if chip:IsShown() then shown[#shown + 1] = chip.id end
     end
     table.sort(shown)
-    check("/dw opens the window with only the personal tabs", win:IsShown() and win.body:IsShown()
-        and table.concat(shown, ",") == "keybinds,materialer,professions,ryddesekk,tactics", table.concat(shown, ","))
+    check("/dw opens the window with only the personal tabs, and the chat tab for the whispers", win:IsShown() and win.body:IsShown()
+        -- Materials lies under Professions, and Guild Bank (not for this character) under Bank.
+        and table.concat(shown, ",") == "bank,guildchat,keybinds,professions,ryddesekk,tactics", table.concat(shown, ","))
     local pills = false
     for _, pill in ipairs(win.statusPills) do pills = pills or pill:IsShown() end
     check("...without the status buttons, and the reminders about the guild stay away", not pills and not shareNotice:IsShown())
@@ -8883,8 +9204,9 @@ ns.SetMinimapButtonShown(true)
     setGuild("Other Guild")
     local selectedID
     for _, c in ipairs(chipOrder) do if c.selected then selectedID = c.id end end
-    check("leaving it while on a guild tab moves to a personal tab and hides the guild tabs",
-        win:IsShown() and not roChip:IsShown() and not roPanel:IsVisible() and ns.modules[selectedID] and ns.modules[selectedID].personal, selectedID)
+    check("leaving it while on a guild tab moves to a tab the character still has, and hides the guild tabs",
+        win:IsShown() and not roChip:IsShown() and not roPanel:IsVisible() and ns.modules[selectedID] and selectedID ~= "roster"
+        and ns.CanUseModule(selectedID) and (ns.modules[selectedID].personal or ns.modules[selectedID].outsideToo), selectedID)
 
     DragonworldDB.memberCharacters["Mainy-Stormrage"] = nil
     fire("PLAYER_GUILD_UPDATE", "player")
@@ -9065,7 +9387,7 @@ rsChip.scripts.OnClick(rsChip)
     clockNow = NOW + 60
     fire("CHAT_MSG_WHISPER", "Hallo der", "Zed-Otherrealm")
     fire("CHAT_MSG_WHISPER", SECRET, "Altine-Stormrage")
-    local whispers = DragonworldDB.modules.guildchat.whispers
+    local whispers = DragonworldDB.chat.whispers
     check("whispers coming in are kept per person (guild or not) and counted as unread; secret ones are skipped",
         whispers.altine.unread == 1 and whispers.zed.unread == 1 and #whispers.altine.messages == 1 and whispers.zed.name == "Zed-Otherrealm"
         and gc.views.whisper.label.text == "Hvisking (2)", gc.views.whisper.label.text)
@@ -9132,6 +9454,18 @@ rsChip.scripts.OnClick(rsChip)
     end
     check("an open conversation has a button to open it in its own window",
         gc.whisperName.text == "|cff40c7ebAltine|r" and gc.whisperPopout:IsShown() and gc.whisperPopout.label.text == "Eget vindu")
+    check("the name has a line of its own, as wide as the conversation: the two buttons stand under it, and never cover it",
+        (function()
+            local np, _, _, nx, ny = gc.whisperName:GetPoint(1)
+            local np2, _, _, nx2 = gc.whisperName:GetPoint(2)
+            local dp, _, _, dx, dy = gc.whisperDelete:GetPoint(1)
+            local pp, prel, prelPoint = gc.whisperPopout:GetPoint(1)
+            local cp, _, _, cx, cy = gc.whisperChat:GetPoint(1)
+            return np == "TOPLEFT" and nx == 224 and ny == -50 and np2 == "RIGHT" and nx2 == -14
+                and dp == "TOPRIGHT" and dx == -14 and dy == -72 and dy <= ny - 20
+                and pp == "RIGHT" and prel == gc.whisperDelete and prelPoint == "LEFT"
+                and cp == "TOPLEFT" and cx == 224 and cy == -100 and cy <= dy - gc.whisperDelete:GetHeight()
+        end)())
     gc.whisperPopout:Fire("OnEnter")
     check("...which explains itself", GameTooltip.lines[2] == ns.strings.nb.GC_POPOUT_TIP)
     gc.whisperPopout:Fire("OnLeave")
@@ -9141,7 +9475,7 @@ rsChip.scripts.OnClick(rsChip)
         popout ~= nil and popout:IsShown() and popout.parent == UIParent and popout.title.text == "|cff40c7ebAltine|r"
         and lines(popout.chat)[#lines(popout.chat)]:find("Er du der?", 1, true) ~= nil and popout.width == 320 and popout.height == 220
         and popout.movable and popout.resizable and popout.resizeBounds[1] == 220 and popout.resizeBounds[2] == 140
-        and DragonworldDB.modules.guildchat.popouts.altine.open == true)
+        and DragonworldDB.chat.popouts.altine.open == true)
 
     local sent = #guildChat
     popout.input:TypeText("Ja, kommer!")
@@ -9162,7 +9496,7 @@ rsChip.scripts.OnClick(rsChip)
     popout:ClearAllPoints()
     popout:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -50)
     popout.scripts.OnDragStop(popout)
-    local saved = DragonworldDB.modules.guildchat.popouts.altine
+    local saved = DragonworldDB.chat.popouts.altine
     check("...and where it is put is remembered", not popout.moving and saved.point == "TOPLEFT" and saved.x == 40 and saved.y == -50)
     popout.grip.scripts.OnMouseDown(popout.grip)
     check("the corner at the bottom right resizes it", popout.sizing == "BOTTOMRIGHT" and popout.grip.normalTexture == "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
@@ -9180,7 +9514,7 @@ rsChip.scripts.OnClick(rsChip)
     check("opening it again puts it back where it was, the same size", popout:IsShown() and select(1, popout:GetPoint(1)) == "TOPLEFT" and popout.width == 400)
 
     -- Windows that were open come back after /reload or the next login.
-    DragonworldDB.modules.guildchat.popouts.person55 = { point = "CENTER", relativePoint = "CENTER", x = 10, y = 20, w = 300, h = 200, open = true }
+    DragonworldDB.chat.popouts.person55 = { point = "CENTER", relativePoint = "CENTER", x = 10, y = 20, w = 300, h = 200, open = true }
     ns.RestoreWhisperWindows()
     local cedricWindow = popoutFor("Person55")
     check("windows that were open open again where they were, the same size",
@@ -10061,7 +10395,7 @@ end)()
     ns.OpenModule("roster")
     local fullPills, fullChips, fullStrip = shownOf(win.statusPills), shownOf(chipByID), win.pinned:IsShown()
     check("(the full window: 840 x 540 with the header, the status buttons and the tabs, and not compact)",
-        win:GetWidth() == 840 and win:GetHeight() == 540 and fullPills == 3 and fullChips == 16 and win.logo:IsShown() and win.settingsChip:IsShown()
+        win:GetWidth() == 840 and win:GetHeight() == 540 and fullPills == 3 and fullChips == 15 and win.logo:IsShown() and win.settingsChip:IsShown()
         and not ns.IsCompact() and ns.CompactView() == nil and ns.ExpandWindow() == false
         and type(saved) == "table" and type(saved.point) == "string", fullChips)
 
@@ -10154,7 +10488,8 @@ end)()
     cp, _, _, cx, cy = win.content:GetPoint(1)
     check("compact: ...with the header, the status buttons, the tabs and Settings back, and the pane where it belongs",
         win.logo:IsShown() and win.title:IsShown() and win.subtitle:IsShown() and win.headerLine:IsShown() and win.settingsChip:IsShown()
-        and shownOf(win.statusPills) == fullPills and shownOf(chipByID) == fullChips and win.pinned:IsShown() == fullStrip and not bar:IsShown()
+        and shownOf(win.statusPills) == fullPills and shownOf(chipByID) == fullChips + 1 -- Materials shows under Professions while it is open
+        and win.pinned:IsShown() == fullStrip and not bar:IsShown()
         and bp == "TOPLEFT" and bx == 14 and by == -92 and win.body:GetWidth() == 812 and win.body:GetHeight() == 434
         and cp == "TOPLEFT" and cx == 200 and cy == 0 and win.content:GetWidth() == 612 and not matTab.SelectedTexture:IsShown())
     pf:Hide()
@@ -10168,14 +10503,22 @@ end)()
     DragonworldDB.window = saved
     pf:Show()
 
-    -- 6. Every other way of opening Dragonworld gives the full window.
+    -- 6. A shortcut always gives the small window, also with the whole addon
+    -- open; every other way of opening Dragonworld gives the full window.
+    check("compact: (the whole addon is open, on Materials)", win:IsShown() and not ns.IsCompact() and win:GetWidth() == 840 and ns.IsModuleShown("materialer"))
     mouseUp(profTab)
-    check("compact: with the whole addon already open, a shortcut only shows its tab there (the window does not shrink and jump)",
-        win:IsShown() and not ns.IsCompact() and win:GetWidth() == 840 and chipByID.professions.selected and (point()) == saved.point
-        and not profTab.SelectedTexture:IsShown())
+    p, relTo, relPoint, x, y = point()
+    check("compact: with the whole addon already open, a shortcut still opens its own small window beside the game window",
+        win:IsShown() and ns.IsCompact() and win:GetWidth() == 632 and win:GetHeight() == 480 and ns.IsModuleShown("professions")
+        and p == "TOPLEFT" and relTo == pf and relPoint == "TOPRIGHT" and x == 47 and y == 0 and onePoint()
+        and profTab.SelectedTexture:IsShown() and bar:IsShown() and not win.title:IsShown() and not win.settingsChip:IsShown(),
+        tostring(p) .. " " .. tostring(x) .. " " .. tostring(win:GetWidth()) .. " " .. tostring(win:GetHeight()))
+    click(bar.full)
+    check("compact: ...and its button gives the whole addon back, at the full window's own place",
+        win:IsShown() and not ns.IsCompact() and win:GetWidth() == 840 and chipByID.professions.selected and (point()) == saved.point)
     mouseUp(profTab)
-    check("compact: ...and a second click changes nothing", win:IsShown() and not ns.IsCompact() and chipByID.professions.selected)
-    win:Hide()
+    mouseUp(profTab)
+    check("compact: from the whole addon, a second click on the shortcut closes the small window", not win:IsShown() and not ns.IsCompact())
     mouseUp(profTab)
     check("(closed first, the shortcut opens the compact view)", ns.IsCompact() and win:GetWidth() == 632 and ns.IsModuleShown("professions"))
     mm.scripts.OnClick(mm, "LeftButton")
@@ -10392,7 +10735,7 @@ end)()
     check("compact: ...and its shortcut is not there, while a personal tab still opens as a pane",
         not dgTab:IsShown() and matTab:IsShown() and ns.OpenCompact("materialer", pf, 43) == true and ns.IsCompact() and shownOf(chipByID) == 0)
     click(bar.full)
-    check("compact: ...and the full window on the alt has only the personal tabs", not ns.IsCompact() and shownOf(chipByID) == 5 and shownOf(win.statusPills) == 0)
+    check("compact: ...and the full window on the alt has only the personal tabs and the chat tab", not ns.IsCompact() and shownOf(chipByID) == 7 and shownOf(win.statusPills) == 0)
     win:Hide()
     setGuild("Dragonworld")
     DragonworldDB.memberCharacters["Mainy-Stormrage"] = nil
@@ -11762,7 +12105,8 @@ end)()
     local function session(member)
         local before = #frames
         local fake = { L = ns.L, IsSecret = ns.IsSecret, AddDebug = function() end, IsMember = function() return member ~= false end,
-                       NameKey = ns.NameKey, CharacterKey = ns.CharacterKey, PrintError = function() end, DebugText = tostring }
+                       NameKey = ns.NameKey, CharacterKey = ns.CharacterKey, PrintError = function() end, DebugText = tostring,
+                       OnMembershipChanged = function() end, IsCommunity = function() return false end, CommunityId = function() end }
         assert(load(commSource, "@Comm.lua"))("Dragonworld", fake)
         made = {}
         for i = before + 1, #frames do made[#made + 1] = frames[i] end
@@ -12022,6 +12366,41 @@ end)()
         and settings.left:GetHeight() == math.ceil(-settings.versionStatusY + oldNewest + 4 + 22 + 4
             + settings.linkHint:GetStringHeight() + 4 + settings.autoText:GetStringHeight() + 8),
         settings.left:GetHeight())
+    -- A blink choice too long for the column goes on two lines (it used to end
+    -- in "..."): its row gets taller, and everything below it moves down.
+    do
+        local language = ns.GetLanguage()
+        local function top(region) return select(5, region:GetPoint(1)) end
+        local kinds = settings.blink.kinds
+        -- Danish: the longest choice is 35 bytes, 210 of the label's 212 px.
+        ns.SetLanguage("da", true)
+        settings:Refresh()
+        local oneLine = true
+        for _, kind in ipairs(kinds) do oneLine = oneLine and kind.label:GetStringHeight() == 12 end
+        local shortKind, shortAction, shortSource = top(kinds[5]), top(settings.actionLabel), top(settings.actionSource)
+        local shortVersion, shortStatus = top(settings.versionLabel), settings.versionStatusY
+        check("Settings: with every blink choice on one line nothing moves",
+            oneLine and settings.blink.extra == 0 and shortKind == top(kinds[4]) - 22 and top(settings.versionStatus) == shortStatus,
+            settings.blink.extra)
+        -- English: "Someone in your zone has the same quest" is 234 px.
+        ns.SetLanguage("en", true)
+        settings:Refresh()
+        check("Settings: a blink choice that is too long goes on two lines instead of being cut off",
+            kinds[5].label:GetWidth() == 212 and kinds[5].label:GetStringHeight() == 24 and kinds[4].label:GetStringHeight() == 12
+            and settings.blink.extra == 12 and top(kinds[4]) == shortKind + 22 and top(kinds[5]) == shortKind - 6,
+            tostring(settings.blink.extra) .. " / " .. tostring(top(kinds[5]) - shortKind))
+        check("...and what is below the choices moves down by that line, with the column that much taller",
+            top(settings.actionLabel) == shortAction - 12 and top(settings.actionSource) == shortSource - 12
+            and top(settings.versionLabel) == shortVersion - 12 and settings.versionStatusY == shortStatus - 12
+            and top(settings.versionStatus) == settings.versionStatusY
+            and settings.left:GetHeight() == math.ceil(-settings.versionStatusY + settings.versionStatus:GetStringHeight() + 4 + 22 + 4
+                + settings.linkHint:GetStringHeight() + 4 + settings.autoText:GetStringHeight() + 8),
+            top(settings.actionLabel) - shortAction)
+        check("...while the first setup, which has room for it on one line, stays as it was",
+            win.setup.blink.extra == 0 and win.setup.blink.kinds[5].label:GetWidth() > 400, win.setup.blink.kinds[5].label:GetWidth())
+        ns.SetLanguage(language, true)
+        settings:Refresh()
+    end
     local fits, shownRows = true, 0
     for _, row in ipairs(settings.orderRows) do
         if row:IsShown() then
@@ -12030,14 +12409,14 @@ end)()
             if y - row:GetHeight() < -434 then fits = false end
         end
     end
-    check("every tab-order row ends above the bottom of the body", fits and shownRows == 16, shownRows)
+    check("every tab-order row ends above the bottom of the body", fits and shownRows == 17, shownRows)
     click(settings.introButton)
     local intro = win.intro
-    local last = intro.rows[16]
+    local last = intro.rows[17]
     local _, _, _, _, lastY = last.icon:GetPoint(1)
     local lastBottom = lastY - math.max(last.icon:GetHeight(), last.text:GetHeight())
     local nextTop = -434 + 16 + intro.next:GetHeight()
-    check("intro: with 16 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[17] == nil and lastBottom > nextTop,
+    check("intro: with 17 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[18] == nil and lastBottom > nextTop,
         lastBottom .. " / " .. nextTop .. " (row height " .. tostring(intro.introRow) .. ")")
     last.hover.scripts.OnEnter(last.hover)
     check("...and a shortened row shows the whole text when hovered",
@@ -14228,7 +14607,7 @@ end)()
     local craftAt
     for i, file in ipairs(ADDON_FILES) do if file.name == "CraftSearch.lua" then craftAt = i end end
     check("craft: a module without a tab or a sidebar chip, loaded right after the recipe window, and /dw help lists /dw craft",
-        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 16
+        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 17
         and craftAt ~= nil and ADDON_FILES[craftAt - 1].name == "RecipeWindow.lua" and has("/dw craft - " .. E.CS_TITLE .. ": " .. E.CS_NOTES), chatText())
     clearChat()
 
@@ -14684,15 +15063,15 @@ end)()
         click(win.settingsChip)
         local names = {}
         for _, row in ipairs(settings.orderRows) do
-            if row:IsShown() then names[#names + 1] = row.id end
+            if row:IsShown() and row.id and not row.child then names[#names + 1] = row.id end
         end
         return table.concat(names, ",")
     end
     DragonworldDB.tabOrder = nil
-    check("quest: with no saved order it comes after Dungeons and Tactics", orderNames():find("^home,roster,guildchat,dungeons,tactics,quest,guildbank,") ~= nil, orderNames())
+    check("quest: with no saved order it comes after Dungeons and Tactics", orderNames():find("^home,roster,guildchat,dungeons,tactics,quest,bank,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "roster", "guildchat", "dungeons", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag" }
     check("quest: an order saved before it and Tactics existed gets Tactics right after Dungeons and it after that",
-        orderNames():find("^home,roster,guildchat,dungeons,tactics,quest,guildbank,") ~= nil, orderNames())
+        orderNames():find("^home,roster,guildchat,dungeons,tactics,quest,bank,") ~= nil, orderNames())
     DragonworldDB.tabOrder = savedOrder
     -- 16. The Settings page with 5 alert kinds and 16 tabs.
     check("quest: Settings has five blink kinds, the last one for quests, all above the action bar part",
@@ -18099,7 +18478,7 @@ end
     check("tactics tab: /dw tactics opens the tab on a member, its chip lit, right after Dungeons in the list of tabs",
         win:IsShown() and tab:IsVisible() and tab.parent == win.content and chipByID.tactics.selected and chipByID.tactics.label.text == "Taktikk"
         and chipByID.tactics.icon.texture == "Interface\\Icons\\INV_Misc_Map_01" and ns.modules.tactics.CreatePanel ~= nil
-        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 24)
+        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 25)
     check("tactics tab: with no tactics it says what the tab is for and how to start",
         tab.empty:IsShown() and tab.empty.text == N.TAC_EMPTY and not d:IsShown() and tab.hint:IsShown() and tab.hint.text == N.TAC_HINT
         and not tab.bar:IsShown() and tab.newButton.label.text == "Ny taktikk" and tab.content:GetHeight() == 1)
@@ -19804,6 +20183,207 @@ end)()
     h.UpdateMembership()
     check("places: ...but not after leaving it", not h.IsMember() and h.IsHomeGuild() == false)
 
+    -- 10. Communities: a character may choose one of its communities as the
+    -- place it represents, instead of its guild. (The game calls them clubs;
+    -- its list also holds the guild, type 2, and Battle.net groups, type 0.)
+    PLACE_CLUBS = {                       -- a global: new fake state
+        { clubId = 77, name = "Dragon World", clubType = 2 },
+        { clubId = 9002, name = "Raid Friends", clubType = 1, avatarId = 5 },
+        { clubId = 9001, name = "Alt Club", clubType = 1, avatarId = 3 },
+        { clubId = 9003, name = "Battle pals", clubType = 0 },
+    }
+    C_Club.GetSubscribedClubs = function() return PLACE_CLUBS end
+    local com = login(old, "Tester", "Dragon World", "77")
+    local choices = com.PlaceChoices()
+    check("communities: the places a character can represent are its guild and its communities, the guild chosen to begin with",
+        com.IsMember() and com.PlaceKind() == "guild" and not com.IsCommunity() and com.CommunityId() == nil and #choices == 3
+        and choices[1].kind == "guild" and choices[1].name == "Dragon World" and choices[1].chosen == true
+        and choices[2].kind == "community" and choices[2].name == "Alt Club" and choices[2].clubId == "9001" and choices[2].chosen == false
+        and choices[3].name == "Raid Friends" and choices[3].clubId == "9002" and choices[3].avatarId == 5)
+    clearChat()
+    check("communities: a community the character is not in cannot be chosen", com.ChoosePlace("555") == false and com.IsMember() and #chat == 0)
+    check("communities: choosing one: the player is told, its data waits for a /reload, and the guild's stays in use until then",
+        com.ChoosePlace("9002") == true and not com.IsMember() and com.NeedsReload() == "Raid Friends" and com.GuildName() == "Raid Friends"
+        and com.PlaceKind() == "community" and not com.IsCommunity() and has(ns.L.PLACE_RELOAD:format("Raid Friends"))
+        and old.livePlace == dragon.id and old.modules.events == events and com.PlaceChoices()[3].chosen == true
+        and old.characterChoice["Player-1-Tester"] == "9002", chatText())
+    check("communities: ...choosing the guild again before the /reload takes it back, with no /reload needed",
+        com.ChoosePlace(nil) == true and com.IsMember() and com.NeedsReload() == nil and com.PlaceKind() == "guild"
+        and com.GuildName() == "Dragon World" and old.characterChoice["Player-1-Tester"] == nil)
+    com.ChoosePlace("9002")
+    clearChat()
+    com = login(old, "Tester", "Dragon World", "77")
+    local friends = placeNamed("Raid Friends")
+    com.Print("hei")
+    check("communities: after the /reload the community is the place in use, with guild data of its own, empty",
+        com.IsMember() and com.IsCommunity() and com.NeedsReload() == nil and com.GuildName() == "Raid Friends" and com.DisplayName() == "Raid Friends"
+        and com.PlaceKind() == "community" and com.CommunityId() == 9002 and select(2, com.CommunityId()) == "9002"
+        and friends ~= nil and friends.kind == "community" and friends.clubId == "9002" and old.livePlace == friends.id
+        and old.modules.events ~= events and next(old.modules.events) == nil and old.profiles == nil
+        and dragon.data ~= nil and dragon.data.modules.events == events and has("|cff33ff99Raid Friends:|r hei"), chatText())
+    check("communities: ...its picture is the community's, and it is never the addon's home guild",
+        com.CommunityAvatar() == 5 and select(2, com.CommunityAvatar()) == 1 and com.IsHomeGuild() == false)
+    com.RegisterModule({ id = "guildbank", titleKey = "GB_TITLE", guildOnly = true })
+    check("communities: a module that needs a real guild is left out in a community; the other guild modules and the personal ones are not",
+        not com.CanUseModule("guildbank") and com.CanUseModule("events") and com.CanUseModule("ryddesekk"))
+    -- The community's members, as the game gives them: a list of member IDs,
+    -- and a table about each. The roles stand in for guild ranks.
+    PLACE_MEMBERS = {                     -- a global: new fake state
+        { name = "Tester", guid = "Player-1-Tester", role = 1, presence = 0, classID = 2, level = 60, zone = "Ironforge",
+          memberNote = "founder", isSelf = true, achievementPoints = 120 },
+        { name = "Altine Vex", guid = "Player-1-Altine", role = 2, presence = 3, classID = 8, level = 58, zone = "Stormwind",
+          lastOnlineYear = 0, lastOnlineMonth = 1, lastOnlineDay = 2, lastOnlineHour = 5 },
+        { name = "Borin", role = 4, presence = 4, classID = 1 },
+        { name = "", role = 4, presence = 1 },
+        { name = "Moda", guid = "Player-1-Moda", role = 3, presence = 0, level = 12 },
+        { name = "Busy Bee", guid = "Player-1-Bee", role = 9, presence = 5, level = 30 },
+    }
+    PLACE_MEMBER_IDS = { 1, 2, 3, 4, 5, 6 }
+    PLACE_CALLS = {}
+    C_Club.GetClubMembers = function(clubId)
+        assert(clubId == 9002, "asked for the members of another club")
+        return PLACE_MEMBER_IDS
+    end
+    C_Club.GetMemberInfo = function(clubId, memberId) return PLACE_MEMBERS[memberId] end
+    C_Club.GetMemberInfoForSelf = function(clubId) return PLACE_MEMBERS[1] end
+    C_Club.FocusMembers = function(clubId) PLACE_CALLS[#PLACE_CALLS + 1] = "focus:" .. tostring(clubId) end
+    C_Club.SetClubPresenceSubscription = function(clubId) PLACE_CALLS[#PLACE_CALLS + 1] = "presence:" .. tostring(clubId) end
+    local savedClassInfo = GetClassInfo
+    GetClassInfo = function(classID)
+        local tokens = { [1] = "WARRIOR", [2] = "PALADIN", [8] = "MAGE" }
+        return "class", tokens[classID], classID
+    end
+    com = login(old, "Tester", "Dragon World", "77")
+    check("communities: when a community comes into use, the game is asked for its members and for who is online",
+        com.IsCommunity() and table.concat(PLACE_CALLS, ",") == "focus:9002,presence:9002", table.concat(PLACE_CALLS, ","))
+    local crew = com.ReadGuildRoster()
+    local byName = {}
+    for _, row in ipairs(crew) do byName[row.name] = row end
+    check("communities: the member list is the community's, and a member without a name is left out", #crew == 5 and byName[""] == nil, #crew)
+    local me, altine, borin, moda, bee = byName["Tester"], byName["Altine Vex"], byName["Borin"], byName["Moda"], byName["Busy Bee"]
+    check("communities: a member has every field a guild member has: the owner is rank 0, and you are always online yourself",
+        me ~= nil and me.key == "Tester" and me.guid == "Player-1-Tester" and me.rankIndex == 0 and me.rank == ns.L.CLUB_ROLE_OWNER
+        and me.level == 60 and me.class == "PALADIN" and me.zone == "Ironforge" and me.note == "founder" and me.online == true
+        and me.days == 0 and me.hours == 0 and me.points == 120)
+    check("communities: ...a leader is rank 1; offline, with how long since they were on",
+        altine ~= nil and altine.key == "Altine Vex" and altine.rankIndex == 1 and altine.rank == ns.L.CLUB_ROLE_LEADER and altine.online == false
+        and altine.days == 32 and altine.hours == 5 and altine.class == "MAGE" and altine.level == 58)
+    check("communities: ...away and busy count as online; what the game leaves out is empty, never missing",
+        borin ~= nil and borin.online == true and borin.guid == nil and borin.rankIndex == 3 and borin.rank == ns.L.CLUB_ROLE_MEMBER
+        and borin.level == 0 and borin.zone == "" and borin.note == "" and borin.points == 0 and borin.days == 0 and borin.class == "WARRIOR"
+        and bee ~= nil and bee.online == true)
+    check("communities: ...a moderator is rank 2, an unknown presence is offline, and a role the addon does not know is no rank at all",
+        moda ~= nil and moda.rankIndex == 2 and moda.rank == ns.L.CLUB_ROLE_MODERATOR and moda.online == false and moda.class == ""
+        and bee.rankIndex == nil and bee.rank == "")
+    check("communities: your own rank comes from your role, and the roles have names", com.CommunityMyRank() == 0
+        and com.CommunityRoleName(0) == ns.L.CLUB_ROLE_OWNER and com.CommunityRoleName(3) == ns.L.CLUB_ROLE_MEMBER and com.CommunityRoleName(4) == "")
+    PLACE_MEMBERS[1].role = 4
+    check("communities: ...also when it changes", com.CommunityMyRank() == 3)
+    PLACE_MEMBERS[1].role = 1
+    crew[1].name = "changed by a module"
+    PLACE_MEMBERS[2].level = nil
+    crew = com.ReadGuildRoster()
+    byName = {}
+    for _, row in ipairs(crew) do byName[row.name] = row end
+    check("communities: a level the game leaves out later is remembered, and what a module does to its rows does not reach the next reader",
+        #crew == 5 and byName["Altine Vex"].level == 58 and byName["Tester"] ~= nil and byName["changed by a module"] == nil)
+    PLACE_MEMBER_IDS = nil
+    local hidden = com.ReadGuildRoster()
+    PLACE_MEMBER_IDS = {}
+    local empty = com.ReadGuildRoster()
+    PLACE_MEMBER_IDS = { 1, 2, 3, 4, 5, 6 }
+    C_Club.GetMemberInfo = function() error("boom") end
+    local failing = com.ReadGuildRoster()
+    C_Club.GetMemberInfo = function(clubId, memberId) return PLACE_MEMBERS[memberId] end
+    check("communities: when the game gives no member list, an empty one, or fails, the last whole list stands: nobody has left",
+        #hidden == 5 and #empty == 5 and #failing == 5)
+    local heard = 0
+    com.OnCommunityRosterChanged(function() heard = heard + 1 end)
+    com.NotifyCommunityRoster()
+    check("communities: modules are told when the member list changes", heard == 1)
+    GetClassInfo = savedClassInfo
+    PLACE_CALLS = {}
+
+    old.modules.events.list = { "the community's raid" }
+
+    -- Back to the guild, by choice.
+    com.ChoosePlace(nil)
+    check("communities: choosing the guild again asks for a /reload too", not com.IsMember() and com.NeedsReload() == "Dragon World" and com.PlaceKind() == "guild")
+    com = login(old, "Tester", "Dragon World", "77")
+    com.RegisterModule({ id = "guildbank", titleKey = "GB_TITLE", guildOnly = true })
+    check("communities: ...and then the guild's data is back, the community's put away, and the guild-only module is in again",
+        com.IsMember() and not com.IsCommunity() and com.PlaceKind() == "guild" and old.livePlace == dragon.id and old.modules.events == events
+        and friends.data ~= nil and friends.data.modules.events.list[1] == "the community's raid" and com.CanUseModule("guildbank")
+        and com.CommunityAvatar() == nil and com.IsHomeGuild() == true)
+
+    -- The game's list of communities can be late at login.
+    com.ChoosePlace("9002")
+    local allClubs = PLACE_CLUBS
+    PLACE_CLUBS = {}
+    clearChat()
+    com = login(old, "Tester", "Dragon World", "77")
+    check("communities: while the game has not given its list of communities, nothing is decided: locked, no /reload asked, the choice kept",
+        not com.IsMember() and com.PlaceLoading() and com.NeedsReload() == nil and old.livePlace == friends.id
+        and old.characterChoice["Player-1-Tester"] == "9002" and not has("/reload"), chatText())
+    com.Guard()
+    check("communities: ...and the player is told to wait", has(ns.L.LOCKED_LOADING), chatText())
+    PLACE_CLUBS = allClubs
+    com.UpdateMembership()
+    check("communities: ...and when the list comes, the community is in", com.IsMember() and com.IsCommunity() and not com.PlaceLoading()
+        and com.GuildName() == "Raid Friends")
+
+    -- Leaving the community.
+    PLACE_CLUBS = { allClubs[1], allClubs[3] }
+    clearChat()
+    com.UpdateMembership()
+    check("communities: a character that has left the community it chose is back to its guild, after a /reload",
+        not com.IsMember() and com.PlaceKind() == "guild" and com.NeedsReload() == "Dragon World" and old.characterChoice["Player-1-Tester"] == nil
+        and #com.PlaceChoices() == 2 and com.PlaceChoices()[1].chosen == true and has("/reload"), chatText())
+    PLACE_CLUBS = {}
+    com = login(old, "Tester", "Dragon World", "77")
+    old.characterChoice["Player-1-Tester"], old.characterChoice["Tester-Stormrage"] = "9002", "9002"
+    com.UpdateMembership()
+    local keptChoice = old.characterChoice["Player-1-Tester"]
+    com.ClubsAreReady()
+    com.UpdateMembership()
+    check("communities: an empty list is not proof that it has left, until the game says the list is whole: then the choice is dropped",
+        keptChoice == "9002" and old.characterChoice["Player-1-Tester"] == nil and old.characterChoice["Tester-Stormrage"] == nil
+        and com.IsMember() and com.PlaceKind() == "guild")
+    PLACE_CLUBS = allClubs
+
+    -- A character without a guild.
+    clearChat()
+    local lone = login(old, "Eremitt", nil)
+    lone.Guard()
+    check("communities: a character without a guild that is in a community represents nothing until it chooses, and is told how",
+        not lone.IsMember() and lone.PlaceKind() == nil and lone.GuildName() == nil and not lone.PlaceLoading() and #lone.PlaceChoices() == 2
+        and lone.PlaceChoices()[1].kind == "community" and lone.PlaceChoices()[1].chosen == false
+        and has(ns.L.LOCKED_NO_GUILD) and has(ns.L.LOCKED_COMMUNITY) and has(ns.L.LOCKED_PERSONAL), chatText())
+    lone.ChoosePlace("9001")
+    lone = login(old, "Eremitt", nil)
+    check("communities: ...it can represent a community without being in any guild",
+        lone.IsMember() and lone.IsCommunity() and lone.GuildName() == "Alt Club" and placeNamed("Alt Club").kind == "community"
+        and old.livePlace == placeNamed("Alt Club").id and dragon.data ~= nil)
+    PLACE_CLUBS = { { clubId = 9100, name = "Dragonworld", clubType = 1 }, { clubId = 9101, name = "Dragonworld", clubType = 1 } }
+    local newcomer = login(nil, "Fersk", nil)
+    local freshDB = DragonworldDB
+    check("communities: on a new install the first community chosen takes the storage as it is, like a first guild",
+        not newcomer.IsMember() and newcomer.ChoosePlace("9100") == true and newcomer.IsMember() and newcomer.IsCommunity()
+        and newcomer.NeedsReload() == nil and freshDB.places[freshDB.livePlace].clubId == "9100")
+    check("communities: a community named like the addon's home guild is not it", newcomer.GuildName() == "Dragonworld" and newcomer.IsHomeGuild() == false)
+    newcomer.ChoosePlace("9101")
+    check("communities: two communities with the same name are two places: the game's ID tells them apart",
+        not newcomer.IsMember() and newcomer.NeedsReload() == "Dragonworld" and freshDB.places[freshDB.livePlace].clubId == "9100")
+    guild.inGuild, guild.name = true, "Dragonworld"
+    PLACE_CLUB = nil
+    newcomer.ChoosePlace(nil)
+    check("communities: ...and a guild with that name is a third: a community's place is never taken for a guild's",
+        not newcomer.IsMember() and newcomer.PlaceKind() == "guild" and newcomer.NeedsReload() == "Dragonworld")
+    local threePlaces = 0
+    for _ in pairs(freshDB.places) do threePlaces = threePlaces + 1 end
+    check("communities: ...three places in all", threePlaces == 3, threePlaces)
+    PLACE_CLUBS = nil
+
     DragonworldDB, character, C_Club, PLACE_CLUB = savedDB, savedCharacter, savedClub, nil
     guild.inGuild, guild.name = savedInGuild, savedGuildName
     SlashCmdList.DRAGONWORLD = savedSlash
@@ -19873,11 +20453,12 @@ end)()
     check("guild look: ...and so does a width the game fails to give", title.text == "NIGHTFALL" and title.font[2] == 32 and not has("Feil"), chatText())
     title.GetStringWidth = nil
     setGuild(nil)
-    check("guild look: without a guild the title is the addon's own name",
-        ns.GuildName() == nil and ns.DisplayName() == "Dragonworld" and title.text == "DRAGONWORLD" and title.font[2] == 32, title.text)
+    check("guild look: without a guild the title says so, rather than the addon's own name, and the line under it names the personal tabs",
+        ns.GuildName() == nil and ns.PlaceKind() == nil and ns.DisplayName() == "Dragonworld" and title.text == "IKKE I EN GUILD"
+        and title.font[2] == 32 and win.subtitle.text == "DINE PERSONLIGE FANER", title.text .. " / " .. tostring(win.subtitle.text))
     guild.inGuild, guild.name = true, nil
     fire("PLAYER_GUILD_UPDATE", "player")
-    check("guild look: ...and stays so until the game gives the guild's name", ns.DisplayName() == "Dragonworld" and title.text == "DRAGONWORLD", title.text)
+    check("guild look: while the game has not given the guild's name yet, the addon's own name stands in", ns.PlaceLoading() and ns.DisplayName() == "Dragonworld" and title.text == "DRAGONWORLD", title.text)
     setGuild("Dragon World")
     guild.name = nil
     fire("PLAYER_GUILD_UPDATE", "player")
@@ -19891,7 +20472,7 @@ end)()
     check("guild look: the compact view's title bar names the guild too",
         compactOpened == true and ns.IsCompact() and bar.title.text == "Dragon World: " .. ns.ModuleTitle(ns.modules.materialer), bar.title.text)
     setGuild(nil)
-    check("guild look: ...and the addon without a guild", ns.IsCompact() and bar.title.text == "Dragonworld: " .. ns.ModuleTitle(ns.modules.materialer), bar.title.text)
+    check("guild look: ...and only the tab without a guild", ns.IsCompact() and bar.title.text == ns.ModuleTitle(ns.modules.materialer), bar.title.text)
     setGuild("Dragon World")
     ns.OpenModule("ryddesekk")
 
@@ -19981,7 +20562,7 @@ end)()
     local secure = DragonworldGuildReloadButton
     check("guild look: in a guild whose data waits for a /reload, the full window says so, in the chosen language",
         ns.NeedsReload() == "Nightfall" and notice:IsVisible() and notice.parent == win and notice.text.text == nb.PLACE_NOTICE:format("Nightfall")
-        and notice.text.text == "Du er nå i Nightfall. Reload for å hente fram guild-fanene." and notice.button.label.text == nb.UP_RELOAD_NOW,
+        and notice.text.text == "Addonen skal nå bruke Nightfall. Reload for å hente fram fanene." and notice.button.label.text == nb.UP_RELOAD_NOW,
         notice.text.text)
     local nPoint, nRelTo, _, nX, nY = notice:GetPoint(1)
     local pills = 0
@@ -20168,6 +20749,2414 @@ end)()
     ns.IsHomeGuild = SUG_HOME_SAVED
     while #wire > sentBefore do table.remove(wire) end
     clearChat()
+end)()
+
+-- ====== whispers are the player's own, and whispers over Battle.net (Modules\Guildchat.lua) ======
+-- The whispers and their windows are kept for the account, not with a
+-- guild's data, so they are the same in every guild and community. A whisper
+-- over Battle.net is a conversation like any other, known by the friend's
+-- BattleTag: the number the game uses for a friend is new every session.
+;(function()
+    local nb = ns.strings.nb
+    local function click(button) button.scripts.OnClick(button) end
+    local own = DragonworldDB.chat
+    local module = DragonworldDB.modules.guildchat
+    local savedWhispers, savedPopouts = {}, {}
+    for key, value in pairs(own.whispers) do savedWhispers[key] = value end
+    for key, value in pairs(own.popouts) do savedPopouts[key] = value end
+    -- A new conversation must be the newest one: only the 50 newest are kept.
+    local savedShift = CLOCK_SHIFT
+    CLOCK_SHIFT = CLOCK_SHIFT + 2000000
+    local chatLinesBefore = #guildChat
+    for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+    SERVER_NOW = SERVER_NOW + 60
+
+    check("whispers: they are kept for the account, not in the guild's own data (the guild chat is)",
+        type(own) == "table" and type(own.whispers) == "table" and type(own.popouts) == "table"
+        and module.whispers == nil and module.popouts == nil and type(module.messages) == "table")
+
+    -- 1. A version before this one kept them with the guild's data.
+    local guildLines = #module.messages
+    local now = time()
+    own.whispers.felles = { name = "Felles-Stormrage", last = now - 100, unread = 0, messages = { { t = now - 100, text = "den nyeste" } } }
+    module.whispers = {
+        gammel = { name = "Gammel-Stormrage", last = now - 500, unread = 1, messages = { { t = now - 500, text = "hei fra før" } } },
+        felles = { name = "Felles-Stormrage", last = now - 300, unread = 2,
+                   messages = { { t = now - 300, text = "den eldste", out = true, me = "Tester" }, "not a message" } },
+        odelagt = "not a conversation",
+    }
+    module.popouts = { gammel = { point = "CENTER", relativePoint = "CENTER", x = 1, y = 2, w = 300, h = 200 }, [7] = "broken" }
+    ns.modules.guildchat:OnLoad(module)   -- as at the next login
+    local felles = own.whispers.felles
+    check("whispers: conversations a version before this one kept with the guild are moved to the account, and nothing is left behind",
+        own.whispers.gammel ~= nil and own.whispers.gammel.messages[1].text == "hei fra før" and own.whispers.gammel.unread == 1
+        and own.popouts.gammel ~= nil and own.popouts.gammel.w == 300 and own.popouts[7] == nil and own.whispers.odelagt == nil
+        and module.whispers == nil and module.popouts == nil and #module.messages == guildLines)
+    check("whispers: ...a conversation with the same person in both is put together, in time order",
+        felles ~= nil and #felles.messages == 2 and felles.messages[1].text == "den eldste" and felles.messages[1].out == true
+        and felles.messages[2].text == "den nyeste" and felles.last == now - 100 and felles.unread == 2)
+    own.whispers.gammel, own.whispers.felles, own.popouts.gammel = nil, nil, nil
+
+    -- 2. Whispers over Battle.net.
+    local savedBattleNet, savedNumFriends = C_BattleNet, BNGetNumFriends
+    BN_SENT, BN_SEND_OK = {}, true        -- globals: new fake state
+    BN_FRIENDS = {
+        { bnetAccountID = 41, battleTag = "Venn#2468", accountName = "|Kq41|k" },
+        { bnetAccountID = 42, battleTag = "Annen#1111", accountName = "|Kq42|k" },
+    }
+    C_BattleNet = {
+        GetAccountInfoByID = function(id)
+            for _, friend in ipairs(BN_FRIENDS) do
+                if friend.bnetAccountID == id then return friend end
+            end
+        end,
+        GetFriendAccountInfo = function(index) return BN_FRIENDS[index] end,
+        SendWhisper = function(id, text)
+            assert(type(id) == "number" and type(text) == "string" and not text:find("|", 1, true), "bad Battle.net whisper")
+            BN_SENT[#BN_SENT + 1] = id .. ":" .. text
+            return BN_SEND_OK
+        end,
+    }
+    BNGetNumFriends = function() return #BN_FRIENDS end
+    -- As the game delivers it: text, the sender's name (a code only the game
+    -- can show), and as the 13th value the game's number for the friend.
+    local function bnWhisper(event, text, id) fire(event, text, "|Kq" .. id .. "|k", "", "", "", "", 0, 0, "", 0, 1, "", id) end
+
+    bnWhisper("CHAT_MSG_BN_WHISPER", "hei fra Battle.net", 41)
+    local key = "bn:venn#2468"
+    local venn = own.whispers[key]
+    check("battle.net: a whisper from a friend is kept as a conversation of its own, under the friend's BattleTag",
+        venn ~= nil and venn.name == "Venn" and venn.bn == "Venn#2468" and venn.unread == 1 and #venn.messages == 1
+        and venn.messages[1].text == "hei fra Battle.net" and venn.messages[1].out == nil)
+    bnWhisper("CHAT_MSG_BN_WHISPER", "fra en ukjent", 99)
+    local conversations = 0
+    for _ in pairs(own.whispers) do conversations = conversations + 1 end
+    bnWhisper("CHAT_MSG_BN_WHISPER_INFORM", "mitt svar fra spillets chat", 41)
+    check("battle.net: ...what you answer in the game's own chat goes into it too; one from someone the game cannot name is skipped",
+        #venn.messages == 2 and venn.messages[2].out == true and venn.messages[2].text == "mitt svar fra spillets chat"
+        and (function() local n = 0; for _ in pairs(own.whispers) do n = n + 1 end; return n end)() == conversations)
+    ns.RefreshAlerts()
+    local blinking = false
+    for _, alert in ipairs(ns.ActiveAlerts()) do blinking = blinking or alert.kind == "whisper" end
+    check("battle.net: a new one blinks like any whisper", blinking)
+
+    local whisperAlert
+    for _, alert in ipairs(ns.ALERTS) do if alert.kind == "whisper" then whisperAlert = alert end end
+    whisperAlert.Open()
+    local gc = DragonworldWhisperScroll.parent
+    local row
+    for _, candidate in ipairs(gc.whisperRows) do
+        if candidate:IsShown() and candidate.key == key then row = candidate end
+    end
+    check("battle.net: the blinking opens that conversation: the friend's name in Battle.net's blue, and where it is from",
+        ns.IsModuleShown("guildchat") and gc.views.whisper.selected and row ~= nil and row.selected
+        and row.label.text:find("|cff52c8ffVenn|r", 1, true) ~= nil and gc.whisperName.text:find("|cff52c8ffVenn|r", 1, true) ~= nil
+        and gc.whisperName.text:find("Battle.net", 1, true) ~= nil and venn.unread == 0, gc.whisperName.text)
+    local lines = {}
+    for _, line in ipairs(gc.whisperChat.messages or {}) do lines[#lines + 1] = type(line) == "table" and line.text or tostring(line) end
+    local shown = table.concat(lines, " / ")
+    check("battle.net: the friend's lines carry no link to whisper a character (there is none to whisper)",
+        shown:find("[|cff52c8ffVenn|r]: hei fra Battle.net", 1, true) ~= nil and not shown:find("|Hplayer:Venn", 1, true)
+        and shown:find("mitt svar fra spillets chat", 1, true) ~= nil, shown)
+
+    -- Replying.
+    gc.whisperInput:SetText("hallo | der")
+    gc.whisperInput.scripts.OnEnterPressed(gc.whisperInput)
+    check("battle.net: a reply goes over Battle.net to the friend, not as a whisper to a character",
+        #BN_SENT == 1 and BN_SENT[1] == "41:hallo / der" and #guildChat == chatLinesBefore and gc.whisperInput.text == "", table.concat(BN_SENT, ","))
+    BN_FRIENDS[1].bnetAccountID = 77      -- the next session: the game's number for the friend is another
+    gc.whisperInput:SetText("ny økt")
+    gc.whisperInput.scripts.OnEnterPressed(gc.whisperInput)
+    check("battle.net: the friend is found by BattleTag, so a reply still reaches them when the game's number for them has changed",
+        #BN_SENT == 2 and BN_SENT[2] == "77:ny økt", table.concat(BN_SENT, ","))
+    clearChat()
+    BN_SEND_OK = false
+    gc.whisperInput:SetText("kommer ikke fram")
+    gc.whisperInput.scripts.OnEnterPressed(gc.whisperInput)
+    local refused = has(nb.GC_BN_UNAVAILABLE:format("Venn")) and gc.whisperInput.text == "kommer ikke fram"
+    BN_SEND_OK = true
+    clearChat()
+    table.remove(BN_FRIENDS, 1)           -- no longer a friend
+    gc.whisperInput.scripts.OnEnterPressed(gc.whisperInput)
+    check("battle.net: when the game refuses, or the friend is gone from the friends list, the player is told and the text is kept",
+        refused and #BN_SENT == 3 and has(nb.GC_BN_UNAVAILABLE:format("Venn")) and gc.whisperInput.text == "kommer ikke fram", chatText())
+    gc.whisperInput:SetText("")
+    BN_FRIENDS = { { bnetAccountID = 41, battleTag = "Venn#2468" }, { bnetAccountID = 42, battleTag = "Annen#1111" } }
+
+    -- Its own window.
+    click(gc.whisperPopout)
+    check("battle.net: the conversation can be opened in a window of its own, like any whisper",
+        own.popouts[key] ~= nil and own.popouts[key].open == true)
+    bnWhisper("CHAT_MSG_BN_WHISPER", "mens vinduet er åpent", 41)
+    check("battle.net: ...and what comes while that window is open is read at once", venn.unread == 0 and #venn.messages == 3)
+
+    -- 3. An ordinary whisper still goes as one.
+    fire("CHAT_MSG_WHISPER", "hei på vanlig vis", "Kvisker-Stormrage")
+    for _, candidate in ipairs(gc.whisperRows) do
+        if candidate:IsShown() and candidate.key == ns.NameKey("Kvisker-Stormrage") then click(candidate) end
+    end
+    local sentBefore = #BN_SENT
+    gc.whisperInput:SetText("svar til en karakter")
+    gc.whisperInput.scripts.OnEnterPressed(gc.whisperInput)
+    local last = guildChat[#guildChat]
+    check("battle.net: a whisper to a character is sent as before, and nothing goes over Battle.net",
+        #BN_SENT == sentBefore and #guildChat == chatLinesBefore + 1 and last.chatType == "WHISPER" and last.target == "Kvisker-Stormrage"
+        and last.text == "svar til en karakter", last and last.text)
+
+    -- Leave things as the remaining tests expect.
+    for _, candidate in ipairs(gc.whisperRows) do
+        if candidate:IsShown() and candidate.key == key then click(candidate) end
+    end
+    click(gc.whisperDelete)               -- closes its window too
+    while #guildChat > chatLinesBefore do table.remove(guildChat) end
+    for existing in pairs(own.whispers) do own.whispers[existing] = nil end
+    for existing, value in pairs(savedWhispers) do own.whispers[existing] = value end
+    for existing in pairs(own.popouts) do own.popouts[existing] = nil end
+    for existing, value in pairs(savedPopouts) do own.popouts[existing] = value end
+    C_BattleNet, BNGetNumFriends = savedBattleNet, savedNumFriends
+    BN_SENT, BN_SEND_OK, BN_FRIENDS = nil, nil, nil
+    CLOCK_SHIFT = savedShift
+    for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+    ns.RefreshAlerts()
+    ns.OpenModule("ryddesekk")
+    flush()
+    clearChat()
+end)()
+
+-- ============ the Extras folder in the menu (MainWindow.lua) ============
+-- The small tools lie in a folder in the menu on the left, so the list of
+-- tabs is shorter: one chip that opens and closes, with its tabs under it.
+-- Which tabs lie in it is the player's choice, in the list under Settings.
+-- Materials lies under Professions: its chip shows only while one of the
+-- two is open.
+;(function()
+    local nb = ns.strings.nb
+    local function click(button) button.scripts.OnClick(button) end
+    local folder = win.folderChip
+    local savedFolder, savedOpen = DragonworldDB.folder, DragonworldDB.folderOpen
+    DragonworldDB.folder, DragonworldDB.folderOpen = nil, nil
+    ns.OpenModule("home")
+    -- The chips that are shown, top to bottom, by their place in the window:
+    -- ">" after one that stands a step to the right, ">>" for two steps.
+    local function menu()
+        local list = {}
+        for id, chip in pairs(chipByID) do
+            if chip:IsShown() then list[#list + 1] = { name = id, y = select(5, chip:GetPoint(1)), x = select(4, chip:GetPoint(1)) } end
+        end
+        if folder:IsShown() then list[#list + 1] = { name = "FOLDER", y = select(5, folder:GetPoint(1)), x = select(4, folder:GetPoint(1)) } end
+        table.sort(list, function(a, b) return a.y > b.y end)
+        local names = {}
+        for index, entry in ipairs(list) do names[index] = entry.name .. (entry.x > 14 and ">>" or entry.x > 0 and ">" or "") end
+        return table.concat(names, ","), #list
+    end
+    local names, count = menu()
+    check("folder: to begin with the small tools lie in a folder, closed, last in the menu",
+        folder ~= nil and folder:IsShown() and not ns.IsFolderOpen() and ns.InFolder("ryddesekk") and ns.InFolder("keybinds")
+        and not ns.InFolder("home") and not ns.InFolder("materialer") and not chipByID.ryddesekk:IsShown() and not chipByID.keybinds:IsShown()
+        and chipByID.home:IsShown() and chipByID.forslag:IsShown() and names:sub(-7) == ",FOLDER" and not names:find(">", 1, true), names)
+    check("folder: the chip names the folder, says how many tabs are in it, and that it can be opened",
+        folder.label.text == "Ekstra (2)" and folder.state.text == "+" and not folder.selected, folder.label.text)
+    folder:Fire("OnEnter")
+    check("folder: its tooltip says what a click does, and where to choose what is in it",
+        GameTooltip.lines[1] == "Ekstra" and GameTooltip.lines[2] == nb.FOLDER_TIP:format(nb.SETTINGS), table.concat(GameTooltip.lines, " / "))
+    folder:Fire("OnLeave")
+    local closedCount = count
+
+    click(folder)
+    names, count = menu()
+    check("folder: a click opens it: its tabs come under it, a little to the right, in their order",
+        ns.IsFolderOpen() and DragonworldDB.folderOpen == true and folder.state.text == "-" and count == closedCount + 2
+        and names:sub(-28) == ",FOLDER,ryddesekk>,keybinds>" and chipByID.ryddesekk:IsShown(), names)
+    click(chipByID.ryddesekk)
+    check("folder: a tab in it opens like any other", ns.IsModuleShown("ryddesekk") and chipByID.ryddesekk.selected and not folder.selected)
+    click(folder)
+    names, count = menu()
+    check("folder: closed again, it is lit for the tab that is open inside it, and that tab stays open",
+        not ns.IsFolderOpen() and DragonworldDB.folderOpen == nil and count == closedCount and folder.selected and ns.IsModuleShown("ryddesekk")
+        and not chipByID.ryddesekk:IsShown(), names)
+    click(chipByID.home)
+    check("folder: ...and not when a tab outside it is open", not folder.selected and chipByID.home.selected)
+    ns.OpenModule("keybinds")
+    check("folder: a tab in a closed folder still opens from elsewhere (a command, a shortcut)", ns.IsModuleShown("keybinds") and folder.selected and not ns.IsFolderOpen())
+
+    -- Materials lies under Professions.
+    local prof, mat = chipByID.professions, chipByID.materialer
+    click(chipByID.home)
+    names, count = menu()
+    check("under: Materials lies under Professions, so it has no chip of its own while another tab is open; Professions has a small plus",
+        ns.TabParent("materialer") == "professions" and ns.TabParent("professions") == nil and ns.TabParent("home") == nil
+        and not mat:IsShown() and prof:IsShown() and prof.more ~= nil and prof.more:IsShown() and prof.more.text == "+"
+        and chipByID.home.more == nil and count == closedCount and not names:find("materialer", 1, true), names)
+    click(prof)
+    names, count = menu()
+    check("under: with Professions open, Materials stands right below it, a little to the right, and the plus is gone",
+        ns.IsModuleShown("professions") and mat:IsShown() and not prof.more:IsShown() and count == closedCount + 1
+        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil and mat:GetWidth() == 190 - 14 and prof:GetWidth() == 190, names)
+    click(mat)
+    names = menu()
+    check("under: a click on it opens Materials, lit, and it stays where it is",
+        ns.IsModuleShown("materialer") and mat.selected and not prof.selected and mat:IsShown()
+        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+    click(prof)
+    check("under: ...and back to Professions the same way", ns.IsModuleShown("professions") and prof.selected and not mat.selected and mat:IsShown())
+    click(chipByID.home)
+    names, count = menu()
+    check("under: another tab opened, and the menu is short again", not mat:IsShown() and prof.more:IsShown() and count == closedCount, names)
+    ns.OpenModule("materialer")
+    names = menu()
+    check("under: Materials opened from elsewhere (a command, a shortcut) shows under Professions too",
+        ns.IsModuleShown("materialer") and mat.selected and names:find(",professions,materialer>,", 1, true) ~= nil, names)
+    do
+        local can = ns.CanUseModule
+        ns.CanUseModule = function(module)
+            local id = type(module) == "table" and module.id or module
+            if id == "professions" then return false end
+            return can(module)
+        end
+        ns.OpenModule("home")
+        names = menu()
+        check("under: where the character may not use Professions, Materials is a tab like any other",
+            mat:IsShown() and not prof:IsShown() and names:find(",materialer,", 1, true) ~= nil and not names:find(">", 1, true), names)
+        ns.CanUseModule = can
+        ns.OpenModule("home")
+    end
+
+    -- Settings: a box per tab.
+    ns.OpenSettings()
+    local settings = DragonworldFrame.content.children[#DragonworldFrame.content.children]
+    for _, child in ipairs(DragonworldFrame.content.children) do
+        if child.orderRows then settings = child end
+    end
+    local function rowFor(id)
+        for _, row in ipairs(settings.orderRows) do
+            if row:IsShown() and row.id == id then return row end
+        end
+    end
+    check("folder: the list under Settings has a box per tab, ticked for the tabs in the folder, and says what the box is for",
+        rowFor("ryddesekk").folder:GetChecked() == true and rowFor("keybinds").folder:GetChecked() == true and rowFor("home").folder:GetChecked() == false
+        and settings.orderLabel.text == nb.TAB_ORDER and nb.TAB_ORDER:find("Ekstra", 1, true) ~= nil, settings.orderLabel.text)
+    check("under: Materials has a line right below Professions, a step in, with no box and no arrows: it follows that tab",
+        rowFor("materialer") ~= nil and rowFor("materialer").child == true and not rowFor("materialer").folder:IsShown()
+        and not rowFor("materialer").up:IsShown() and rowFor("professions").folder:IsShown())
+    do
+        -- The lines that are shown, top to bottom: a tab, a tab under another (>), the folder ([Ekstra]).
+        local function lines()
+            local out = {}
+            for _, row in ipairs(settings.orderRows) do
+                if row:IsShown() then
+                    local level = (select(4, row.icon:GetPoint(1))) / 16
+                    out[#out + 1] = (row.heading and ("[" .. row.name.text .. "]") or row.id) .. ((">"):rep(level))
+                end
+            end
+            return table.concat(out, ",")
+        end
+        local l = lines()
+        check("folder: in the list the folder has a line of its own, last as in the menu, with the tabs that lie in it under it, a step in",
+            l:sub(-51) == ",forslag,etter,kaputt,[Ekstra],ryddesekk>,keybinds>" and l:find(",bank,guildbank>,", 1, true) ~= nil
+            and l:find(",professions,materialer>,", 1, true) ~= nil, l)
+        local header
+        for _, row in ipairs(settings.orderRows) do if row:IsShown() and row.heading then header = row end end
+        check("folder: ...its own line has the folder's icon and name, and no box or arrows",
+            header ~= nil and header.id == nil and header.icon.texture == "Interface\\Icons\\INV_Misc_Bag_08" and not header.folder:IsShown()
+            and not header.up:IsShown() and not header.down:IsShown())
+        check("folder: the arrows move a tab among those in the same part of the menu: the last one outside the folder cannot go down, the first one in it cannot go up",
+            not rowFor("kaputt").down:IsEnabled() and rowFor("kaputt").up:IsEnabled() and not rowFor("ryddesekk").up:IsEnabled()
+            and rowFor("ryddesekk").down:IsEnabled() and rowFor("keybinds").up:IsEnabled() and not rowFor("keybinds").down:IsEnabled())
+        local saved = DragonworldDB.tabOrder
+        click(rowFor("keybinds").up)
+        l = lines()
+        check("folder: a tab moved up inside the folder changes places with the one above it there, in the list and in the menu",
+            l:sub(-51) == ",forslag,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", l)
+        click(rowFor("forslag").up)
+        l = lines()
+        check("folder: a tab outside it steps past the one above it outside, never into the folder",
+            l:find(",achievements,forslag,professions,materialer>,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", 1, true) ~= nil, l)
+        click(rowFor("kaputt").down)
+        check("folder: ...and the last one outside it stays where it is", lines() == l, lines())
+        DragonworldDB.tabOrder = saved
+        ns.ToggleFolder()
+        ns.ToggleFolder()
+        settings:Refresh()
+        check("folder: (the order as it was)", lines():sub(-51) == ",forslag,etter,kaputt,[Ekstra],ryddesekk>,keybinds>", lines())
+    end
+    rowFor("home").folder:Fire("OnEnter")
+    check("folder: ...and the box explains itself", GameTooltip.lines[1] == "Ekstra" and GameTooltip.lines[2] == nb.FOLDER_CHECK_TIP:format("Ekstra"),
+        table.concat(GameTooltip.lines, " / "))
+    rowFor("home").folder:Fire("OnLeave")
+    rowFor("professions").folder:SetChecked(true)
+    click(rowFor("professions").folder)
+    names, count = menu()
+    check("folder: ticking a tab puts it in the folder, and it is remembered",
+        ns.InFolder("professions") and DragonworldDB.folder.professions == true and folder.label.text == "Ekstra (3)" and count == closedCount - 1
+        and not chipByID.professions:IsShown() and rowFor("professions").folder:GetChecked() == true, names)
+    click(folder)
+    ns.OpenModule("materialer")
+    names = menu()
+    check("under: Materials goes into the folder with Professions, and stands under it there",
+        names:sub(-54) == ",FOLDER,professions>,materialer>>,ryddesekk>,keybinds>" and folder.label.text == "Ekstra (3)" and mat.selected, names)
+    click(folder)
+    check("under: ...and the closed folder is lit for it", folder.selected and not mat:IsShown() and not prof:IsShown() and ns.IsModuleShown("materialer"))
+    ns.OpenSettings()
+    rowFor("keybinds").folder:SetChecked(false)
+    click(rowFor("keybinds").folder)
+    names = menu()
+    check("folder: unticking one takes it out, back to its place in the menu",
+        not ns.InFolder("keybinds") and DragonworldDB.folder.keybinds == false and folder.label.text == "Ekstra (2)" and chipByID.keybinds:IsShown()
+        and names:find(",keybinds,", 1, true) ~= nil and not names:find("keybinds>", 1, true), names)
+    rowFor("professions").folder:SetChecked(false)
+    click(rowFor("professions").folder)
+    names = menu()
+    check("folder: with one tab left in it there is no folder: one chip for one tab makes nothing shorter",
+        ns.InFolder("ryddesekk") and not folder:IsShown() and chipByID.ryddesekk:IsShown() and not names:find("FOLDER", 1, true)
+        and not names:find(">", 1, true), names)
+    DragonworldDB.folder = nil
+    ns.ToggleFolder()
+    ns.ToggleFolder()
+    names = menu()
+    check("folder: (back to the two it starts with)", folder:IsShown() and folder.label.text == "Ekstra (2)" and names:sub(-7) == ",FOLDER", names)
+
+    -- A character that has only the personal tabs.
+    setGuild(nil)
+    click(folder)
+    names = menu()
+    check("folder: a character without a guild has it too, with the same tabs in it",
+        folder:IsShown() and folder.label.text == "Ekstra (2)" and names:find("FOLDER,ryddesekk>,keybinds>", 1, true) ~= nil
+        and not names:find("home", 1, true), names)
+    click(folder)
+    setGuild("Dragonworld")
+
+    ns.SetLanguage("en", true)
+    check("folder: its name follows the language", folder.label.text == "Extras (2)" and ns.strings.en.FOLDER_TITLE == "Extras", folder.label.text)
+    ns.SetLanguage("nb", true)
+    win:Hide()
+    ns.OpenCompact("materialer")
+    check("folder: the compact view has no menu, and no folder", ns.IsCompact() and not folder:IsShown() and not mat:IsShown())
+    ns.OpenModule("ryddesekk")
+    check("folder: ...the full window has it again", not ns.IsCompact() and folder:IsShown() and folder.selected)
+
+    -- Leave things as the remaining tests expect.
+    DragonworldDB.folder, DragonworldDB.folderOpen = savedFolder, savedOpen
+    ns.OpenModule("ryddesekk")
+    flush()
+    clearChat()
+end)()
+
+-- ============ Bank: the bank on your own characters (Modules\Bank.lua) ============
+-- The Bank tab (Guild Bank lies under it) shows everything in the bank on each of the
+-- account's characters, from the numbers the Materials module saves.
+;(function()
+    local nb = ns.strings.nb
+    local function click(button) button.scripts.OnClick(button) end
+    local mat = DragonworldDB.modules.materialer
+    local savedCharacters, savedKind, savedBags, savedStacks = mat.characters, mat.kind, BAGS, STACKS
+    local wasShown = win:IsShown()
+    local myKey = ns.CharacterKey()
+    local bankChip, gbChip = chipByID.bank, chipByID.guildbank
+    local hour = NOW - 3600
+
+    -- Tester's bank has been read and holds all sorts of things, Altine's has
+    -- been read and is empty, and Borin's has never been opened with the addon.
+    mat.kind = nil
+    mat.characters = {
+        ["Tester-Stormrage"] = { name = "Tester", realm = "Stormrage", class = "PALADIN", bags = {}, allBags = {},
+            bank = { [20] = 40, [22] = 7 }, allBank = { [20] = 40, [22] = 7, [7] = 2, [6] = 1 }, bankTime = hour },
+        ["Altine-Stormrage"] = { name = "Altine", realm = "Stormrage", class = "MAGE", bags = { [20] = 5 }, allBags = { [20] = 5, [7] = 1 },
+            bank = {}, allBank = {}, bankTime = hour - 60 },
+        ["Borin-Stormrage"] = { name = "Borin", realm = "Stormrage", class = "WARRIOR", bags = { [21] = 3 }, allBags = { [21] = 3 }, bank = {} },
+    }
+
+    -- In the menu.
+    ns.OpenModule("home")
+    check("bank: (the test stands on Tester)", myKey == "Tester-Stormrage", tostring(myKey))
+    check("bank: the tab is Bank, and Guild Bank lies under it: no chip for that one while another tab is open, and Bank has a small plus",
+        ns.modules.bank ~= nil and ns.modules.bank.personal == true and ns.TabParent("guildbank") == "bank" and ns.TabParent("bank") == nil
+        and bankChip ~= nil and bankChip:IsShown() and not gbChip:IsShown() and bankChip.more ~= nil and bankChip.more:IsShown()
+        and bankChip.more.text == "+" and bankChip.label.text == "Bank" and bankChip.icon.texture == "Interface\\Icons\\INV_Box_01"
+        and ns.strings.en.BANK_TITLE == "Bank" and ns.strings.fr.BANK_TITLE == "Banque", bankChip and bankChip.label.text)
+    click(bankChip)
+    local scroll = DragonworldBankScroll
+    local panel = scroll and scroll.parent
+    local _, _, _, bx, by = bankChip:GetPoint(1)
+    local _, _, _, gx, gy = gbChip:GetPoint(1)
+    -- One chip more in the menu: sixteen stand floor(386 / 16) = 24 apart.
+    check("bank: a click opens it, and Guild Bank stands right below it, a little to the right",
+        ns.IsModuleShown("bank") and bankChip.selected and panel ~= nil and panel:IsVisible() and gbChip:IsShown() and not gbChip.selected
+        and not bankChip.more:IsShown() and bx == 0 and gx == 14 and gy == by - 24 and bankChip:GetWidth() == 190 and gbChip:GetWidth() == 190 - 14
+        and gbChip.label.text == "Guildbank", tostring(gx) .. " " .. tostring(gy) .. " " .. tostring(by))
+    click(gbChip)
+    check("bank: a click on Guild Bank opens the guild's bank, and both chips stay",
+        ns.IsModuleShown("guildbank") and gbChip.selected and not bankChip.selected and bankChip:IsShown() and gbChip:IsShown() and not panel:IsVisible())
+    click(bankChip)
+    check("bank: ...and back to your own the same way", ns.IsModuleShown("bank") and bankChip.selected and not gbChip.selected and panel:IsVisible())
+
+    -- The rows that are shown, top to bottom: [a character and when its bank
+    -- was read], an item=how many, or (a grey line).
+    local function shownRows()
+        local list = {}
+        for _, row in ipairs(scroll.scrollChild.children) do
+            if row:IsShown() then list[#list + 1] = row end
+        end
+        return list
+    end
+    local function describe()
+        local parts = {}
+        for _, row in ipairs(shownRows()) do
+            if row.heading:IsShown() then
+                parts[#parts + 1] = "[" .. row.heading.text .. (row.when.text ~= "" and " @ " .. row.when.text or "") .. "]"
+            elseif row.icon:IsShown() then
+                parts[#parts + 1] = row.name.text .. "=" .. row.count.text
+            else
+                parts[#parts + 1] = "(" .. row.name.text .. ")"
+            end
+        end
+        return table.concat(parts, " ")
+    end
+    local function rowNamed(text)
+        for _, row in ipairs(shownRows()) do
+            if (row.heading:IsShown() and row.heading.text == text) or (not row.heading:IsShown() and row.name.text == text) then return row end
+        end
+    end
+    local testerBank = "[Tester @ Lest DATE(" .. hour .. ")] Copper Ore=40 Iron Sword=2 Qiraji Bindings=1 Strange Dust=7"
+    local everyone = "[Altine @ Lest DATE(" .. (hour - 60) .. ")] (Banken er tom.) [Borin] (" .. nb.BANK_NOT_READ .. ") " .. testerBank
+
+    check("bank: the panel's text is in the chosen language",
+        panel.title.text == "Banken på karakterene dine" and panel.searchLabel.text == "Søk:" and panel.headerItem.text == "Gjenstand"
+        and panel.headerCount.text == "Antall" and panel.characterChip.label.text == "Karakter: Alle" and panel.footer.text == nb.BANK_FOOTER
+        and nb.BANK_FOOTER:find("Bare du ser dette", 1, true) ~= nil, panel.title.text)
+    check("bank: every character has a heading, A-Z, with what is in its bank under it, A-Z: everything, not only the materials",
+        describe() == everyone and not panel.empty:IsShown(), describe())
+    check("bank: a bank that was read and is empty says so, and one that was never opened says how to get it read",
+        rowNamed("Banken er tom.") ~= nil and rowNamed(nb.BANK_NOT_READ) ~= nil and nb.BANK_NOT_READ:find("åpne banken", 1, true) ~= nil
+        and colour(rowNamed("Banken er tom.").name.color, 0.6, 0.6, 0.6))
+    do
+        local heading, sword, epic, dust = rowNamed("Tester"), rowNamed("Iron Sword"), rowNamed("Qiraji Bindings"), rowNamed("Strange Dust")
+        check("bank: a heading has the character's name in its class colour on a band, and no icon or number",
+            heading.band:IsShown() and colour(heading.heading.color, 0.96, 0.55, 0.73) and colour(rowNamed("Altine").heading.color, 0.25, 0.78, 0.92)
+            and not heading.icon:IsShown() and not heading.count:IsShown() and not heading.name:IsShown())
+        check("bank: an item has its icon, its name in the colour of its quality, and how many; no band",
+            sword.icon.texture == 1007 and colour(sword.name.color, 1, 1, 1) and colour(epic.name.color, 0.64, 0.21, 0.93)
+            and colour(dust.name.color, 0.12, 1, 0) and sword.count.text == "2" and not sword.band:IsShown() and not sword.heading:IsShown())
+    end
+
+    -- Hovering.
+    do
+        local row = rowNamed("Copper Ore")
+        row.scripts.OnEnter(row)
+        local text = table.concat(GameTooltip.lines, " / ")
+        local mine = mat.characters[myKey]
+        local inMyBags = (type(mine.allBags) == "table" and mine.allBags[20]) or 0
+        check("bank: hovering an item shows it, and where you have it on every character, bags and bank",
+            GameTooltip:IsShown() and GameTooltip.lines[1] == "Copper Ore" and text:find("Altine: 5 i bagger, 0 i bank", 1, true) ~= nil
+            and text:find("Tester: " .. inMyBags .. " i bagger, 40 i bank", 1, true) ~= nil and text:find("Borin", 1, true) == nil, text)
+        row.scripts.OnLeave(row)
+        local heading = rowNamed("Tester")
+        heading.scripts.OnEnter(heading)
+        check("bank: a heading has no tooltip", not GameTooltip:IsShown())
+    end
+
+    -- The search box.
+    panel.searchBox:TypeText("ORE ")
+    check("bank: the search narrows the list while typing, and leaves out the characters that do not have it",
+        describe() == "[Tester @ Lest DATE(" .. hour .. ")] Copper Ore=40", describe())
+    panel.searchBox:TypeText("dragon")
+    check("bank: nothing found: the list is empty and says so", describe() == "" and panel.empty:IsShown() and panel.empty.text == nb.MAT_EMPTY_ALL)
+    clearChat()
+    panel.searchBox:TypeText("%a+[(")
+    check("bank: special characters in the search are taken literally", describe() == "" and chatText() == "", chatText())
+    panel.searchBox:TypeText("")
+    check("bank: an empty search shows everything again", describe() == everyone and not panel.empty:IsShown(), describe())
+
+    -- One character.
+    lastMenu = nil
+    click(panel.characterChip)
+    check("bank: the character button opens a menu with all and each character",
+        lastMenu ~= nil and lastMenu.owner == panel.characterChip and lastMenu.titles[1] == "Karakter" and #lastMenu.radios == 4
+        and lastMenu.radios[1].text == "Alle" and lastMenu.radios[2].text == "Altine" and lastMenu.radios[3].text == "Borin"
+        and lastMenu.radios[4].text == "Tester" and lastMenu.radios[1].selected() and not lastMenu.radios[4].selected())
+    lastMenu.radios[4].click()
+    check("bank: one character chosen: only its bank", describe() == testerBank and panel.characterChip.label.text == "Karakter: Tester"
+        and lastMenu.radios[4].selected() and not lastMenu.radios[1].selected(), describe())
+    click(chipByID.materialer)
+    check("bank: (the choice is this tab's own: Materials still shows all characters)",
+        DragonworldMaterialerScroll.parent.characterChip.label.text == "Karakter: Alle")
+    click(bankChip)
+    check("bank: ...and it is still chosen when the tab is opened again", describe() == testerBank)
+    click(panel.characterChip)
+    lastMenu.radios[3].click()
+    check("bank: another character chosen", describe() == "[Borin] (" .. nb.BANK_NOT_READ .. ")" and panel.characterChip.label.text == "Karakter: Borin", describe())
+    -- Borin is deleted, Tester is as on a first login, and Zed was last read
+    -- by a version that saved only the materials.
+    mat.characters["Borin-Stormrage"] = nil
+    mat.characters["Tester-Stormrage"] = nil
+    mat.characters["Zed-Stormrage"] = { name = "Zed", realm = "Stormrage", class = "ROGUE", bags = {}, bank = { [21] = 9 }, bankTime = hour }
+    ns.OpenModule("home")
+    ns.OpenModule("bank")
+    check("bank: a chosen character that is gone from what is saved gives all characters again",
+        panel.characterChip.label.text == "Karakter: Alle" and describe():find("[Altine", 1, true) ~= nil and not describe():find("Borin", 1, true), describe())
+    check("bank: a character read by an older version (materials only) shows what was saved then",
+        describe():find("[Zed @ Lest DATE(" .. hour .. ")] Linen Cloth=9", 1, true) ~= nil, describe())
+    check("bank: opening the tab read this character's bags, and its bank is not made up while it is closed",
+        mat.characters[myKey] ~= nil and mat.characters[myKey].bankTime == nil and describe():find("[Tester] (" .. nb.BANK_NOT_READ .. ")", 1, true) ~= nil,
+        describe())
+
+    -- The bank is opened: this character is read, and the list follows.
+    do
+        local bags = {}
+        for bag, items in pairs(savedBags) do bags[bag] = items end
+        bags[6], bags[7] = { 22, 20, 7 }, { 21, 7 }
+        BAGS = bags
+        STACKS = { ["6:1"] = 7, ["6:2"] = 40, ["7:1"] = 20 }
+        bankIsOpen = true
+        fire("BANKFRAME_OPENED")
+        flush()
+        check("bank: opening the bank reads it, and the list shows it at once, with when",
+            describe():find("[Tester @ Lest DATE(" .. NOW .. ")] Copper Ore=40 Iron Sword=2 Linen Cloth=20 Strange Dust=7", 1, true) ~= nil, describe())
+        bankIsOpen = false
+        fire("BANKFRAME_CLOSED")
+        BAGS, STACKS = savedBags, savedStacks
+        fire("BAG_UPDATE_DELAYED")
+        flush()
+        check("bank: after the bank is closed, what was read stays",
+            describe():find("[Tester @ Lest DATE(" .. NOW .. ")] Copper Ore=40 Iron Sword=2 Linen Cloth=20 Strange Dust=7", 1, true) ~= nil, describe())
+    end
+
+    -- A name the game has not loaded yet.
+    do
+        local known = mat.items[7]
+        mat.items[7] = nil
+        ITEMS[7].unloaded = true
+        ns.OpenModule("home")
+        ns.OpenModule("bank")
+        check("bank: an item the game has not loaded yet is shown by its number", describe():find(" item:7=2", 1, true) ~= nil, describe())
+        ITEMS[7].unloaded = nil
+        fire("GET_ITEM_INFO_RECEIVED", 7, true)
+        flush()
+        check("bank: ...and by its name once the game has it", describe():find(" Iron Sword=2", 1, true) ~= nil and not describe():find("item:7", 1, true), describe())
+        mat.items[7] = mat.items[7] or known
+    end
+
+    -- What the tab reads the numbers through.
+    do
+        local counts, when = ns.Stored.Bank("Altine-Stormrage")
+        local name, class = ns.Stored.Name("Altine-Stormrage")
+        check("bank: the saved numbers are read through DW.Stored, and a bank that was never read is told from an empty one",
+            type(counts) == "table" and next(counts) == nil and when == hour - 60 and ns.Stored.Bank("Borin-Stormrage") == nil
+            and ns.Stored.Bank("Nobody-Nowhere") == nil and name == "Altine" and class == "MAGE")
+    end
+
+    -- Language, and the small window.
+    ns.SetLanguage("en", true)
+    check("bank: the tab follows the language", bankChip.label.text == "Bank" and panel.title.text == "The bank on your characters"
+        and describe():find("(The bank is empty.)", 1, true) ~= nil and ns.ModuleNotes(ns.modules.bank) == ns.strings.en.BANK_NOTES, describe())
+    ns.SetLanguage("nb", true)
+    win:Hide()
+    check("bank: it opens as a small window of its own too", ns.OpenCompact("bank") == true and ns.IsCompact() and ns.IsModuleShown("bank") and panel:IsVisible())
+    win:Hide()
+
+    -- In the list under Settings, and for a character without a guild.
+    do
+        local order = DragonworldDB.tabOrder
+        check("bank: Guild Bank follows Bank in the order of the tabs, and cannot be moved by itself",
+            ns.MoveModule("guildbank", -1) == false and DragonworldDB.tabOrder == order)
+    end
+    setGuild(nil)
+    ns.OpenModule("bank")
+    local _, _, _, ax = bankChip:GetPoint(1)
+    check("bank: a character without a guild has the Bank tab too, alone: no Guild Bank under it, and no plus",
+        ns.CanUseModule("bank") and not ns.CanUseModule("guildbank") and ns.IsModuleShown("bank") and bankChip:IsShown() and not gbChip:IsShown()
+        and ax == 0 and bankChip:GetWidth() == 190 and not bankChip.more:IsShown() and describe():find("[Altine", 1, true) ~= nil, tostring(ax))
+    ns.OpenModule("ryddesekk")
+    check("bank: ...also while another tab is open there", bankChip:IsShown() and not bankChip.more:IsShown() and not gbChip:IsShown())
+    setGuild("Dragonworld")
+
+    -- Leave things as the remaining tests expect.
+    mat.characters, mat.kind = savedCharacters, savedKind
+    BAGS, STACKS = savedBags, savedStacks
+    win:Hide()
+    if wasShown then ns.OpenModule("ryddesekk") end
+    flush()
+    clearChat()
+end)()
+
+-- ============ the shortcuts beside the bags (Minimap.lua) ============
+-- While a bag is open, three small icons stand beside it: Materials, Guild
+-- Bank and Tidy Bag. A click opens that tab's pane beside the bags, as the
+-- compact view.
+;(function()
+    local function click(button) button.scripts.OnClick(button) end
+    local function point() local p, relTo, relPoint, x, y = win:GetPoint(1); return p, relTo, relPoint, x, y end
+    local strip = DragonworldBagShortcuts
+    local backpack, bag2, bag3, combined = ContainerFrame1, ContainerFrame2, ContainerFrame3, ContainerFrameCombinedBags
+    local wasShown = win:IsShown()
+    local screenWidth, screenHeight = UIParent.width, UIParent.height
+    UIParent:SetSize(1600, 900)
+    win:Hide()
+    local function icon(id)
+        for _, child in ipairs(strip and strip.children or {}) do if child.module == id then return child end end
+    end
+    local mat, bank, tidy = icon("materialer"), icon("guildbank"), icon("ryddesekk")
+    -- Where the strip stands, as the game would have worked it out from its anchor.
+    local function stripAt()
+        local p, relTo, relPoint, x, y = strip:GetPoint(1)
+        if relTo then strip.screenLeft, strip.screenBottom = relTo.screenLeft + x - strip:GetWidth(), relTo.screenBottom end
+        return p, relTo, relPoint, x, y
+    end
+
+    check("bags: the icons are made at login, on the screen itself, and hidden while no bag is open",
+        strip ~= nil and strip.parent == UIParent and not strip:IsShown() and mat ~= nil and bank ~= nil and tidy ~= nil and #strip.children == 3
+        and mat:GetWidth() == 26 and mat:GetHeight() == 26 and mat.picture.texture == "Interface\\Icons\\INV_Ore_Copper_01"
+        and bank.picture.texture == ns.modules.guildbank.icon and tidy.picture.texture == ns.modules.ryddesekk.icon
+        and mat.badge.texture == ns.ICON and not mat.checked:IsShown())
+
+    -- The backpack, at the right edge of the screen.
+    for _, bag in ipairs({ backpack, bag2, bag3 }) do bag:SetSize(178, 250) end
+    combined:SetSize(450, 400)
+    backpack.screenLeft, backpack.screenBottom = 1400, 85
+    -- What the backpack has on it before the addon has seen it open (the
+    -- size and the place above are the test's own).
+    local keysBefore = {}
+    for key in pairs(backpack) do keysBefore[key] = true end
+    backpack:Show()
+    check("bags: (the game shows a bag: nothing happens before the game is done with its bags)", not strip:IsShown())
+    flush()
+    local p, relTo, relPoint, x, y = stripAt()
+    local mp, _, _, mx, my = mat:GetPoint(1)
+    local bp, _, _, bx, by = bank:GetPoint(1)
+    local tp, _, _, tx, ty = tidy:GetPoint(1)
+    check("bags: with a bag open they stand left of it, at its bottom: Materials on top, Guild Bank under it, Tidy Bag last",
+        ns.CanUseModule("guildbank") and strip:IsShown() and mat:IsShown() and bank:IsShown() and tidy:IsShown() and p == "BOTTOMRIGHT"
+        and relTo == backpack and relPoint == "BOTTOMLEFT" and x == -3 and y == 0 and select("#", strip:GetPoint(2)) == 0
+        and strip:GetWidth() == 26 and strip:GetHeight() == 86 and mp == "TOP" and my == 0 and bp == "TOP" and by == -30
+        and tp == "TOP" and ty == -60,
+        tostring(p) .. " " .. tostring(x) .. " " .. tostring(strip:GetHeight()))
+    mat:Fire("OnEnter")
+    check("bags: an icon says which tab it opens",
+        GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.materialer)
+        and GameTooltip.lines[2] == ns.ModuleNotes(ns.modules.materialer), table.concat(GameTooltip.lines, " / "))
+    mat:Fire("OnLeave")
+
+    -- A click opens only that pane, beside the bag.
+    click(mat)
+    local id, dockedTo = ns.CompactView()
+    p, relTo, relPoint, x, y = point()
+    local bar = win.compactBar
+    check("bags: a click on Materials opens only that pane, as the compact view",
+        win:IsShown() and ns.IsCompact() and ns.IsModuleShown("materialer") and id == "materialer" and dockedTo == strip)
+    check("bags: the pane stands left of the icons (the bag is at the edge of the screen), bottoms level",
+        p == "BOTTOMRIGHT" and relTo == strip and relPoint == "BOTTOMLEFT" and x == -4 and y == 0 and select("#", win:GetPoint(2)) == 0,
+        tostring(p) .. " " .. tostring(relPoint) .. " " .. tostring(x))
+    check("bags: its title bar has the button that opens the whole addon, like the other small windows",
+        bar ~= nil and bar:IsVisible() and bar.full:IsVisible() and bar.full.label.text == ns.L.COMPACT_FULL
+        and bar.title.text:find(ns.ModuleTitle(ns.modules.materialer), 1, true) ~= nil, bar and bar.title.text)
+    check("bags: the icon whose pane is open is lit", mat.checked:IsShown() and not bank.checked:IsShown())
+    click(bank)
+    check("bags: the other icon switches the pane, where the view is",
+        ns.IsCompact() and ns.IsModuleShown("guildbank") and bank.checked:IsShown() and not mat.checked:IsShown() and select(2, ns.CompactView()) == strip)
+    click(tidy)
+    check("bags: Tidy Bag has its icon there too, and opens the same way",
+        ns.IsCompact() and ns.IsModuleShown("ryddesekk") and tidy.checked:IsShown() and not bank.checked:IsShown()
+        and select(2, ns.CompactView()) == strip and win.compactBar.title.text:find(ns.ModuleTitle(ns.modules.ryddesekk), 1, true) ~= nil)
+    click(tidy)
+    check("bags: the same icon again closes it",
+        not win:IsShown() and not ns.IsCompact() and not tidy.checked:IsShown() and not bank.checked:IsShown() and not mat.checked:IsShown())
+    click(mat)
+    click(bar.full)
+    check("bags: the button in the title bar gives the whole addon on that tab, and the icons stay by the bag",
+        win:IsShown() and not ns.IsCompact() and ns.IsModuleShown("materialer") and chipByID.materialer.selected and strip:IsShown()
+        and not mat.checked:IsShown())
+    click(bank)
+    p, relTo, relPoint, x, y = point()
+    check("bags: with the whole addon open, an icon still opens its own small window beside the bag",
+        win:IsShown() and ns.IsCompact() and ns.IsModuleShown("guildbank") and bank.checked:IsShown() and select(2, ns.CompactView()) == strip
+        and win:GetWidth() == 632 and p == "BOTTOMRIGHT" and relTo == strip and relPoint == "BOTTOMLEFT" and x == -4 and y == 0
+        and select("#", win:GetPoint(2)) == 0 and bar:IsVisible() and not win.title:IsShown(),
+        tostring(p) .. " " .. tostring(relPoint) .. " " .. tostring(x) .. " " .. tostring(win:GetWidth()))
+    -- As a player does it: the whole addon open on some tab, then the bag, then an icon.
+    backpack:Hide()
+    flush()
+    ns.OpenModule("home")
+    backpack:Show()
+    flush()
+    check("bags: (the whole addon is open on another tab, and the bag is opened)",
+        win:IsShown() and not ns.IsCompact() and ns.IsModuleShown("home") and strip:IsShown())
+    click(tidy)
+    p, relTo = point()
+    check("bags: ...whatever tab the whole addon was on",
+        win:IsShown() and ns.IsCompact() and ns.IsModuleShown("ryddesekk") and tidy.checked:IsShown() and relTo == strip and win:GetWidth() == 632)
+    click(bar.full)
+    check("bags: ...and the button in its title bar gives the whole addon back, on that tab",
+        win:IsShown() and not ns.IsCompact() and ns.IsModuleShown("ryddesekk") and win:GetWidth() == 840 and not tidy.checked:IsShown())
+    win:Hide()
+
+    -- More bags: a second column to the left of the backpack, and a bag above in that column.
+    bag2.screenLeft, bag2.screenBottom = 1400 - 11 - 178, 85
+    bag3.screenLeft, bag3.screenBottom = 1400 - 11 - 178, 85 + 250 + 8
+    bag2:Show()
+    bag3:Show()
+    flush()
+    p, relTo = stripAt()
+    check("bags: with several bags open they stand beside the leftmost one, the lowest in its column, so they cover no bag",
+        strip:IsShown() and p == "BOTTOMRIGHT" and relTo == bag2)
+    click(mat)
+    bag2:Hide()
+    flush()
+    p, relTo = stripAt()
+    check("bags: a bag that closes moves the icons to the next one, and the pane stays open",
+        relTo == bag3 and strip:IsShown() and ns.IsCompact() and ns.IsModuleShown("materialer"))
+    bag3:Hide()
+    flush()
+    p, relTo = stripAt()
+    check("bags: ...down to the last bag", relTo == backpack and strip:IsShown() and ns.IsCompact())
+    backpack:Hide()
+    flush()
+    check("bags: the last bag closed: the icons go, and the pane with them", not strip:IsShown() and not win:IsShown() and not ns.IsCompact())
+
+    -- The game moves its bags without showing or hiding one.
+    local calls = BAG_ANCHOR_CALLS
+    backpack:Show()
+    flush()
+    bag2.shown = true   -- as if it was already open somewhere else
+    UpdateContainerFrameAnchors()
+    flush()
+    p, relTo = stripAt()
+    check("bags: when the game moves its bags, the icons follow (the game's function still runs)", relTo == bag2 and BAG_ANCHOR_CALLS == calls + 1)
+    bag2.shown = false
+    backpack:Hide()
+    flush()
+
+    -- All bags in one window.
+    combined.screenLeft, combined.screenBottom = 1100, 85
+    combined:Show()
+    flush()
+    p, relTo, relPoint, x = stripAt()
+    check("bags: with all bags in one window they stand beside that one", strip:IsShown() and relTo == combined and relPoint == "BOTTOMLEFT" and x == -3)
+    combined:Hide()
+    flush()
+
+    -- Who gets which icon.
+    backpack:Show()
+    flush()
+    setGuild(nil)
+    flush()
+    mp, _, _, mx, my = mat:GetPoint(1)
+    tp, _, _, tx, ty = tidy:GetPoint(1)
+    check("bags: a character without a guild has Materials and Tidy Bag, with no hole between them: the guild's bank is not for it",
+        strip:IsShown() and mat:IsShown() and not bank:IsShown() and tidy:IsShown() and strip:GetHeight() == 56 and my == 0 and ty == -30)
+    setGuild("Dragonworld")
+    flush()
+    tp, _, _, tx, ty = tidy:GetPoint(1)
+    check("bags: ...and all three again as a member",
+        ns.IsMember() and mat:IsShown() and bank:IsShown() and tidy:IsShown() and strip:GetHeight() == 86 and ty == -60)
+    do
+        local access = ns.HasAccess
+        ns.HasAccess = function() return false end
+        backpack:Hide()
+        backpack:Show()
+        flush()
+        check("bags: a character the addon is not for gets no icons", not strip:IsShown())
+        ns.HasAccess = access
+        backpack:Hide()
+        backpack:Show()
+        flush()
+    end
+
+    -- The game may hand out secret values for where its frames are.
+    backpack.screenLeft = SECRET
+    backpack:Hide()
+    local fine = pcall(function()
+        backpack:Show()
+        flush()
+        click(mat)
+    end)
+    check("bags: when the game will not say where a bag is, the icons still stand beside it and the pane still opens",
+        fine and strip:IsShown() and select(2, strip:GetPoint(1)) == backpack and ns.IsCompact() and ns.IsModuleShown("materialer"))
+    backpack.screenLeft = 1400
+    backpack:Hide()
+    flush()
+
+    local untouched = true
+    for key in pairs(backpack) do if not keysBefore[key] then untouched = false end end
+    check("bags: nothing is written on the game's bag windows, and the icons are not their children",
+        untouched and #backpack.children == 0 and #combined.children == 0 and strip.parent == UIParent)
+
+    -- Leave things as the remaining tests expect.
+    UIParent.width, UIParent.height = screenWidth, screenHeight
+    win:Hide()
+    if wasShown then ns.OpenModule("ryddesekk") end
+    flush()
+    clearChat()
+end)()
+
+-- ============ choosing a community in the window (MainWindow.lua) ============
+-- "Switch", by the subtitle, is a button that opens the list of the places
+-- the character can represent: its guild and its communities. A click on a
+-- place chooses it and reloads the interface in the same click; the title,
+-- the line under it and the logo follow.
+;(function()
+    local nb = ns.strings.nb
+    local function click(button) button.scripts.OnClick(button) end
+    -- A click on one of the game's secure buttons: the game sends the press
+    -- and the release. What the addon wants done first runs for both; the
+    -- button's own action (the reload) runs for one of them, if the button is
+    -- still there.
+    local function secureClick(button)
+        button:Fire("OnMouseDown", "LeftButton")
+        button.scripts.PreClick(button, "LeftButton", true)
+        button.scripts.PostClick(button, "LeftButton", true)
+        button:Fire("OnMouseUp", "LeftButton")
+        button.scripts.PreClick(button, "LeftButton", false)
+        if button:IsVisible() then button.scripts.OnClick(button, "LeftButton", false) end
+        button.scripts.PostClick(button, "LeftButton", false)
+    end
+    local function away(secure) return secure == nil or not secure:IsShown() end
+    local savedClub = C_Club
+    LOOK_CLUBS = {                        -- a global: new fake state
+        { clubId = 77, name = "Dragonworld", clubType = 2 },
+        { clubId = 9002, name = "Raid Friends", clubType = 1, avatarId = 5 },
+    }
+    LOOK_AVATARS = {}
+    C_Club = {
+        GetSubscribedClubs = function() return LOOK_CLUBS end,
+        SetAvatarTexture = function(texture, avatarId, clubType)
+            LOOK_AVATARS[#LOOK_AVATARS + 1] = tostring(avatarId) .. ":" .. tostring(clubType)
+            texture:SetTexture("avatar" .. tostring(avatarId))
+        end,
+    }
+    ns.OpenModule("ryddesekk")
+    local switch, title, subtitle, emblem = win.placeSwitch, win.title, win.subtitle, win.emblem
+    local notice, list = win.reloadNotice, win.placePanel
+    local function shownRows()
+        local rows = {}
+        for _, row in ipairs(list.rows) do if row:IsShown() then rows[#rows + 1] = row end end
+        return rows
+    end
+    local function cover(index) return _G["DragonworldPlaceReloadButton" .. index] end
+    -- The list hangs on the window, so the game lets a secure button be
+    -- anchored to a line of it, and the button follows the line.
+    local function covered(index, row)
+        local secure = cover(index)
+        return secure ~= nil and secure:IsShown() and secure.allPoints == row
+    end
+    -- The place the character is written down in: the one the next load takes into use.
+    local function writtenPlace()
+        local place = DragonworldDB.places[DragonworldDB.characterPlace[(ns.CharacterKey())] or ""]
+        return place and place.name or nil
+    end
+    local savedLeft, savedTop = win.screenLeft, win.screenTop
+
+    LOOK_CLUBS = { LOOK_CLUBS[1] }
+    fire("CLUB_REMOVED", 9002)
+    check("switch: a character with a guild and no community has nothing to choose: no Switch",
+        ns.IsMember() and switch ~= nil and not switch:IsShown() and list ~= nil and not list:IsShown()
+        and title.text == "DRAGONWORLD" and subtitle.text == "GUILD-ADDON", subtitle.text)
+    LOOK_CLUBS = { { clubId = 77, name = "Dragonworld", clubType = 2 }, { clubId = 9002, name = "Raid Friends", clubType = 1, avatarId = 5 } }
+    fire("CLUB_ADDED", 9002)
+    do
+        local point, relTo, relPoint, x = switch:GetPoint(1)
+        check("switch: in a guild and a community, Switch is there: a real button by the subtitle, with an icon and an arrow, in the chosen language",
+            switch:IsShown() and switch.label.text == "Bytt" and not ns.IsCompact() and switch.kind == "Button" and switch.backdrop ~= nil
+            and switch.icon.texture == "Interface\\Buttons\\UI-RefreshButton" and switch.arrow ~= nil and switch.arrow.texture == "Interface\\Buttons\\Arrow-Down-Up"
+            and switch:GetHeight() == 22 and switch:GetWidth() >= 70 and switch:GetWidth() <= 150
+            and point == "LEFT" and relTo == subtitle and relPoint == "RIGHT" and x == 12 and not switch.selected and not list:IsShown(),
+            switch.label.text .. " " .. tostring(switch:GetWidth()))
+    end
+    switch:Fire("OnEnter")
+    check("switch: its tooltip says what it does, and that a community's channel is not private the way guild chat is",
+        GameTooltip.lines[1] == "Bytt" and GameTooltip.lines[2] == nb.PLACE_TIP and GameTooltip.lines[3] == nb.PLACE_TIP_CHANNEL
+        and nb.PLACE_TIP_CHANNEL:find("ikke privat", 1, true) ~= nil and switch.hovered == true, table.concat(GameTooltip.lines, " / "))
+    switch:Fire("OnLeave")
+
+    -- The list.
+    local reloads = RELOADS or 0
+    -- Where the game has the window and the button on the screen.
+    win.screenLeft, win.screenTop = 100, 500
+    switch.screenLeft, switch.screenBottom = 300, 420
+    click(switch)
+    local rows = shownRows()
+    check("switch: a click opens the list of the places, right under the button: the guild, marked as the one shown now, and the community",
+        list:IsShown() and switch.selected and list.heading.text == nb.PLACE_MENU_TITLE and #rows == 2
+        and rows[1].label.text == "Dragonworld (guild)" and rows[1].selected and rows[1].now.text == "vises nå"
+        and rows[2].label.text == "Raid Friends (community)" and not rows[2].selected and rows[2].now.text == ""
+        and select("#", list:GetPoint(2)) == 0, rows[1] and rows[1].label.text)
+    do
+        local p, relTo, relPoint, x, y = list:GetPoint(1)
+        check("switch: the list hangs on the window itself, at the place the button has there: the button follows the subtitle, a text, and the game anchors no secure button to what follows a text",
+            p == "TOPLEFT" and relTo == win and relPoint == "TOPLEFT" and x == 200 and y == -84
+            and Region.followsRegion(switch) == true and Region.followsRegion(list) == false and Region.followsRegion(rows[2]) == false,
+            tostring(p) .. " " .. tostring(x) .. " " .. tostring(y))
+    end
+    check("switch: ...and it says that a click switches, and that the game then loads the interface again",
+        list.note.text == nb.PLACE_PANEL_NOTE and nb.PLACE_PANEL_NOTE:find("noen sekunder", 1, true) ~= nil and list.catcher:IsShown())
+    check("switch: the line that leads somewhere else is covered by one of the game's secure reload buttons; the place shown now is not",
+        covered(2, rows[2]) and cover(2).protected and cover(2).parent == UIParent and cover(2):GetAttribute("type") == "macro"
+        and cover(2):GetAttribute("macrotext") == "/reload" and cover(2).level > rows[2]:GetFrameLevel() and cover(2).strata == "DIALOG"
+        and not covered(1, rows[1]))
+    do
+        -- A button whose place follows a text: the game will not anchor a secure button to it.
+        local host = CreateFrame("Frame", nil, UIParent)
+        local text = host:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        local target = CreateFrame("Button", nil, host)
+        target:SetSize(120, 24)
+        target:SetPoint("LEFT", text, "RIGHT", 4, 0)
+        target.SetHovered = function() end
+        local wanted, notes = true, {}
+        local place = ns.CreateReloadCover("DragonworldTestNumbersButton", "DIALOG", function() return wanted and target or nil end,
+            nil, nil, function(what) notes[#notes + 1] = what end)
+        target.GetLeft = function() return nil end          -- shown this very moment: the game has no place for it yet
+        local waiting = queued(0.05)
+        local fine = pcall(place)
+        local secure = DragonworldTestNumbersButton
+        check("switch: a secure button can't be anchored to a button that follows a text, and by the numbers only when the game knows where that button is: until then it is away, and tried again a little later",
+            fine and secure ~= nil and not secure:IsShown() and notes[1] == "unplaced" and queued(0.05) == waiting + 1
+            and not pcall(secure.SetAllPoints, secure, target), tostring(notes[1]))
+        target.GetLeft = nil
+        target.screenLeft, target.screenBottom = 400, 300
+        flush()
+        local p, relTo, relPoint, x, y = secure:GetPoint(1)
+        check("switch: ...then it is put where the button is, by the numbers, counted from the corner of the screen",
+            secure:IsShown() and secure.allPoints == nil and p == "BOTTOMLEFT" and relTo == UIParent and relPoint == "BOTTOMLEFT" and x == 400 and y == 300
+            and secure:GetWidth() == 120 and secure:GetHeight() == 24 and select("#", secure:GetPoint(2)) == 0 and notes[#notes] == "numbers",
+            tostring(x) .. " " .. tostring(y) .. " " .. tostring(notes[#notes]))
+        wanted = false
+        place()
+        target.scale = 0.5
+        wanted = true
+        place()
+        p, relTo, relPoint, x, y = secure:GetPoint(1)
+        check("switch: ...in the screen's own measure when the button is drawn smaller or larger",
+            secure:IsShown() and x == 200 and y == 150 and secure:GetWidth() == 60 and secure:GetHeight() == 12, tostring(x) .. " " .. tostring(secure:GetWidth()))
+        wanted = false
+        place()
+        check("switch: (and away again)", not secure:IsShown())
+    end
+    cover(2).scripts.OnEnter(cover(2))
+    local lit = rows[2].hovered == true
+    cover(2).scripts.OnLeave(cover(2))
+    check("switch: hovering the secure button lights up the line under it", lit and rows[2].hovered == false)
+
+    clearChat()
+    secureClick(cover(2))
+    check("switch: one click on the community saves the choice and reloads the interface; nothing on the screen moves while the click is under way",
+        RELOADS == reloads + 1 and ns.PlaceChoices()[2].chosen == true and ns.NeedsReload() == nil and ns.IsMember() and title.text == "DRAGONWORLD"
+        and list:IsShown() and covered(2, rows[2]) and not notice:IsShown() and #chat == 0, title.text .. " / " .. chatText())
+    check("switch: ...and the character is written down in the community at once, so the load that follows takes the community's data into use, with no reload after it",
+        writtenPlace() == "Raid Friends", tostring(writtenPlace()))
+    -- (The tests' game does not really reload. From here: what happens when the reload does not come.)
+    flush()
+    check("switch: should the reload not come, a moment later the choice is taken the ordinary way: the list closes, and the notice in the header offers the reload",
+        ns.NeedsReload() == "Raid Friends" and ns.PlaceKind() == "community" and not list:IsShown() and not list.catcher:IsShown()
+        and not switch.selected and away(cover(1)) and away(cover(2)) and notice:IsVisible()
+        and notice.text.text == nb.PLACE_NOTICE:format("Raid Friends") and has(nb.PLACE_RELOAD:format("Raid Friends"))
+        and DragonworldGuildReloadButton:IsShown() and DragonworldGuildReloadButton.allPoints == notice.button, chatText())
+    check("switch: the window carries the community's name and says community",
+        title.text == "RAID FRIENDS" and subtitle.text == "COMMUNITY-ADDON" and switch:IsShown(), title.text .. " / " .. subtitle.text)
+    check("switch: ...and the logo is the community's picture, drawn by the game",
+        emblem.avatar:IsShown() and emblem.avatar:GetTexture() == "avatar5" and not emblem.shield:IsShown() and not emblem.icon:IsShown()
+        and LOOK_AVATARS[#LOOK_AVATARS] == "5:1", table.concat(LOOK_AVATARS, ","))
+    C_Club.SetAvatarTexture = function() error("boom") end
+    fire("CLUB_UPDATED", 9002)
+    check("switch: ...or the addon's shield when the game will not draw it", not emblem.avatar:IsShown() and emblem.shield:IsShown() and not has("Feil"), chatText())
+    click(switch)
+    rows = shownRows()
+    clearChat()
+    dw("debug")
+    check("switch: after a click whose reload did not come, /dw debug says what the clicks did, for finding out why; the list itself says nothing of it",
+        list.note.text == nb.PLACE_PANEL_NOTE and has("switch: liste åpen: true") and has("[2/2]")
+        and has("down pre-down post-down up pre-up post-up fallback") and DragonworldDB.switchDebug == nil, chatText())
+    clearChat()
+    check("switch: while the reload is waited for no place is marked as shown, and every line leads somewhere",
+        list:IsShown() and #rows == 2 and not rows[1].selected and not rows[2].selected and rows[1].now.text == "" and rows[2].now.text == ""
+        and covered(1, rows[1]) and covered(2, rows[2]))
+    secureClick(cover(1))
+    check("switch: (back to the guild: written down there again)", writtenPlace() == "Dragonworld", tostring(writtenPlace()))
+    flush()
+    check("switch: back to the guild, whose data is still in use: all as it was, and the list is closed",
+        ns.IsMember() and ns.NeedsReload() == nil and ns.PlaceKind() == "guild" and title.text == "DRAGONWORLD"
+        and subtitle.text == "GUILD-ADDON" and not notice:IsShown() and not emblem.avatar:IsShown() and emblem.shield:IsShown()
+        and not list:IsShown() and away(cover(1)) and away(cover(2)))
+    click(switch)
+    rows = shownRows()
+    click(rows[1])
+    check("switch: a click on the place that is shown now changes nothing, and closes the list",
+        not list:IsShown() and ns.IsMember() and ns.NeedsReload() == nil and title.text == "DRAGONWORLD")
+
+    -- In combat the game's secure buttons can't be there.
+    click(switch)
+    rows = shownRows()
+    reloads = RELOADS
+    fire("PLAYER_REGEN_DISABLED")
+    inCombat = true
+    check("switch: when combat starts the secure buttons are let go of; the list stays", list:IsShown() and away(cover(1)) and away(cover(2)))
+    clearChat()
+    click(rows[2])
+    check("switch: in combat a click reaches the line itself: the choice is taken, the list closes, and the player is asked to reload afterwards",
+        RELOADS == reloads and ns.NeedsReload() == "Raid Friends" and has(nb.PLACE_RELOAD:format("Raid Friends")) and notice:IsVisible()
+        and not list:IsShown() and away(cover(2)), chatText())
+    click(switch)
+    check("switch: the list opens in combat too, without the secure buttons", list:IsShown() and away(cover(1)) and away(cover(2)))
+    inCombat = false
+    fire("PLAYER_REGEN_ENABLED")
+    rows = shownRows()
+    check("switch: when combat ends the secure buttons are back over the lines", covered(1, rows[1]) and covered(2, rows[2]))
+    secureClick(cover(2))
+    check("switch: ...and a click on the chosen place reloads", RELOADS == reloads + 1 and ns.PlaceChoices()[2].chosen == true)
+    flush()
+    click(switch)
+    secureClick(cover(1))
+    flush()
+    check("switch: (the guild again)", ns.NeedsReload() == nil and ns.IsMember() and not list:IsShown())
+
+    -- What goes wrong with the secure buttons must not stop the window from being drawn.
+    do
+        local real = CreateFrame
+        CreateFrame = function(kind, name, ...)
+            if type(name) == "string" and name:find("DragonworldPlaceReloadButton", 1, true) then error("no secure buttons today") end
+            return real(kind, name, ...)
+        end
+        LOOK_CLUBS[3] = { clubId = 9005, name = "Third Place", clubType = 1 }
+        fire("CLUB_ADDED", 9005)
+        local fine = pcall(click, switch)
+        rows = shownRows()
+        clearChat()
+        dw("debug")
+        check("switch: if a secure button can't be made, the list still opens and the header is drawn; /dw debug says what went wrong",
+            fine and list:IsShown() and #rows == 3 and rows[3].label.text == "Third Place (community)" and away(cover(3))
+            and has("switch: liste åpen: true") and has("no secure buttons today"), chatText())
+        clearChat()
+        click(rows[3])
+        check("switch: ...and a click on that line still chooses it: the list closes and the notice offers the reload",
+            ns.NeedsReload() == "Third Place" and not list:IsShown() and notice:IsVisible() and title.text == "THIRD PLACE", title.text)
+        CreateFrame = real
+        click(switch)
+        secureClick(cover(1))
+        flush()
+        LOOK_CLUBS[3] = nil
+        fire("CLUB_REMOVED", 9005)
+        clearChat()
+        check("switch: (the guild again, and two places)", ns.NeedsReload() == nil and ns.IsMember() and not list:IsShown() and switch:IsShown())
+    end
+
+    click(switch)
+    -- Closing the list.
+    click(list.catcher)
+    check("switch: a click anywhere else in the window closes the list, and takes its secure buttons away",
+        not list:IsShown() and not list.catcher:IsShown() and not switch.selected and not cover(1):IsShown() and not cover(2):IsShown())
+    click(switch)
+    click(switch)
+    check("switch: a second click on the button closes it too", not list:IsShown() and not cover(2):IsShown())
+    click(switch)
+    win:Hide()
+    check("switch: closing the window takes the secure buttons away", not cover(2):IsShown())
+    ns.OpenModule("ryddesekk")
+    check("switch: ...and the list is closed when the window opens again", win:IsShown() and not list:IsShown() and not switch.selected and not cover(2):IsShown())
+
+    -- A character without a guild.
+    setGuild(nil)
+    click(switch)
+    rows = shownRows()
+    check("switch: without a guild the title says so, and Switch offers the community",
+        title.text == "IKKE I EN GUILD" and subtitle.text == "DINE PERSONLIGE FANER" and switch:IsShown() and list:IsShown()
+        and #rows == 1 and rows[1].label.text == "Raid Friends (community)" and not rows[1].selected and covered(1, rows[1]),
+        title.text .. " / " .. subtitle.text)
+    click(switch)
+    ns.SetLanguage("sv", true)
+    local svTitle = title.text
+    ns.SetLanguage("de", true)
+    local deSubtitle = subtitle.text
+    ns.SetLanguage("en", true)
+    click(switch)
+    check("switch: the addon's own texts are written in capitals with their accented letters too, and follow the language",
+        svTitle == "INTE I NÅGON GUILD" and deSubtitle == "DEINE PERSÖNLICHEN REITER" and title.text == "NOT IN A GUILD"
+        and subtitle.text == "YOUR PERSONAL TABS" and switch.label.text == "Switch" and list.heading.text == ns.strings.en.PLACE_MENU_TITLE
+        and list.note.text == ns.strings.en.PLACE_PANEL_NOTE, svTitle .. " / " .. deSubtitle)
+    ns.SetLanguage("nb", true)
+    LOOK_CLUBS = {}
+    fire("CLUB_REMOVED", 9002)
+    check("switch: no guild and no community: nothing to choose, and the open list goes away",
+        not switch:IsShown() and not list:IsShown() and not cover(1):IsShown() and title.text == "IKKE I EN GUILD")
+    LOOK_CLUBS = { { clubId = 77, name = "Dragonworld", clubType = 2 }, { clubId = 9002, name = "Raid Friends", clubType = 1, avatarId = 5 } }
+    setGuild("Dragonworld")
+    click(switch)
+    win:Hide()
+    ns.OpenCompact("materialer")
+    check("switch: the compact view has no header, no Switch and no list", ns.IsCompact() and not switch:IsShown() and not list:IsShown() and not cover(2):IsShown())
+    ns.OpenModule("ryddesekk")
+    check("switch: ...the full window has the button again", not ns.IsCompact() and switch:IsShown() and not list:IsShown() and ns.IsMember())
+
+    win.screenLeft, win.screenTop = savedLeft, savedTop
+    switch.screenLeft, switch.screenBottom = nil, nil
+    -- Leave things as the remaining tests expect: no trace of the community.
+    C_Club = savedClub
+    LOOK_CLUBS, LOOK_AVATARS = nil, nil
+    DragonworldDB.characterChoice = nil
+    for id, place in pairs(DragonworldDB.places) do
+        if place.kind == "community" then DragonworldDB.places[id] = nil end
+    end
+    fire("PLAYER_GUILD_UPDATE", "player")
+    flush()
+    clearChat()
+    check("switch: the test addon is as it was", ns.IsMember() and ns.NeedsReload() == nil and ns.PlaceKind() == "guild"
+        and DragonworldDB.places[DragonworldDB.livePlace].nameKey == "dragonworld" and not switch:IsShown() and not list:IsShown())
+end)()
+
+-- ============ a community's roles are its ranks (Admin.lua) ============
+-- In a community the owner stands where the Guild Master does, and the roles
+-- are the ranks. The addon under test is in a guild (as rank 1 here, so the
+-- two cannot be mixed up), and the answers that say "a community is in use"
+-- are put in for the test.
+;(function()
+    local function rebuild() fire("GUILD_ROSTER_UPDATE"); flush() end
+    local savedIs, savedMine, savedRank = ns.IsCommunity, ns.CommunityMyRank, guild.rankIndex
+    guild.rankIndex = 1
+    rebuild()
+    check("community ranks: in a guild the rank is the guild's (an officer here, not the Guild Master)",
+        ns.MyRankIndex() == 1 and ns.IsOfficer() and not ns.IsGuildMaster() and ns.NumRanks() == #GUILD_RANK_NAMES and ns.RankName(0) == "Guild Master")
+    ns.IsCommunity = function() return true end
+    COMMUNITY_MY_RANK = 3                 -- a global: new fake state
+    ns.CommunityMyRank = function() return COMMUNITY_MY_RANK end
+    check("community ranks: in a community the rank is the role there, whatever the character's rank in its guild: a member is no officer",
+        ns.MyRankIndex() == 3 and not ns.IsOfficer() and not ns.IsGuildMaster())
+    COMMUNITY_MY_RANK = 0
+    check("community ranks: the owner stands where the Guild Master does", ns.MyRankIndex() == 0 and ns.IsGuildMaster() and ns.IsOfficer())
+    COMMUNITY_MY_RANK = 1
+    check("community ranks: a leader is an officer under the default limit, a moderator is not",
+        ns.OfficerLimit() == 1 and ns.IsOfficer() and not ns.IsGuildMaster())
+    COMMUNITY_MY_RANK = 2
+    check("community ranks: ...", not ns.IsOfficer())
+    check("community ranks: there are four ranks, named as the roles, so the owner can let the moderators in but not every member",
+        ns.NumRanks() == 4 and ns.RankName(0) == ns.L.CLUB_ROLE_OWNER and ns.RankName(1) == ns.L.CLUB_ROLE_LEADER
+        and ns.RankName(2) == ns.L.CLUB_ROLE_MODERATOR and ns.RankName(3) == ns.L.CLUB_ROLE_MEMBER and ns.RankName(7) == "#7")
+    COMMUNITY_MY_RANK = nil
+    check("community ranks: when the game does not say your role outright, your row in the member list does (rank 0 in the list here)",
+        ns.MyRankIndex() == 0 and ns.IsGuildMaster())
+    check("community ranks: nothing is posted in the real guild's chat from a community, and its message of the day is not shown",
+        ns.SendChat("hei", "GUILD") == false and ns.GuildMOTD() == "")
+
+    -- Leave things as the remaining tests expect.
+    ns.IsCommunity, ns.CommunityMyRank = savedIs, savedMine
+    COMMUNITY_MY_RANK = nil
+    guild.rankIndex = savedRank
+    rebuild()
+    clearChat()
+end)()
+
+-- ============ a community's messages go over its chat channel (Comm.lua) ============
+-- In a community the "guild" messages go on a chat channel named after the
+-- game's ID for the community, and only a member of the community is heard.
+-- The addon under test is in a guild, so the answers that say "a community is
+-- in use" are put in for the test (Comm.lua asks them every time). The member
+-- list stays the test guild's, so no module sees anyone come or go.
+;(function()
+    local TST = "DwChannelTest"
+    local function all(list) return table.concat(list, " ; ") end
+    -- What went out with the test's own message name, taken off the wire
+    -- (sentNow would refuse the ones that did not go to the guild).
+    local function wireNow()
+        local out, rest = {}, {}
+        for _, m in ipairs(wire) do
+            if m.prefix == TST then out[#out + 1] = m else rest[#rest + 1] = m end
+        end
+        wire = rest
+        return out
+    end
+    local function describe(list)
+        local out = {}
+        for _, m in ipairs(list) do out[#out + 1] = m.message .. "@" .. tostring(m.chatType) .. ":" .. tostring(m.target) end
+        return table.concat(out, " ; ")
+    end
+    -- An addon message as the game delivers it: prefix, text, chat type,
+    -- sender, target, zoneChannelID, localID, name.
+    local function receive(text, sender, chatType, ...) fire("CHAT_MSG_ADDON", TST, text, chatType, sender, ...) end
+
+    -- The game's chat channels (globals: new fake state).
+    COMMUNITY_CHANNELS = { [1] = "General", [2] = "Trade" }   -- [number] = name
+    COMMUNITY_JOINS, COMMUNITY_LEAVES, COMMUNITY_JOIN_WORKS = {}, {}, false
+    local savedGet, savedJoin, savedList, savedLeave = GetChannelName, JoinPermanentChannel, GetChannelList, LeaveChannelByName
+    GetChannelName = function(name)
+        for id, joined in pairs(COMMUNITY_CHANNELS) do
+            if joined:lower() == tostring(name):lower() then return id, joined, 0, false end
+        end
+        return 0
+    end
+    JoinPermanentChannel = function(...)
+        assert(select("#", ...) == 1, "the channel must be joined with its name alone, so it is in no chat window")
+        local name = ...
+        COMMUNITY_JOINS[#COMMUNITY_JOINS + 1] = name
+        if COMMUNITY_JOIN_WORKS and GetChannelName(name) == 0 then
+            local id = 3
+            while COMMUNITY_CHANNELS[id] do id = id + 1 end
+            COMMUNITY_CHANNELS[id] = name
+        end
+    end
+    GetChannelList = function()
+        local out = {}
+        for id = 1, 20 do
+            if COMMUNITY_CHANNELS[id] then
+                out[#out + 1] = id
+                out[#out + 1] = COMMUNITY_CHANNELS[id]
+                out[#out + 1] = false
+            end
+        end
+        return (table.unpack or unpack)(out)
+    end
+    LeaveChannelByName = function(name)
+        COMMUNITY_LEAVES[#COMMUNITY_LEAVES + 1] = name
+        for id, joined in pairs(COMMUNITY_CHANNELS) do
+            if joined:lower() == name:lower() then COMMUNITY_CHANNELS[id] = nil end
+        end
+    end
+
+    local savedIs, savedId, savedRead = ns.IsCommunity, ns.CommunityId, ns.ReadCommunityRoster
+    local function community(on)
+        if on then
+            ns.IsCommunity = function() return true end
+            ns.CommunityId = function() return 9002, "9002" end
+            ns.ReadCommunityRoster = function()
+                ns.IsCommunity = savedIs
+                local rows = ns.ReadGuildRoster()
+                ns.IsCommunity = function() return true end
+                return rows
+            end
+        else
+            ns.IsCommunity, ns.CommunityId, ns.ReadCommunityRoster = savedIs, savedId, savedRead
+        end
+    end
+
+    local got = {}
+    local Send = ns.CreateSender(TST)
+    ns.OnGuildMessage(TST, function(text, sender) got[#got + 1] = sender .. ">" .. text end)
+    flush()
+    wireNow()
+
+    -- 1. A guild: as always.
+    Send("g1")
+    local sent = wireNow()
+    check("community channel: in a guild the messages go on the guild channel, and no chat channel is joined",
+        #sent == 1 and sent[1].message == "g1" and sent[1].chatType == "GUILD" and sent[1].target == nil
+        and ns.CommunityChannel() == nil and #COMMUNITY_JOINS == 0, describe(sent))
+    receive("from the guild", "Altine-Stormrage", "GUILD")
+    check("community channel: ...and are taken from it", #got == 1 and got[1] == "Altine-Stormrage>from the guild", all(got))
+    receive("from a channel", "Altine-Stormrage", "CHANNEL", "", 0, 3, "DwC9002")
+    check("community channel: ...and never from a chat channel", #got == 1, all(got))
+    got = {}
+
+    -- 2. A community: the channel is joined first.
+    community(true)
+    local name, number = ns.CommunityChannel()
+    check("community channel: the channel is named after the game's ID for the community", name == "DwC9002" and number == nil, tostring(name))
+    Send("c1")
+    check("community channel: a message waits while the character is not on the channel", #wireNow() == 0 and #COMMUNITY_JOINS == 0)
+    flush()
+    check("community channel: ...the channel is joined a little later, by its name alone", #COMMUNITY_JOINS == 1 and COMMUNITY_JOINS[1] == "DwC9002"
+        and #wireNow() == 0, all(COMMUNITY_JOINS))
+    COMMUNITY_JOIN_WORKS = true
+    flush()
+    sent = wireNow()
+    name, number = ns.CommunityChannel()
+    check("community channel: ...and when the game lets it in, what waited goes out on the channel, to its number",
+        number == 3 and #sent == 1 and sent[1].message == "c1" and sent[1].chatType == "CHANNEL" and sent[1].target == "3", describe(sent))
+    Send("c2")
+    sent = wireNow()
+    check("community channel: from then on at once, and nothing goes to the guild channel",
+        #sent == 1 and sent[1].message == "c2" and sent[1].chatType == "CHANNEL" and sent[1].target == "3" and #COMMUNITY_JOINS == 2, describe(sent))
+
+    -- 3. Receiving: from the community's channel, and only from its members.
+    -- (Altine and Borin are members; Mallory is not.)
+    receive("guild chatter", "Altine-Stormrage", "GUILD")
+    check("community channel: in a community nothing is taken from the character's real guild", #got == 0, all(got))
+    receive("hello", "Altine-Stormrage", "CHANNEL", "", 0, 3, "DwC9002")
+    check("community channel: a member's message on the community's channel is taken", #got == 1 and got[1] == "Altine-Stormrage>hello", all(got))
+    receive("hello again", "Borin-Stormrage", "CHANNEL", "", 0, 3, "dwc9002")
+    check("community channel: ...whatever the capitals in the channel's name", #got == 2 and got[2] == "Borin-Stormrage>hello again", all(got))
+    receive("elsewhere", "Altine-Stormrage", "CHANNEL", "", 0, 4, "SomeOtherChannel")
+    receive("elsewhere", "Altine-Stormrage", "CHANNEL", "", 0, 4)
+    check("community channel: a message from another chat channel is not, by name or by number", #got == 2, all(got))
+    receive("by number", "Altine-Stormrage", "CHANNEL", "", 0, 3)
+    receive("bare", "Altine-Stormrage", "CHANNEL")
+    check("community channel: when the game names no channel, the number decides; with neither, the sender does",
+        #got == 4 and got[3] == "Altine-Stormrage>by number" and got[4] == "Altine-Stormrage>bare", all(got))
+    receive("mine", "Tester-Stormrage", "CHANNEL", "", 0, 3, "DwC9002")
+    check("community channel: your own echo is dropped", #got == 4, all(got))
+    local pendingBefore = ns.PendingOfficerChecks()
+    receive("let me in", "Mallory-Stormrage", "CHANNEL", "", 0, 3, "DwC9002")
+    check("community channel: someone on the channel who is not in the community is not heard: the message waits for the member list",
+        #got == 4 and ns.PendingOfficerChecks() == pendingBefore + 1, all(got))
+    clock = clock + 200
+    flush()
+    check("community channel: ...and is dropped when the list still does not have them", #got == 4 and ns.PendingOfficerChecks() == pendingBefore, all(got))
+    -- The member list cannot tell yet (right after login): the answer comes later.
+    local savedKey, savedWhen = ns.IsMemberKey, ns.WhenMemberKnown
+    local waiting = {}
+    ns.IsMemberKey = function() return nil end
+    ns.WhenMemberKnown = function(who, fn) waiting[#waiting + 1] = { who = who, fn = fn } end
+    receive("early one", "Altine-Stormrage", "CHANNEL", "", 0, 3, "DwC9002")
+    receive("early two", "Mallory-Stormrage", "CHANNEL", "", 0, 3, "DwC9002")
+    check("community channel: while the member list cannot tell yet, a message waits", #got == 4 and #waiting == 2 and waiting[1].who == "Altine-Stormrage")
+    waiting[1].fn(true)
+    waiting[2].fn(false)
+    check("community channel: ...and is handed on when the list says the sender is a member, and only then",
+        #got == 5 and got[5] == "Altine-Stormrage>early one", all(got))
+    ns.IsMemberKey, ns.WhenMemberKnown = savedKey, savedWhen
+    clearChat()
+    dw("debug")
+    check("community channel: /dw debug names the channel, its number, and what the game put in the last message on a channel",
+        has("community-kanal: DwC9002 | nummer: 3") and has("siste melding på en kanal: Mallory-Stormrage |  | 0 | 3 | DwC9002"), chatText())
+    clearChat()
+    got = {}
+
+    -- 4. The channel is lost, or the game does not know it.
+    COMMUNITY_CHANNELS[3] = nil
+    Send("c3")
+    check("community channel: off the channel again, a message waits", #wireNow() == 0)
+    flush()
+    flush()
+    sent = wireNow()
+    check("community channel: ...until the channel is joined again", ns.CommunityChannel() == "DwC9002" and select(2, ns.CommunityChannel()) == 3
+        and #sent == 1 and sent[1].message == "c3" and sent[1].target == "3", describe(sent))
+    sendResult = 7                                          -- the game: no such channel
+    local joinsBefore = #COMMUNITY_JOINS
+    Send("c4")
+    check("community channel: when the game answers that it does not know the channel, the message is kept", #wireNow() == 0)
+    sendResult = 0
+    flush()
+    flush()
+    sent = wireNow()
+    check("community channel: ...and goes out once it does", #sent == 1 and sent[1].message == "c4" and sent[1].chatType == "CHANNEL", describe(sent))
+    COMMUNITY_CHANNELS[3] = nil
+    COMMUNITY_JOIN_WORKS = false
+    Send("c5")
+    flush()
+    flush()
+    flush()
+    COMMUNITY_JOIN_WORKS = true
+    flush()
+    flush()
+    sent = wireNow()
+    check("community channel: a message that waited too long for the channel is dropped: nobody would have heard it",
+        select(2, ns.CommunityChannel()) ~= nil and #sent == 0 and #COMMUNITY_JOINS > joinsBefore, describe(sent))
+
+    -- 5. Channels of other communities the addon was used for are left.
+    COMMUNITY_CHANNELS[7] = "DwC7001"
+    COMMUNITY_CHANNELS[8] = "DwCustom"
+    COMMUNITY_LEAVES = {}
+    local ours = select(2, ns.CommunityChannel())
+    COMMUNITY_CHANNELS[ours] = nil
+    Send("c6")
+    flush()
+    flush()
+    sent = wireNow()
+    check("community channel: the channel of another community is left when ours is joined; other channels are not touched",
+        #sent == 1 and all(COMMUNITY_LEAVES) == "DwC7001" and COMMUNITY_CHANNELS[7] == nil and COMMUNITY_CHANNELS[8] == "DwCustom"
+        and COMMUNITY_CHANNELS[1] == "General" and COMMUNITY_CHANNELS[2] == "Trade", all(COMMUNITY_LEAVES))
+
+    -- 6. Back in a guild: the community's channel is left.
+    community(false)
+    COMMUNITY_LEAVES = {}
+    setGuild("Other Guild")
+    setGuild("Dragonworld")
+    flush()
+    check("community channel: when a guild is the place again, the community's channel is left",
+        ns.IsMember() and all(COMMUNITY_LEAVES) == "DwC9002" and ns.CommunityChannel() == nil and COMMUNITY_CHANNELS[8] == "DwCustom", all(COMMUNITY_LEAVES))
+    flush()
+    wireNow()
+    Send("g2")
+    sent = wireNow()
+    check("community channel: ...and the messages go on the guild channel again", #sent == 1 and sent[1].chatType == "GUILD" and sent[1].target == nil,
+        describe(sent))
+
+    -- Leave things as the remaining tests expect.
+    ns.OnGuildMessage(TST, nil)
+    GetChannelName, JoinPermanentChannel, GetChannelList, LeaveChannelByName = savedGet, savedJoin, savedList, savedLeave
+    COMMUNITY_CHANNELS, COMMUNITY_JOINS, COMMUNITY_LEAVES, COMMUNITY_JOIN_WORKS = nil, nil, nil, nil
+    flush()
+    wireNow()
+    clearChat()
+end)()
+
+-- ====== a community as the place: the tabs for a real guild, the chat buttons and the member list in the modules ======
+-- A character can represent a community instead of its guild (Core.lua,
+-- "Communities"). The addon under test is in a guild, so the answers that say
+-- "a community is in use" are put in for the test, as in the section above
+-- (the modules ask them every time). The character is then in a community AND
+-- in its real guild, the test guild: nothing of that guild may be read, kept,
+-- posted or shown. The member list stays the test guild's, and the character
+-- is on the community's channel (number 3), so what a module sends goes out.
+;(function()
+    local L = ns.L
+    local GB, PF, ST = "DragonworldGB", "DragonworldPf", "DragonworldSt"
+    local function click(button) button.scripts.OnClick(button) end
+    local function achDB() return DragonworldDB.modules.achievements end
+    local function gbDB() return DragonworldDB.modules.guildbank end
+    local function gcDB() return DragonworldDB.modules.guildchat end
+    local function all(list) return table.concat(list, " ; ") end
+
+    local realIs, realId, realRead, realChannel = ns.IsCommunity, ns.CommunityId, ns.ReadCommunityRoster, GetChannelName
+    local function yes() return true end
+    local function community(on)
+        if on then
+            ns.IsCommunity = yes
+            ns.CommunityId = function() return 9002, "9002" end
+            ns.ReadCommunityRoster = function()
+                ns.IsCommunity = realIs
+                local rows = ns.ReadGuildRoster()
+                ns.IsCommunity = yes
+                return rows
+            end
+            GetChannelName = function(name)
+                if tostring(name):lower() == "dwc9002" then return 3, "DwC9002", 0, false end
+                return 0
+            end
+        else
+            ns.IsCommunity, ns.CommunityId, ns.ReadCommunityRoster, GetChannelName = realIs, realId, realRead, realChannel
+        end
+    end
+    -- What went out under one message name, on whatever channel, taken off the
+    -- wire (sentNow would refuse the ones that did not go to the guild).
+    local function sentBy(prefix)
+        local out, rest = {}, {}
+        for _, m in ipairs(wire) do
+            if m.prefix == prefix then out[#out + 1] = m.message else rest[#rest + 1] = m end
+        end
+        wire = rest
+        return out
+    end
+    -- A message from a member on the community's channel, as the game delivers it.
+    local function onChannel(prefix, text, sender) fire("CHAT_MSG_ADDON", prefix, text, "CHANNEL", sender, "", 0, 3, "DwC9002") end
+    local added = {}
+    local function addMember(row) ROSTER[#ROSTER + 1] = row; added[#added + 1] = row; return row end
+    local function rowOf(key)
+        for _, member in ipairs(ns.ReadGuildRoster()) do if member.key == key then return member end end
+    end
+    -- The game says the community's member list changed; the modules that
+    -- read it do so a little later.
+    local function rosterChanged() ns.NotifyCommunityRoster(); flush() end
+    local function alertActive(kind)
+        for _, alert in ipairs(ns.ActiveAlerts()) do if alert.kind == kind then return true end end
+        return false
+    end
+    -- The lines one of Home's sections gives now.
+    local function homeLines(id, before)
+        for _, section in ipairs(ns.HOME_SECTIONS) do
+            if section.id == id then
+                return section.Lines({ since = SERVER_NOW - 100, now = SERVER_NOW, before = before, hasRosterBaseline = false, Member = function() end })
+            end
+        end
+        return {}
+    end
+
+    -- Keep what the rest of the tests expect.
+    DrainBanners()
+    flush()
+    local wasShown, wasSelected = win:IsShown(), nil
+    for id, chip in pairs(chipByID) do if chip.selected then wasSelected = id end end
+    local wireBefore = {}
+    for index, m in ipairs(wire) do wireBefore[index] = m end
+    local chatLinesBefore, savedNow, savedMotd = #guildChat, SERVER_NOW, GUILD_MOTD_TEXT
+    local savedStatus = ns.GetMyStatus()
+    local savedSeen = {}
+    for kind, at in pairs(DragonworldDB.alerts.seen) do savedSeen[kind] = at end
+    local banner = DragonworldMilestoneBanner
+    local savedFeed, savedGuild = {}, {}
+    for id, entry in pairs(achDB().feed) do savedFeed[id] = entry end
+    for id, entry in pairs(achDB().guild) do savedGuild[id] = entry end
+    local savedWelcome, savedBannerBox, savedJoinInit, savedInvites = achDB().welcome, achDB().banner, achDB().joinInit, achDB().invites
+    achDB().welcome, achDB().banner, achDB().invites = nil, nil, {}
+    if savedStatus ~= nil then ns.SetMyStatus(nil) end
+    ns.OpenModule("ryddesekk")
+    clearChat()
+
+    check("community modules: (the addon under test is in a guild: the Guildbank tab is there, marked as for a real guild only; Chat & Log is for both)",
+        ns.IsMember() and not ns.IsCommunity() and ns.modules.guildbank.guildOnly == true and ns.modules.guildchat.guildOnly == nil
+        and ns.CanUseModule("guildbank") and ns.CanUseModule("guildchat"))
+    community(true)
+    local heard
+    ns.OnGuildMessage("DragonworldKom", function(text) heard = text end)
+    onChannel("DragonworldKom", "ping", "Altine-Stormrage")
+    check("community modules: in a community the Guildbank tab is left out, the other tabs are not (and a member's message on the community's channel is heard)",
+        not ns.CanUseModule("guildbank") and ns.CanUseModule("guildchat") and ns.CanUseModule("events") and ns.CanUseModule("roster")
+        and ns.CanUseModule("ryddesekk") and heard == "ping", tostring(heard))
+    ns.OnGuildMessage("DragonworldKom", nil)
+
+    -- 1. The guild bank: the character stands at the bank of its real guild.
+    do
+        local savedBank = { tabs = GBANK.tabs, current = GBANK.current, money = GBANK.money, loaded = GBANK.loaded, queries = GBANK.queries, asked = GBANK.asked }
+        local savedTabs, savedMoney, savedAccess = gbDB().tabs, gbDB().money, gbDB().access
+        gbDB().tabs, gbDB().money, gbDB().access = {}, nil, {}
+        GBANK.tabs = {
+            { name = "Ekte guild", icon = 133784, slots = { [1] = { 20, 5 } } },
+            { name = "Fane to", icon = 133785, slots = { [1] = { 21, 3 } } },
+        }
+        GBANK.money, GBANK.current = 4242, 1
+        local function visitBank()
+            GBANK.asked, GBANK.queries, GBANK.loaded = {}, {}, { [1] = true }
+            fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 10)
+            fire("GUILDBANKFRAME_OPENED")
+            fire("GUILDBANKBAGSLOTS_CHANGED")
+            fire("GUILDBANK_UPDATE_MONEY")
+            for _ = 1, 4 do
+                flush()
+                local tab = table.remove(GBANK.queries, 1)
+                if tab then
+                    GBANK.loaded[tab] = true
+                    fire("GUILDBANKBAGSLOTS_CHANGED")
+                end
+            end
+            fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 10)
+            fire("GUILDBANKFRAME_CLOSED")
+        end
+        sentBy(GB)
+        clearChat()
+        visitBank()
+        local sent = sentBy(GB)
+        check("community modules: at the bank of the character's real guild nothing is asked for, kept or sent, and nothing is said in chat",
+            next(gbDB().tabs) == nil and gbDB().money == nil and next(gbDB().access) == nil and #GBANK.asked == 0 and #sent == 0 and #chat == 0,
+            all(sent) .. " / " .. chatText())
+        onChannel(GB, "M\t" .. SERVER_NOW .. "\t999\tAltine", "Altine-Stormrage")
+        flush()
+        check("community modules: ...and what another member says about a bank is not taken in", gbDB().money == nil)
+        gbDB().money = { amount = 50000, time = SERVER_NOW, by = "Altine" }
+        local linesInCommunity = #homeLines("guildbank", 10000)
+        community(false)
+        check("community modules: Home says nothing about a guild bank in a community (in a guild it says the gold changed)",
+            linesInCommunity == 0 and #homeLines("guildbank", 10000) == 1, linesInCommunity)
+        gbDB().money = nil
+        clearChat()
+        visitBank()
+        sent = sentBy(GB)
+        check("community modules: (in a guild the same visit is read and shared with the guild)",
+            gbDB().tabs[1] ~= nil and gbDB().tabs[1].items[20] == 5 and gbDB().tabs[2] ~= nil and gbDB().money ~= nil and gbDB().money.amount == 4242
+            and #GBANK.asked == 1 and #sent >= 5 and #chat == 1, all(sent) .. " / " .. chatText())
+        gbDB().tabs, gbDB().money, gbDB().access = savedTabs, savedMoney, savedAccess
+        for key, value in pairs(savedBank) do GBANK[key] = value end
+        clearChat()
+    end
+
+    -- 2. Chat & Log in a community: the chat, the log and the message of the
+    -- day of the character's real guild are not kept or shown. (What it has of
+    -- its own, the community's chat, is 2a below.)
+    do
+        local messagesBefore = #gcDB().messages
+        -- A new conversation must be the newest one: only the 50 newest are
+        -- kept, and earlier sections left some with later times.
+        local savedShift, savedWhispers = CLOCK_SHIFT, {}
+        for key, conversation in pairs(DragonworldDB.chat.whispers) do savedWhispers[key] = conversation end
+        CLOCK_SHIFT = CLOCK_SHIFT + 1000000
+        local function whispered()
+            for key, conversation in pairs(DragonworldDB.chat.whispers) do
+                if type(conversation) == "table" and tostring(conversation.name):find("Komhvisker", 1, true) then return key end
+            end
+        end
+        community(true)
+        for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+        SERVER_NOW = SERVER_NOW + 60
+        fire("CHAT_MSG_GUILD", "Prat fra den ekte guilden", "Altine-Stormrage")
+        fire("CHAT_MSG_WHISPER", "Hei fra Komhvisker", "Komhvisker-Stormrage")
+        ns.RefreshAlerts()
+        check("community modules: in a community the chat of the character's real guild is not kept, but a whisper is, and it blinks",
+            #gcDB().messages == messagesBefore and whispered() ~= nil and alertActive("whisper") and not alertActive("guildchat"))
+        local whisperAlert
+        for _, alert in ipairs(ns.ALERTS) do if alert.kind == "whisper" then whisperAlert = alert end end
+        clearChat()
+        whisperAlert.Open()
+        local gc = DragonworldWhisperScroll.parent
+        check("community modules: ...its alert opens the tab on the whispers; there is no log there",
+            ns.IsModuleShown("guildchat") and gc.views.whisper:IsShown() and gc.views.whisper.selected and gc.views.chat:IsShown()
+            and not gc.views.log:IsShown() and gc.whisperChat:IsShown() and not gc.chat:IsShown() and not gc.log:IsShown()
+            and gc.whisperName.text:find("Komhvisker", 1, true) ~= nil and #chat == 0, chatText())
+        click(gc.views.log)
+        check("community modules: ...and the hidden Log chip cannot bring the guild's log up", not gc.log:IsShown() and not gc.views.log:IsShown())
+        click(gc.views.whisper)
+        GUILD_MOTD_TEXT = "Raid fredag kl 20!"
+        local motdInCommunity = #homeLines("motd", "En eldre melding")
+        community(false)
+        check("community modules: Home shows no message of the day in a community (in a guild it shows a new one)",
+            motdInCommunity == 0 and #homeLines("motd", "En eldre melding") == 1, motdInCommunity)
+        ns.OpenModule("ryddesekk")
+        ns.OpenModule("guildchat")
+        check("community modules: (in a guild the tab has its three views again, and the whisper that came in the community is still there: whispers are the player's own)",
+            gc.views.chat:IsShown() and gc.views.log:IsShown() and gc.views.whisper:IsShown() and whispered() ~= nil)
+        ns.OpenModule("ryddesekk")
+        GUILD_MOTD_TEXT = savedMotd
+        for key in pairs(DragonworldDB.chat.whispers) do DragonworldDB.chat.whispers[key] = nil end
+        for key, conversation in pairs(savedWhispers) do DragonworldDB.chat.whispers[key] = conversation end
+        CLOCK_SHIFT = savedShift
+        ns.MarkAlertSeen("whisper")
+    end
+
+    -- 2a. The community's own chat: in a community the Chat view shows the
+    -- community's General stream, with the history the game has, and the
+    -- field at the bottom sends to it.
+    do
+        local nb = ns.strings.nb
+        local gc = DragonworldWhisperScroll.parent
+        local names = { "GetStreams", "FocusStream", "GetMessageRanges", "GetMessagesBefore", "GetMessageInfo",
+            "RequestMoreMessagesBefore", "IsBeginningOfStream", "SendMessage", "IsSubscribedToStream" }
+        local savedClub, savedApi = C_Club, {}
+        C_Club = C_Club or {}                 -- (this part of the tests has no fake clubs of its own)
+        for _, name in ipairs(names) do savedApi[name] = C_Club[name] end
+        -- What the tab keeps is the guild's in this test (the place is not
+        -- exchanged here): set it aside, in the table the module holds.
+        local kept = gcDB().messages
+        local savedLines = {}
+        for index = #kept, 1, -1 do savedLines[index] = table.remove(kept, index) end
+        local base = NOW + 500000
+
+        -- The game's side: the community's streams and the lines in them.
+        -- CLUB_CHAT is a global: new fake state.
+        -- (1e6, not 1000000: the tests' Lua counts whole numbers in 32 bits, the game's does not.)
+        local function line(n, name, text, own)
+            return { messageId = { epoch = (base + n * 60) * 1e6, position = n }, content = text,
+                author = { name = name, isSelf = own or false, classID = 8 }, destroyed = false, edited = false }
+        end
+        CLUB_CHAT = { lines = { line(1, "Altine Stormrage", "Hei alle"), line(2, "Borin Stormrage", "Noen som vil kjøre?"),
+            line(3, "Tester", "Jeg er med", true) }, have = 0, focused = {}, asked = {}, sent = {} }
+        C_Club.GetStreams = function(clubId)
+            if clubId ~= 9002 then return {} end
+            return { { streamId = 5, name = "Officers", streamType = 4 }, { streamId = 1, name = "General", streamType = 0 } }
+        end
+        C_Club.FocusStream = function(clubId, streamId) CLUB_CHAT.focused[#CLUB_CHAT.focused + 1] = clubId .. ":" .. streamId; return true end
+        C_Club.IsSubscribedToStream = function() return #CLUB_CHAT.focused > 0 end
+        -- The game has downloaded the newest `have` lines.
+        local function first() return #CLUB_CHAT.lines - CLUB_CHAT.have + 1 end
+        C_Club.GetMessageRanges = function(clubId, streamId)
+            assert(clubId == 9002 and streamId == 1, "the General stream of the community")
+            if CLUB_CHAT.have == 0 then return {} end
+            return { { oldestMessageId = CLUB_CHAT.lines[first()].messageId, newestMessageId = CLUB_CHAT.lines[#CLUB_CHAT.lines].messageId } }
+        end
+        C_Club.GetMessagesBefore = function(clubId, streamId, newest, count)
+            assert(clubId == 9002 and streamId == 1 and type(newest) == "table" and type(count) == "number")
+            local list = {}
+            for index = first(), #CLUB_CHAT.lines do list[#list + 1] = CLUB_CHAT.lines[index] end
+            return list
+        end
+        C_Club.GetMessageInfo = function(clubId, streamId, id)
+            for _, info in ipairs(CLUB_CHAT.lines) do
+                if info.messageId.epoch == id.epoch and info.messageId.position == id.position then return info end
+            end
+        end
+        C_Club.RequestMoreMessagesBefore = function(clubId, streamId, id, count)
+            CLUB_CHAT.asked[#CLUB_CHAT.asked + 1] = id and "more" or "first"
+            return false
+        end
+        C_Club.IsBeginningOfStream = function() return CLUB_CHAT.have >= #CLUB_CHAT.lines end
+        C_Club.SendMessage = function(clubId, streamId, text)
+            assert(not chatLock, "sent to a community while the game had chat locked")
+            CLUB_CHAT.sent[#CLUB_CHAT.sent + 1] = clubId .. ":" .. streamId .. ":" .. text
+        end
+        local function shown()
+            local out = {}
+            for _, m in ipairs(gc.chat.messages or {}) do out[#out + 1] = m.text end
+            return out
+        end
+        local function texts()
+            local out = {}
+            for _, m in ipairs(kept) do out[#out + 1] = m.from .. ": " .. m.text end
+            return table.concat(out, " | ")
+        end
+
+        community(true)
+        ns.OpenModule("ryddesekk")
+        ns.OpenModule("guildchat")
+        click(gc.views.chat)
+        check("community chat: in a community the tab has the community's chat and the whispers, and no log; it is called Chat there",
+            ns.IsModuleShown("guildchat") and gc.views.chat:IsShown() and gc.views.chat.selected and gc.views.whisper:IsShown()
+            and not gc.views.log:IsShown() and (select(4, gc.views.whisper:GetPoint(1))) == 14 + 126 and gc.chat:IsShown()
+            and gc.chatInput:IsShown() and not gc.log:IsShown() and gc.motd.text == "" and ns.ModuleTitle(ns.modules.guildchat) == "Chat")
+        check("community chat: the game is asked to send the General stream's lines, and for its history; until it comes the view says where the lines will come from",
+            CLUB_CHAT.focused[1] == "9002:1" and #CLUB_CHAT.asked == 1 and CLUB_CHAT.asked[1] == "first" and #kept == 0
+            and #shown() == 1 and shown()[1] == nb.GC_EMPTY_COMMUNITY, table.concat(CLUB_CHAT.focused, ",") .. " / " .. #CLUB_CHAT.asked)
+        click(gc.views.log)
+        check("community chat: the hidden Log chip cannot bring a guild's log up", gc.chat:IsShown() and not gc.log:IsShown())
+        click(gc.views.chat)
+
+        -- The watch comes on a moment after it was asked for: a request for
+        -- history made before that may have been lost.
+        fire("CLUB_STREAM_SUBSCRIBED", 9002, 1)
+        check("community chat: when the game says the stream is watched, the history is asked for again", #CLUB_CHAT.asked == 2 and CLUB_CHAT.asked[2] == "first")
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 9002, 1, {}, {})
+        check("community chat: ...but not over and over while nothing has come", #CLUB_CHAT.asked == 2)
+
+        -- A part of the history arrives: the two newest lines.
+        flush()
+        CLUB_CHAT.have = 2
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 9002, 1, {}, {})
+        check("community chat: the game has the newest lines only: they are shown, and the older ones are asked for",
+            #kept == 2 and #shown() == 2 and kept[1].from == "Borin Stormrage" and #CLUB_CHAT.asked == 3 and CLUB_CHAT.asked[3] == "more",
+            texts() .. " / " .. table.concat(CLUB_CHAT.asked, ","))
+
+        -- The rest arrives.
+        CLUB_CHAT.have = 3
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 9002, 1, {}, {})
+        local l = shown()
+        check("community chat: the history the game has is shown, oldest first, with the time, the name as a link and the text",
+            #l == 3 and l[1] == "|cff909090[" .. date("%H:%M", base + 60) .. "]|r |Hplayer:Altine Stormrage|h[" .. l[1]:match("%[(|c%x+Altine Stormrage|r)%]") .. "]|h: Hei alle"
+            and l[2]:find("Borin Stormrage", 1, true) ~= nil and l[2]:find("Noen som vil kjøre?", 1, true) ~= nil
+            and l[3]:find("Tester", 1, true) ~= nil and l[3]:find("Jeg er med", 1, true) ~= nil, table.concat(l, " / "))
+        check("community chat: each line is kept with the game's identity for it, and yours is marked as your own",
+            #kept == 3 and kept[1].e == (base + 60) * 1e6 and kept[1].p == 1 and kept[1].t == base + 60 and kept[1].own == nil
+            and kept[3].own == true and kept[3].from == "Tester", texts())
+        flush()
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 9002, 1, {}, {})
+        check("community chat: the game has the stream from its first line: nothing more is asked for", #CLUB_CHAT.asked == 3 and #kept == 3)
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 9002, 1, {}, {})
+        check("community chat: the same history again adds nothing: a line is never kept twice", #kept == 3 and #shown() == 3)
+
+        -- A new line, while the view is open.
+        CLUB_CHAT.lines[4] = line(4, "Altine Stormrage", "Da går vi")
+        CLUB_CHAT.have = 4
+        fire("CLUB_MESSAGE_ADDED", 9002, 1, CLUB_CHAT.lines[4].messageId)
+        l = shown()
+        check("community chat: a new line shows up at once, last",
+            #kept == 4 and #l == 4 and l[4]:find("Da går vi", 1, true) ~= nil, table.concat(l, " / "))
+        fire("CLUB_MESSAGE_ADDED", 9002, 5, CLUB_CHAT.lines[4].messageId)
+        fire("CLUB_MESSAGE_ADDED", 9001, 1, CLUB_CHAT.lines[4].messageId)
+        check("community chat: a line in another stream, or in another community, is not taken", #kept == 4)
+        do
+            local real = C_Club.GetMessageInfo
+            C_Club.GetMessageInfo = function() return SECRET end
+            local fine = pcall(fire, "CLUB_MESSAGE_ADDED", 9002, 1, CLUB_CHAT.lines[4].messageId)
+            C_Club.GetMessageInfo = function() error("boom") end
+            fine = pcall(fire, "CLUB_MESSAGE_ADDED", 9002, 1, CLUB_CHAT.lines[4].messageId) and fine
+            C_Club.GetMessageInfo = real
+            check("community chat: a line the game keeps secret, or will not give, is left alone without an error", fine and #kept == 4)
+        end
+
+        -- A line is edited, and one is deleted.
+        CLUB_CHAT.lines[2].content, CLUB_CHAT.lines[2].edited = "Noen som vil kjøre i kveld?", true
+        fire("CLUB_MESSAGE_UPDATED", 9002, 1, CLUB_CHAT.lines[2].messageId)
+        check("community chat: an edited line gets its new text, in its place",
+            #kept == 4 and kept[2].text == "Noen som vil kjøre i kveld?" and shown()[2]:find("i kveld?", 1, true) ~= nil, texts())
+        CLUB_CHAT.lines[1].destroyed = true
+        fire("CLUB_MESSAGE_UPDATED", 9002, 1, CLUB_CHAT.lines[1].messageId)
+        check("community chat: a deleted line goes", #kept == 3 and #shown() == 3 and not texts():find("Hei alle", 1, true), texts())
+
+        -- Writing.
+        local sentToGuild = #guildChat
+        clearChat()
+        gc.chatInput:TypeText("  Hei fra |addonen  ")
+        gc.chatInput.scripts.OnEnterPressed(gc.chatInput)
+        check("community chat: the field at the bottom sends to the community's chat, and to no guild",
+            #CLUB_CHAT.sent == 1 and CLUB_CHAT.sent[1] == "9002:1:Hei fra /addonen" and #guildChat == sentToGuild and gc.chatInput.text == ""
+            and #chat == 0, tostring(CLUB_CHAT.sent[1]) .. " / " .. chatText())
+        gc.chatInput:TypeText("   ")
+        gc.chatInput.scripts.OnEnterPressed(gc.chatInput)
+        check("community chat: an empty line is not sent", #CLUB_CHAT.sent == 1)
+        chatLock = true
+        gc.chatInput:TypeText("Midt i en kamp")
+        gc.chatInput.scripts.OnEnterPressed(gc.chatInput)
+        chatLock = false
+        check("community chat: while the game has chat locked nothing is sent, and the player is told; the text stays in the field",
+            #CLUB_CHAT.sent == 1 and has(nb.GC_BLOCKED) and gc.chatInput.text == "Midt i en kamp", chatText())
+        gc.chatInput:SetText("")
+        clearChat()
+        do
+            local streams = C_Club.GetStreams
+            C_Club.GetStreams = function() return nil end
+            community(false)
+            community(true)
+            local other = ns.CommunityId
+            ns.CommunityId = function() return 9004, "9004" end   -- a community whose streams the game has not loaded
+            gc.chatInput:TypeText("For tidlig")
+            gc.chatInput.scripts.OnEnterPressed(gc.chatInput)
+            check("community chat: before the game has the community's streams nothing is sent, and the player is told to try again",
+                #CLUB_CHAT.sent == 1 and has(nb.GC_CLUB_WAIT), chatText())
+            gc.chatInput:SetText("")
+            ns.CommunityId = other
+            C_Club.GetStreams = streams
+            clearChat()
+        end
+
+        -- The flashing: what others wrote is new, what you wrote is not.
+        do
+            local alert
+            for _, a in ipairs(ns.ALERTS) do if a.kind == "guildchat" then alert = a end end
+            local items = table.concat(alert.Items(0), " / ")
+            check("community chat: its lines can make the button blink like guild chat (when that is turned on): others' lines, not your own",
+                alert.Check(0) == true and alert.Check(base + 100000) == false and items:find("Da går vi", 1, true) ~= nil
+                and items:find("i kveld?", 1, true) ~= nil and not items:find("Jeg er med", 1, true), items)
+        end
+
+        -- The real guild's chat stays out, and the community's lines stay out of the guild's view.
+        fire("CHAT_MSG_GUILD", "Prat fra den ekte guilden", "Altine-Stormrage")
+        check("community chat: the chat of the character's real guild is not mixed into it", #kept == 3 and not texts():find("ekte guilden", 1, true))
+
+        community(false)
+        ns.OpenModule("ryddesekk")
+        for index = #kept, 1, -1 do table.remove(kept, index) end
+        for index, message in ipairs(savedLines) do kept[index] = message end
+        for _, name in ipairs(names) do C_Club[name] = savedApi[name] end
+        C_Club = savedClub
+        clearChat()
+    end
+
+    -- 2b. Chat & Log on a character without a guild or community: the whispers
+    -- only, as in a community, with their windows, and nothing of a guild.
+    do
+        local messagesBefore = #gcDB().messages
+        local savedShift, savedWhispers, savedPopouts = CLOCK_SHIFT, {}, {}
+        for key, conversation in pairs(DragonworldDB.chat.whispers) do savedWhispers[key] = conversation end
+        for key, popout in pairs(DragonworldDB.chat.popouts) do savedPopouts[key] = popout end
+        CLOCK_SHIFT = CLOCK_SHIFT + 2000000
+        local function whispered()
+            for key, conversation in pairs(DragonworldDB.chat.whispers) do
+                if type(conversation) == "table" and tostring(conversation.name):find("Utenguild", 1, true) then return key end
+            end
+        end
+        local function ownWindow()
+            for _, child in ipairs(UIParent.children) do
+                if child.grip and child.chat and child:IsShown() and child.title.text and child.title.text:find("Utenguild", 1, true) then return child end
+            end
+        end
+        local gc = DragonworldWhisperScroll.parent
+        local gcChip = chipByID.guildchat
+        ns.OpenModule("guildchat")
+        click(gc.views.chat)
+        check("no guild: (in a guild the tab is on the guild chat)", ns.IsMember() and gc.chat:IsShown() and gc.views.chat.selected)
+
+        setGuild(nil)
+        check("no guild: a character without a guild or community has the chat tab, for its whispers; the guild's other tabs stay away",
+            not ns.IsMember() and not ns.IsCommunity() and ns.HasAccess() and ns.CanUseModule("guildchat") and not ns.CanUseModule("roster")
+            and not ns.CanUseModule("home") and not ns.CanUseModule("guildbank") and not ns.CanUseModule("events")
+            and ns.modules.guildchat.outsideToo == true and ns.modules.guildchat.personal == nil)
+        ns.OpenModule("guildchat")
+        check("no guild: the tab has the whispers only there: no guild chat, no message of the day and no log",
+            win:IsShown() and ns.IsModuleShown("guildchat") and gcChip:IsShown() and gcChip.selected and gc.views.whisper:IsShown()
+            and gc.views.whisper.selected and not gc.views.chat:IsShown() and not gc.views.log:IsShown()
+            and (select(4, gc.views.whisper:GetPoint(1))) == 14 and gc.whisperChat:IsShown() and not gc.chat:IsShown() and not gc.motd:IsShown()
+            and not gc.log:IsShown() and not gc.chatInput:IsShown())
+        check("no guild: ...and it is called Whispers there, in the menu and wherever the tab is named",
+            gcChip.label.text == "Hvisking" and ns.ModuleTitle(ns.modules.guildchat) == "Hvisking", gcChip.label.text)
+        setGuild("Dragonworld")
+        check("no guild: when the guild's name arrives (a little after login), the tab is back on the view that was chosen, by itself, under its own name",
+            ns.IsMember() and gc.views.chat:IsShown() and gc.views.log:IsShown() and gc.views.chat.selected and gc.chat:IsShown()
+            and not gc.whisperChat:IsShown() and gcChip.label.text == "Chat og logg" and ns.ModuleTitle(ns.modules.guildchat) == "Chat og logg",
+            gcChip.label.text)
+        community(true)
+        check("no guild: (in a community, where it has chat and whispers but no log, the tab is called Chat)",
+            ns.ModuleTitle(ns.modules.guildchat) == "Chat")
+        community(false)
+        setGuild(nil)
+        win:Hide()
+
+        -- (What has been shown is seen: the whisper must come after that.)
+        for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+        SERVER_NOW = SERVER_NOW + 60
+        fire("CHAT_MSG_GUILD", "Prat fra en guild", "Altine-Stormrage")
+        fire("CHAT_MSG_WHISPER", "Hei fra Utenguild", "Utenguild-Stormrage")
+        ns.RefreshAlerts()
+        check("no guild: a whisper is kept there and the button blinks for it; guild chat is not kept, and nothing else blinks",
+            #gcDB().messages == messagesBefore and whispered() ~= nil and alertActive("whisper") and #ns.ActiveAlerts() == 1,
+            tostring(whispered()) .. " / " .. #ns.ActiveAlerts() .. " / " .. (#gcDB().messages - messagesBefore) .. " / " .. tostring(alertActive("whisper")))
+        local whisperAlert
+        for _, alert in ipairs(ns.ALERTS) do if alert.kind == "whisper" then whisperAlert = alert end end
+        clearChat()
+        whisperAlert.Open()
+        check("no guild: its alert opens the tab on that conversation",
+            win:IsShown() and ns.IsModuleShown("guildchat") and gc.views.whisper.selected and gc.whisperChat:IsShown() and not gc.chat:IsShown()
+            and gc.whisperName.text:find("Utenguild", 1, true) ~= nil and #chat == 0, chatText())
+        ns.RefreshAlerts()
+        check("no guild: ...and what is open is seen", not alertActive("whisper"))
+        click(gc.views.chat)
+        check("no guild: the hidden chips cannot bring a guild chat up", gc.whisperChat:IsShown() and not gc.chat:IsShown())
+
+        local sent = #guildChat
+        gc.whisperInput:TypeText("Hei tilbake")
+        gc.whisperInput.scripts.OnEnterPressed(gc.whisperInput)
+        check("no guild: the field at the bottom answers with a whisper",
+            #guildChat == sent + 1 and guildChat[#guildChat].chatType == "WHISPER" and guildChat[#guildChat].target == "Utenguild-Stormrage"
+            and guildChat[#guildChat].text == "Hei tilbake")
+        gc.chatInput:SetText("Til guilden") -- (the field is hidden there)
+        gc.chatInput.scripts.OnEnterPressed(gc.chatInput)
+        gc.chatInput:SetText("")
+        check("no guild: ...and nothing can go to a guild chat from there", #guildChat == sent + 1)
+        click(gc.whisperPopout)
+        local window = ownWindow()
+        check("no guild: the conversation opens in a window of its own there too",
+            window ~= nil and window:IsShown() and window.chat.messages[1].text:find("Hei fra Utenguild", 1, true) ~= nil
+            and DragonworldDB.chat.popouts[whispered()].open == true)
+        if window then
+            window.input:TypeText("Fra vinduet")
+            window.input.scripts.OnEnterPressed(window.input)
+            check("no guild: ...and answers from it", #guildChat == sent + 2 and guildChat[#guildChat].target == "Utenguild-Stormrage")
+            click(window.close)
+        end
+        check("no guild: Home says nothing about a message of the day there", #homeLines("motd", "En eldre melding") == 0)
+
+        setGuild("Dragonworld")
+        ns.OpenModule("ryddesekk")
+        ns.OpenModule("guildchat")
+        check("no guild: (back in a guild the tab has its three views, and the whisper that came without one is still there)",
+            gc.views.chat:IsShown() and gc.views.log:IsShown() and gc.views.whisper:IsShown() and whispered() ~= nil)
+        ns.OpenModule("ryddesekk")
+        for key in pairs(DragonworldDB.chat.whispers) do DragonworldDB.chat.whispers[key] = nil end
+        for key, conversation in pairs(savedWhispers) do DragonworldDB.chat.whispers[key] = conversation end
+        for key in pairs(DragonworldDB.chat.popouts) do DragonworldDB.chat.popouts[key] = nil end
+        for key, popout in pairs(savedPopouts) do DragonworldDB.chat.popouts[key] = popout end
+        CLOCK_SHIFT = savedShift
+        ns.MarkAlertSeen("whisper")
+        clearChat()
+    end
+
+    -- 3. Guild events: the game's calendar and "Post in guild chat".
+    do
+        local savedCannot, createdBefore, linesBefore = guild.cannotMakeEvents, #calendar.created, #guildChat
+        guild.cannotMakeEvents = nil          -- the rank in the real guild may make guild events
+        community(true)
+        ns.OpenModule("events")
+        click(gv.newButton)
+        click(form.audienceChips.A)
+        form.titleBox:SetText("Kveld i communityet")
+        form.noteBox:SetText("")
+        form.dateBox:SetText("28.11.2026")
+        form.timeBox:SetText("20:00")
+        form.calendarCheck:SetChecked(true)
+        form.weeklyCheck:SetChecked(false)
+        for _, box in pairs(form.needBoxes) do box:SetText("") end
+        form.capBox:SetText("")
+        clearChat()
+        click(form.save)
+        local made
+        for _, event in pairs(evDB().events) do
+            if event.title == "Kveld i communityet" and not event.deleted then made = event end
+        end
+        check("community modules: an event for everyone made in a community goes into your own calendar in the game, never the real guild's",
+            made ~= nil and made.cal == true and made.own == true and made.aud == nil and #calendar.created == createdBefore + 1
+            and calendar.created[#calendar.created].kind == "PLAYER" and has(L.EV_CAL_ADDED) and not has(L.EV_CAL_ADDED_GUILD), chatText())
+        check("community modules: ...and it has no button to post it in guild chat",
+            detail:IsVisible() and detail.title.text == "Kveld i communityet" and detail.delete:IsShown() and not detail.share:IsShown())
+        click(detail.share)
+        check("community modules: ...whose click would post nothing either", #guildChat == linesBefore)
+        community(false)
+        ns.OpenModule("ryddesekk")
+        ns.OpenModule("events")
+        local shownInGuild = detail:IsVisible() and detail.title.text == "Kveld i communityet" and detail.share:IsShown()
+        click(detail.share)
+        check("community modules: (in a guild the same event has the button, and it posts the event)", shownInGuild and #guildChat == linesBefore + 2, #guildChat - linesBefore)
+        if made then
+            evDB().events[made.id] = nil
+            for _, log in pairs(evDB().inCalendar or {}) do
+                if type(log) == "table" then log[made.id] = nil end
+            end
+        end
+        while #calendar.created > createdBefore do table.remove(calendar.created) end
+        guild.cannotMakeEvents = savedCannot
+        ns.OpenModule("ryddesekk")
+        clearChat()
+    end
+
+    -- 4. Milestones, new members and the gold banner. The community's member
+    -- list is read when the game says it changed (never GUILD_ROSTER_UPDATE).
+    do
+        community(true)
+        local nullRow = addMember({ "Komnull-Stormrage", "Member", 3, 0, "", "", "", "", false, 0, "", guid = "Player-1-Komnull", last = { 0, 0, 2, 0 } })
+        achDB().joinInit = nil
+        rosterChanged()
+        check("community modules: the first time a community's member list is read nobody is new; a member whose level the game has not given yet is known too",
+            achDB().joinInit == true and achDB().feed["Player-1-Komnull:J"] == nil and achDB().levels["Player-1-Komnull"] == 0 and not banner:IsShown())
+        nullRow[4], nullRow[9], nullRow[11] = 37, true, "HUNTER"
+        rosterChanged()
+        check("community modules: ...when the game gives that member's level later, the member is not welcomed as new, and has passed no level milestone",
+            achDB().feed["Player-1-Komnull:J"] == nil and not banner:IsShown() and achDB().levels["Player-1-Komnull"] == 37
+            and achDB().feed["Player-1-Komnull:L20"] == nil and achDB().feed["Player-1-Komnull:L30"] == nil)
+
+        nullRow[4] = 40
+        local linesBefore = #guildChat
+        clearChat()
+        rosterChanged()
+        local milestone = achDB().feed["Player-1-Komnull:L40"]
+        check("community modules: a member who passes a level milestone gets the gold banner, with Hooray! where a guild has Gratz!",
+            milestone ~= nil and banner:IsShown() and banner.text.text:find("Komnull", 1, true) ~= nil and banner.button.label.text == L.ACH_HOORAY,
+            banner.button.label.text)
+        click(banner.button)
+        check("community modules: ...the button only closes it: nothing is posted in the real guild's chat, and no error is said",
+            not banner:IsShown() and #guildChat == linesBefore and milestone ~= nil and milestone.gratz == nil and #chat == 0, chatText())
+        flush()
+        ns.OpenModule("achievements")
+        local achPanel = DragonworldAchievementsScroll.parent
+        if not achPanel.feedChip.selected then click(achPanel.feedChip) end
+        local function feedRow(id)
+            for _, row in ipairs(DragonworldAchievementsScroll.scrollChild.children) do
+                if row:IsShown() and row.entry and row.entry.id == id then return row end
+            end
+        end
+        local hidden = feedRow("Player-1-Komnull:L40") ~= nil and not feedRow("Player-1-Komnull:L40").gratz:IsShown()
+        community(false)
+        click(achPanel.guildChip)
+        click(achPanel.feedChip)
+        check("community modules: the line in the Achievements tab has no Gratz! button in a community (in a guild it has)",
+            hidden and feedRow("Player-1-Komnull:L40") ~= nil and feedRow("Player-1-Komnull:L40").gratz:IsShown())
+        community(true)
+        ns.OpenModule("ryddesekk")
+
+        local lateRow = addMember({ "Komsen-Stormrage", "Member", 3, 0, "", "", "", "", false, 0, "", guid = "Player-1-Komsen", last = { 0, 0, 0, 3 } })
+        rosterChanged()
+        local lateJoin = achDB().feed["Player-1-Komsen:J"]
+        check("community modules: someone new in the community is listed as joined when first seen, also before the game has given the level; offline, so without a banner",
+            lateJoin ~= nil and lateJoin.kind == "J" and lateJoin.bannered == true and not banner:IsShown() and achDB().levels["Player-1-Komsen"] == 0)
+        lateRow[4], lateRow[11] = 25, "ROGUE"
+        rosterChanged()
+        check("community modules: ...and only that once: the level coming later is no second join and no milestone",
+            lateJoin ~= nil and achDB().feed["Player-1-Komsen:J"] == lateJoin and not banner:IsShown() and achDB().levels["Player-1-Komsen"] == 25
+            and achDB().feed["Player-1-Komsen:L20"] == nil)
+
+        addMember({ "Komny-Stormrage", "Member", 3, 12, "Hunter", "", "", "", true, 0, "HUNTER", guid = "Player-1-Komny" })
+        linesBefore = #guildChat
+        clearChat()
+        rosterChanged()
+        local join = achDB().feed["Player-1-Komny:J"]
+        check("community modules: a new member who is online gets the welcome banner, with Hooray! where a guild has Welcome!, and no second button",
+            join ~= nil and banner:IsShown() and banner.title.text == L.WEL_BANNER and banner.button.label.text == L.ACH_HOORAY and not banner.button2:IsShown(),
+            banner.button.label.text)
+        click(banner.button)
+        check("community modules: ...the button only closes it: no greeting in the real guild's chat, and no error is said",
+            not banner:IsShown() and #guildChat == linesBefore and join ~= nil and join.gratz == nil and #chat == 0, chatText())
+        flush()
+        local noButton = ns.WelcomeButtonFor(rowOf("Komny-Stormrage")) == nil
+        community(false)
+        check("community modules: ...and the other tabs have no Welcome! button for them (in a guild they have)",
+            noButton and ns.WelcomeButtonFor(rowOf("Komny-Stormrage")) ~= nil)
+        community(true)
+
+        local invitesBefore = #guildInvites
+        fire("CHAT_MSG_SYSTEM", "Komfalsk has joined the guild.")
+        C_GuildInfo.Invite("Kominvitert")
+        fire("CHAT_MSG_SYSTEM", "You have invited Kominvitert To to join your guild.")
+        flush()
+        check("community modules: someone joining the character's real guild, and an invite to it, are nothing to the community",
+            achDB().feed["name:komfalsk:J"] == nil and not banner:IsShown() and achDB().invites.kominvitert == nil and achDB().invites.kominvitertto == nil)
+        community(false)
+        fire("CHAT_MSG_SYSTEM", "You have invited Kominvitert To to join your guild.")
+        check("community modules: (in a guild that invite is remembered)", achDB().invites.kominvitertto ~= nil)
+        while #guildInvites > invitesBefore do table.remove(guildInvites) end
+
+        community(true)
+        ns.ShowGuildFirstSample()
+        local labelInCommunity = banner:IsShown() and banner.button.label.text
+        click(banner.button)
+        flush()
+        community(false)
+        ns.ShowGuildFirstSample()
+        check("community modules: the banner for a guild first reads Hooray! in a community too (Gratz! in a guild)",
+            labelInCommunity == L.ACH_HOORAY and banner:IsShown() and banner.button.label.text == L.ACH_GRATZ, tostring(labelInCommunity))
+        click(banner.button)
+        flush()
+        clearChat()
+    end
+
+    -- 5. Leading a group: "also say it in guild chat".
+    do
+        local grp = DragonworldDB.modules.dungeons
+        local myKey = ns.CharacterKey()
+        grp.mine = type(grp.mine) == "table" and grp.mine or {}
+        local savedPost = grp.mine[myKey]
+        grp.mine[myKey] = nil
+        ns.OpenModule("dungeons")
+        ns.OpenGroupForm()
+        local groupForm = DragonworldGroupForm
+        local boxInGuild = groupForm:IsShown() and groupForm.chatCheck:IsShown()
+        click(groupForm.cancel)
+        community(true)
+        ns.OpenGroupForm()
+        check("community modules: the form for leading a group has no 'also say it in guild chat' box in a community (in a guild it has)",
+            boxInGuild and groupForm:IsShown() and not groupForm.chatCheck:IsShown())
+        click(groupForm.cancel)
+        -- The box ticked while a guild was the place: the post still says nothing there.
+        community(false)
+        ns.OpenGroupForm()
+        lastMenu = nil
+        click(groupForm.dungeonChip)
+        for _, radio in ipairs(lastMenu and lastMenu.radios or {}) do
+            if radio.text:find("Blackrock Depths (52-60)", 1, true) then radio.click() end
+        end
+        if groupForm.needRows[1].count.text == "0" and groupForm.needRows[2].count.text == "0" and groupForm.needRows[3].count.text == "0" then
+            click(groupForm.needRows[3].plus)
+        end
+        groupForm.chatCheck:SetChecked(true)
+        community(true)
+        local linesBefore = #guildChat
+        click(groupForm.post)
+        check("community modules: ...and a post made with that box ticked is not said in the real guild's chat",
+            grp.mine[myKey] ~= nil and not groupForm:IsShown() and #guildChat == linesBefore, groupForm.error.text)
+        ns.OpenGroupForm()
+        click(groupForm.stop)
+        grp.mine[myKey] = savedPost
+        ns.OpenModule("ryddesekk")
+        clearChat()
+    end
+
+    -- 6. The member list. Komvenn is a member who is "open for dungeons",
+    -- offline; Komlenke joins later. (Komvenn's status came while a guild was
+    -- the place: only what happens when the community's list changes is
+    -- looked at here.)
+    do
+        community(false)
+        local friend = addMember({ "Komvenn-Stormrage", "Member", 3, 58, "Mage", "Komdalen", "", "", false, 0, "MAGE", guid = "Player-1-Komvenn", last = { 0, 0, 0, 2 } })
+        fire("GUILD_ROSTER_UPDATE")
+        flush()
+        for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+        SERVER_NOW = SERVER_NOW + 60
+        fire("CHAT_MSG_ADDON", ST, "S\tPlayer-1-Komvenn\tD\t" .. SERVER_NOW .. "\t\tQ", "GUILD", "Komvenn-Stormrage")
+        community(true)
+        ns.OpenModule("ryddesekk")
+        flush()
+        clearChat()
+        rosterChanged()
+        check("community modules: a change in the community's member list reaches every module without an error", #chat == 0, chatText())
+
+        -- Blinking (Alerts.lua).
+        ns.RefreshAlerts()
+        local quiet = not alertActive("dungeon")
+        friend[9] = true                      -- Komvenn comes online
+        flush()
+        local stillQuiet = not alertActive("dungeon")
+        rosterChanged()
+        check("community modules: when a member who is open for dungeons comes online, the buttons blink once the community's member list says so",
+            quiet and stillQuiet and alertActive("dungeon"))
+
+        -- Home's list of who is online.
+        local function onlineOnHome(name)
+            for _, line in ipairs(homeLines("online")) do if line.name == name then return true end end
+            return false
+        end
+        local listed = onlineOnHome("Komvenn")
+        friend[9] = false
+        flush()
+        local stale = onlineOnHome("Komvenn")
+        rosterChanged()
+        check("community modules: Home's list of who is online follows the community's member list", listed and stale and not onlineOnHome("Komvenn"))
+
+        -- The Dungeons tab.
+        friend[9] = true
+        rosterChanged()
+        ns.OpenModule("dungeons")
+        local function dungeonRow(name)
+            for _, row in ipairs(DragonworldDungeonsScroll.scrollChild.children) do
+                if row:IsShown() and row.found and row.found.member.name == name then return row end
+            end
+        end
+        listed = dungeonRow("Komvenn") ~= nil
+        friend[9] = false
+        flushNow()
+        stale = dungeonRow("Komvenn") ~= nil
+        ns.NotifyCommunityRoster()
+        flushNow()
+        check("community modules: the Dungeons tab follows it too: someone who goes offline leaves the list", listed and stale and dungeonRow("Komvenn") == nil)
+
+        -- The Roster tab, and the real guild's profession overview.
+        ns.OpenModule("roster")
+        local function onlineInRoster(name)
+            local row = roRow(name)
+            return row ~= nil and row.last.text == L.RO_ONLINE
+        end
+        listed = onlineInRoster("Komvenn")
+        friend[9] = true
+        flushNow()
+        stale = onlineInRoster("Komvenn")
+        ns.NotifyCommunityRoster()
+        flushNow()
+        check("community modules: the Roster tab follows it too: someone who comes online shows as online", not listed and not stale and onlineInRoster("Komvenn"))
+        local savedCount, savedInfo = GetNumGuildTradeSkill, GetGuildTradeSkillInfo
+        local overview = {
+            { 197, false, 1, "Tailoring", 0, 1, 1 },
+            { 197, nil, nil, nil, nil, nil, nil, "Komvenn", "Komvenn-Stormrage", "Mage", true, "Komdalen", 300 },
+        }
+        GetNumGuildTradeSkill = function() return #overview end
+        GetGuildTradeSkillInfo = function(index) return table.unpack(overview[index], 1, 13) end
+        ns.NotifyCommunityRoster()
+        flushNow()
+        local fromOverview = roRow("Komvenn") and profs(roRow("Komvenn"))
+        community(false)
+        fire("GUILD_ROSTER_UPDATE")
+        flush()
+        check("community modules: the Roster tab fills in nothing from the real guild's profession overview in a community (in a guild it does)",
+            fromOverview == "" and roRow("Komvenn") ~= nil and profs(roRow("Komvenn")) == "Tailoring 300", tostring(fromOverview))
+        GetNumGuildTradeSkill, GetGuildTradeSkillInfo = savedCount, savedInfo
+        community(true)
+
+        -- Quest together: who else is in your zone.
+        local savedZone, savedMap, questDB = QT_ZONE_TEXT, QT_PLAYER_MAP, DragonworldDB.modules.quest
+        local savedOff = questDB.off
+        questDB.off = nil
+        QT_ZONE_TEXT, QT_PLAYER_MAP = "Komdalen", nil
+        friend[9] = false
+        rosterChanged()
+        ns.OpenModule("quest")
+        local function alsoHere(name)
+            for _, row in ipairs(DragonworldQuestScroll.scrollChild.children) do
+                if row:IsShown() and row.entry and row.kind == "small" and row.entry.member.name == name then return true end
+            end
+            return false
+        end
+        listed = alsoHere("Komvenn")
+        friend[9] = true
+        flushNow()
+        stale = alsoHere("Komvenn")
+        ns.NotifyCommunityRoster()
+        flushNow()
+        check("community modules: Quest together follows it too: someone who comes online in your zone is listed", not listed and not stale and alsoHere("Komvenn"))
+        QT_ZONE_TEXT, QT_PLAYER_MAP, questDB.off = savedZone, savedMap, savedOff
+        ns.OpenModule("ryddesekk")
+
+        -- Linked characters (Alts.lua): a message about a character is only
+        -- taken from that character, as the member list names it.
+        local unknown = not ns.AltSenderMatches("Player-1-Komlenke", "Komlenke-Stormrage")
+        addMember({ "Komlenke-Stormrage", "Member", 3, 30, "Rogue", "", "", "", false, 0, "ROGUE", guid = "Player-1-Komlenke", last = { 0, 0, 0, 1 } })
+        stale = not ns.AltSenderMatches("Player-1-Komlenke", "Komlenke-Stormrage")
+        ns.NotifyCommunityRoster()
+        check("community modules: a new member is known as the sender of its own messages once the community's member list has that member",
+            unknown and stale and ns.AltSenderMatches("Player-1-Komlenke", "Komlenke-Stormrage"))
+        -- ...and what one said about its linked characters before the list
+        -- had it, waits for the list (Profile.lua).
+        community(false)
+        fire("CHAT_MSG_ADDON", PF, "K\tPlayer-1-Komseint\t" .. SERVER_NOW .. "\tO\t", "GUILD", "Komseint-Stormrage")
+        community(true)
+        local waiting = ns.AltRecordOf("Player-1-Komseint") == nil
+        addMember({ "Komseint-Stormrage", "Member", 3, 31, "Rogue", "", "", "", false, 0, "ROGUE", guid = "Player-1-Komseint", last = { 0, 0, 0, 1 } })
+        ns.NotifyCommunityRoster()
+        local record = ns.AltRecordOf("Player-1-Komseint")
+        check("community modules: what a new member said about its linked characters is taken in once the community's member list has that member",
+            waiting and record ~= nil and record.state == "O")
+        flush()
+        DrainBanners()
+
+        fire("CHAT_MSG_ADDON", ST, "S\tPlayer-1-Komvenn\t-\t" .. (SERVER_NOW + 1), "CHANNEL", "Komvenn-Stormrage", "", 0, 3, "DwC9002")
+        community(false)
+        fire("CHAT_MSG_ADDON", ST, "S\tPlayer-1-Komvenn\t-\t" .. (SERVER_NOW + 1), "GUILD", "Komvenn-Stormrage")
+        clearChat()
+    end
+
+    -- 7. A poll and an announcement: "Post in guild chat".
+    do
+        local sug = DragonworldDB.modules.forslag
+        local ann = DragonworldDB.modules.kunngjoringer
+        local linesBefore = #guildChat
+        community(true)
+        ns.OpenModule("forslag")
+        local p = DragonworldForslagScroll.parent
+        local pd, pf = p.pollDetail, p.pollForm
+        click(p.modes.polls)
+        click(p.newPoll)
+        pf.qBox:TypeText("Hvilken dag passer communityet?")
+        for index, box in ipairs(pf.optBoxes) do box:SetText(index == 1 and "Onsdag" or index == 2 and "Fredag" or "") end
+        click(pf.send)
+        local pollID
+        for id, poll in pairs(sug.polls) do
+            if poll.question == "Hvilken dag passer communityet?" then pollID = id end
+        end
+        clearChat()
+        check("community modules: the maker of a poll in a community can end and delete it, but has no button to post it in guild chat",
+            pollID ~= nil and pd:IsShown() and pd.question.text == "Hvilken dag passer communityet?" and pd.endNow:IsShown() and pd.delete:IsShown()
+            and not pd.share:IsShown(), pf.error.text)
+        click(pd.share)
+        check("community modules: ...whose click would post nothing, and say nothing", #guildChat == linesBefore and #chat == 0, chatText())
+        community(false)
+        click(p.modes.suggestions)
+        click(p.modes.polls)
+        local shareInGuild = pd:IsShown() and pd.question.text == "Hvilken dag passer communityet?" and pd.share:IsShown()
+        click(pd.share)
+        check("community modules: (in a guild the same poll has the button, and it posts the poll)", shareInGuild and #guildChat == linesBefore + 1)
+        if pollID then
+            sug.polls[pollID] = nil
+            if type(sug.pollBannered) == "table" then sug.pollBannered[pollID] = nil end
+        end
+        click(p.modes.suggestions)
+
+        -- An announcement, as an officer.
+        local realOfficer = ns.IsOfficer
+        ns.IsOfficer = function() return true end
+        linesBefore = #guildChat
+        community(true)
+        ns.ShowAnnouncements()
+        local o = DragonworldAnnouncements
+        click(o.newButton)
+        o.form.titleBox:TypeText("Til communityet")
+        o.form.bodyBox:TypeText("Hei alle sammen")
+        o.form.pinCheck:SetChecked(false)
+        click(o.form.send)
+        local annID
+        for id, item in pairs(ann.items) do
+            if item.title == "Til communityet" then annID = id end
+        end
+        clearChat()
+        check("community modules: an officer's announcement in a community can be edited, pinned and deleted, but has no button to post it in guild chat",
+            annID ~= nil and o.detail:IsVisible() and o.detail.title.text == "Til communityet" and o.detail.edit:IsShown() and o.detail.pin:IsShown()
+            and o.detail.delete:IsShown() and not o.detail.share:IsShown(), o.form.error.text)
+        click(o.detail.share)
+        check("community modules: ...whose click would post nothing, and say nothing", #guildChat == linesBefore and #chat == 0, chatText())
+        community(false)
+        o:Hide()
+        ns.ShowAnnouncements()
+        for _, row in ipairs(DragonworldAnnScroll.scrollChild.children) do
+            if row:IsShown() and row.label.text:find("Til communityet", 1, true) then click(row) end
+        end
+        local annInGuild = o.detail:IsVisible() and o.detail.title.text == "Til communityet" and o.detail.share:IsShown()
+        click(o.detail.share)
+        check("community modules: (in a guild the same announcement has the button, and it posts the announcement)", annInGuild and #guildChat == linesBefore + 1)
+        if annID then
+            ann.items[annID] = nil
+            if type(ann.bannered) == "table" then ann.bannered[annID] = nil end
+        end
+        o:Hide()
+        ns.IsOfficer = realOfficer
+        ns.OpenModule("ryddesekk")
+        clearChat()
+    end
+
+    -- 8. The addon's two tabs in the game's Guild & Communities window.
+    do
+        local gameWindow, guildTab, achTab = CommunitiesFrame, DragonworldGuildTab, DragonworldGuildAchievementsTab
+        gameWindow:Show()
+        gameWindow:UpdateCommunitiesTabs()
+        local inGuild = guildTab:IsShown() and achTab:IsShown()
+        community(true)
+        gameWindow:UpdateCommunitiesTabs()
+        check("community modules: the addon's two tabs in the game's Guild & Communities window are hidden in a community: they sit on the real guild's page (in a guild they show)",
+            inGuild and not guildTab:IsShown() and not achTab:IsShown())
+        local shownBefore, compactBefore = win:IsShown(), ns.IsCompact()
+        click(achTab)
+        click(guildTab)
+        check("community modules: ...and a click on them opens nothing", win:IsShown() == shownBefore and ns.IsCompact() == compactBefore)
+        community(false)
+        gameWindow:UpdateCommunitiesTabs()
+        check("community modules: (back in a guild they are there again)", guildTab:IsShown() and achTab:IsShown())
+        gameWindow:Hide()
+    end
+
+    -- Leave things as the remaining tests expect.
+    community(false)
+    for _, row in ipairs(added) do
+        for index = #ROSTER, 1, -1 do
+            if ROSTER[index] == row then table.remove(ROSTER, index) end
+        end
+        achDB().levels[row.guid] = nil
+        if DragonworldDB.profiles then DragonworldDB.profiles[row.guid] = nil end
+    end
+    for id in pairs(achDB().feed) do achDB().feed[id] = nil end
+    for id, entry in pairs(savedFeed) do achDB().feed[id] = entry end
+    for id in pairs(achDB().guild) do
+        if savedGuild[id] == nil then achDB().guild[id] = nil end
+    end
+    achDB().welcome, achDB().banner, achDB().joinInit, achDB().invites = savedWelcome, savedBannerBox, savedJoinInit, savedInvites
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    flush()
+    DrainBanners()
+    if savedStatus ~= nil then ns.SetMyStatus(savedStatus) end
+    clock = clock + 300
+    flush()
+    SERVER_NOW = savedNow
+    for kind in pairs(DragonworldDB.alerts.seen) do DragonworldDB.alerts.seen[kind] = savedSeen[kind] end
+    ns.RefreshAlerts()
+    wire = wireBefore
+    while #guildChat > chatLinesBefore do table.remove(guildChat) end
+    if wasSelected then ns.OpenModule(wasSelected) end
+    if win:IsShown() ~= wasShown then ns.ToggleMainWindow() end
+    clearChat()
+    check("community modules: afterwards the addon is as it was: in its guild, with the Guildbank and Chat & Log tabs, and the member list as before",
+        ns.IsMember() and not ns.IsCommunity() and ns.IsCommunity == realIs and ns.CommunityId == realId and ns.ReadCommunityRoster == realRead
+        and GetChannelName == realChannel and ns.CanUseModule("guildbank") and ns.CanUseModule("guildchat") and rowOf("Komvenn-Stormrage") == nil
+        and achDB().feed["Player-1-Komny:J"] == nil and not banner:IsShown() and #wire == #wireBefore and #guildChat == chatLinesBefore
+        and win:IsShown() == wasShown)
 end)()
 
 -- ============================== error handling ==================================

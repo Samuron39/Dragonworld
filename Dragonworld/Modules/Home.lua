@@ -836,6 +836,18 @@ local function SaveSnapshot()
     db.snap = snap
 end
 
+-- The member list changed: the guild's (GUILD_ROSTER_UPDATE) or the community's.
+local function OnRosterChanged()
+    QueueRosterRead()
+    if panel and panel:IsVisible() and not rosterRefreshQueued and C_Timer and C_Timer.After then
+        rosterRefreshQueued = true
+        C_Timer.After(0.6, function()
+            rosterRefreshQueued = false
+            Refresh()
+        end)
+    end
+end
+
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(self, event)
     if not DW.IsMember() then
@@ -844,14 +856,7 @@ frame:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGOUT" then
         SaveSnapshot()
     elseif event == "GUILD_ROSTER_UPDATE" then
-        QueueRosterRead()
-        if panel and panel:IsVisible() and not rosterRefreshQueued and C_Timer and C_Timer.After then
-            rosterRefreshQueued = true
-            C_Timer.After(0.6, function()
-                rosterRefreshQueued = false
-                Refresh()
-            end)
-        end
+        OnRosterChanged()
     elseif event == "PLAYER_ENTERING_WORLD" then
         ReadRoster()
         PlanChat()
@@ -860,6 +865,8 @@ end)
 for _, event in ipairs({ "PLAYER_LOGOUT", "GUILD_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
+
+DW.OnCommunityRosterChanged(OnRosterChanged)
 
 DW.OnMembershipChanged(function(member)
     if member then

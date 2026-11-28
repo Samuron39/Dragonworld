@@ -7,25 +7,43 @@
 --              The field at the bottom sends to the guild chat. At the top is
 --              the message of the day (MOTD). The last 300 messages are kept.
 --   Hvisking (whisper): the conversations you have by whisper with anyone,
---              guild member or not: a list on the left (newest on top, with the
---              number of unread), and the whole conversation with the one you
---              pick on the right, with date and time, so you can continue where
---              you left off. The field at the bottom replies. A conversation
---              can be deleted, or opened in its own small window that can be
---              moved and resized (Hviskevinduer, the whisper windows).
+--              guild member or not, and with friends over Battle.net: a list
+--              on the left (newest on top, with the number of unread), and the
+--              whole conversation with the one you pick on the right, with
+--              date and time, so you can continue where you left off. The
+--              field at the bottom replies. A conversation can be deleted, or
+--              opened in its own small window that can be moved and resized
+--              (Hviskevinduer, the whisper windows).
 --              The last 50 conversations with up to 200 messages each are kept.
 --   Logg (log): the game's guild log: who has been invited, joined, left, been
 --              kicked out, promoted or demoted, and how long ago. The game
 --              sends the log when asked (QueryGuildEventLog), and announces
 --              with GUILD_EVENT_LOG_UPDATE.
 --
--- Chat and whispers are kept account-wide, only on this PC (in
--- SavedVariables), and are never shared with anyone. Only what arrived while
--- the addon was on is included: the game gives addons no older chat. Whispers
--- via Battle.net are not included.
+-- Chat and whispers are kept only on this PC (in SavedVariables), and are
+-- never shared with anyone. Only what arrived while the addon was on is
+-- included: the game gives addons no older chat (a community's chat is the
+-- exception, see below).
+--
+-- The guild chat belongs to the guild (it is kept with that guild's data,
+-- Core.lua "Membership and places"). The whispers and their windows are the
+-- player's own: one set for the whole account, whichever guild or community
+-- the character represents (DragonworldDB.chat).
 --
 -- The game can make chat "secret" to addons in some situations (e.g. in
 -- combat in instances). Such messages can't be read, and are skipped.
+--
+-- A community has chat of its own (see "The community's chat"). On a
+-- character that represents a community the Chat view shows that, with what
+-- the game has of its history, and the field sends to it. A community has no
+-- message of the day here and no log, so the tab has two views there. Nothing
+-- of a real guild the character is also in is kept or shown: that guild's
+-- chat does not belong in the community's data.
+--
+-- The whispers are for every character, also one that represents no guild
+-- or community (the module's "outsideToo", Core.lua): it has the tab with
+-- the Whisper view only, and the whisper windows. Nothing of a guild is kept
+-- or shown on it (WhispersOnly below).
 --
 -- All text is in Locales.lua (the names starting with GC_).
 
@@ -40,18 +58,25 @@ local MAX_SEND_LETTERS = 255
 local LIST_WIDTH = 180
 local ROW_HEIGHT = 40
 
--- Saved data. Set in OnLoad at the bottom.
+-- Saved data. Set in OnLoad at the bottom. db.messages is the guild's (the
+-- module's own storage); db.whispers and db.popouts are the account's
+-- (DragonworldDB.chat), the same in every guild and community.
 --   db.messages = { { t = time (local clock), from = "Name-Realm", text }, ... }, oldest first
+--       (a line of a community's chat also has e and p, the game's identity
+--        for it, and own = true when you wrote it)
 --   db.whispers[key] = {
 --       name   = the name as the game last gave it (used when you reply),
+--       bn     = the friend's BattleTag ("Name#1234") when the conversation is
+--                over Battle.net; name is then the part before the "#",
 --       last   = the time of the last message, unread = number of unread,
 --       messages = { { t, out = true if you sent it, me = your name, text }, ... },
---   }   (key = the name without realm and spaces, lowercase)
+--   }   (key = the name without realm and spaces, lowercase; "bn:" and the
+--        BattleTag in lowercase for a Battle.net friend)
 --   db.popouts[key] = { point, relativePoint, x, y, w, h, open = true } for own whisper windows
 local db = { messages = {}, whispers = {}, popouts = {} }
 
 local panel
-local view = "chat"  -- "chat", "whisper" or "log"
+local chosenView = "chat" -- the view the player chose: "chat", "whisper" or "log" (what shows: View below)
 local selectedKey    -- the conversation shown under Hvisking
 local popouts = {}   -- [key] = a separate window with the conversation (see Hviskevinduer)
 local UpdatePopout, ClosePopout
@@ -59,6 +84,33 @@ local UpdatePopout, ClosePopout
 -- Is the conversation open in its own window now?
 local function PopoutShown(key)
     return popouts[key] ~= nil and popouts[key]:IsShown()
+end
+
+-- What the tab has on this character:
+--   in a guild       the guild chat, the whispers and the guild's log;
+--   in a community   the community's chat and the whispers (it has no log);
+--   in neither       the whispers only (no guild or community, or a guild
+--                    whose data waits for a /reload).
+-- What belongs to a real guild is kept and shown only in the first.
+local function WhispersOnly()
+    return not DW.IsMember()
+end
+
+local function InGuild()
+    return DW.IsMember() and not DW.IsCommunity()
+end
+
+-- The view that shows: the one the player chose, where the tab has it. The
+-- choice itself is kept, so a character whose guild's name arrives a little
+-- after login is back on the chat then.
+local function View()
+    if WhispersOnly() then
+        return "whisper"
+    end
+    if chosenView == "log" and not InGuild() then
+        return "chat"
+    end
+    return chosenView
 end
 
 -- Small things ------------------------------------------------------------------
@@ -110,8 +162,8 @@ end
 -- Sends a chat message. "|" is removed: the game only accepts real links.
 local function Send(text, chatType, target)
     text = (text or ""):gsub("|", "/"):gsub("^%s+", ""):gsub("%s+$", "")
-    if text == "" then
-        return false
+    if text == "" or (chatType == "GUILD" and not InGuild()) then
+        return false -- there is no guild chat to send to
     end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     if not send then
@@ -123,6 +175,79 @@ local function Send(text, chatType, target)
     end
     send(text, chatType, nil, target)
     return true
+end
+
+-- Battle.net. A friend there is known by their BattleTag ("Name#1234"), which
+-- stays the same; the number the game uses for them is new every session.
+local BN_PREFIX = "bn:"
+local BN_COLOR = "ff52c8ff" -- the blue of Battle.net
+
+-- The BattleTag of the friend the game calls accountID this session, or nil.
+local function BattleTagOf(accountID)
+    if type(accountID) ~= "number" or DW.IsSecret(accountID) or not (C_BattleNet and C_BattleNet.GetAccountInfoByID) then
+        return nil
+    end
+    local ok, info = pcall(C_BattleNet.GetAccountInfoByID, accountID)
+    if ok and type(info) == "table" and not DW.IsSecret(info) then
+        return Plain(info.battleTag)
+    end
+    return nil
+end
+
+-- The number the game uses this session for the friend with this BattleTag,
+-- or nil (no longer a friend, or the friends list is not there).
+local function AccountOf(tag)
+    if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then
+        return nil
+    end
+    local ok, count = pcall(BNGetNumFriends)
+    if not ok or type(count) ~= "number" or DW.IsSecret(count) then
+        return nil
+    end
+    for index = 1, count do
+        local okInfo, info = pcall(C_BattleNet.GetFriendAccountInfo, index)
+        if okInfo and type(info) == "table" and not DW.IsSecret(info) then
+            local theirs, id = Plain(info.battleTag), info.bnetAccountID
+            if theirs and theirs:lower() == tag:lower() and type(id) == "number" and not DW.IsSecret(id) then
+                return id
+            end
+        end
+    end
+    return nil
+end
+
+-- Replies in a conversation: a Battle.net whisper to a friend, otherwise an
+-- ordinary whisper. True if it was sent.
+local function Reply(conversation, text)
+    if not conversation.bn then
+        return Send(text, "WHISPER", conversation.name)
+    end
+    text = (text or ""):gsub("|", "/"):gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" then
+        return false
+    end
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+        DW.Print(L.GC_BLOCKED)
+        return false
+    end
+    local id = AccountOf(conversation.bn)
+    if id and C_BattleNet.SendWhisper then
+        local ok, sent = pcall(C_BattleNet.SendWhisper, id, text)
+        if ok and not ((not DW.IsSecret(sent)) and sent == false) then
+            return true
+        end
+    end
+    DW.Print(L.GC_BN_UNAVAILABLE:format(conversation.name))
+    return false
+end
+
+-- The name of the one a conversation is with, in colour: a Battle.net friend
+-- in Battle.net's blue, a character in its class colour.
+local function NameOf(conversation)
+    if conversation.bn then
+        return ("|c%s%s|r"):format(BN_COLOR, conversation.name)
+    end
+    return Colored(conversation.name)
 end
 
 -- A pane with lines as in the chat window: links can be clicked, and the
@@ -171,10 +296,15 @@ end
 
 -- Chat -----------------------------------------------------------------------------
 
--- One chat line: [20:15] [Name]: text. The name is a link as in normal chat.
-local function FormatMessage(message)
+-- One chat line: [20:15] [Name]: text, with the date before the time when
+-- the line is from another day than today. The name is a link as in normal chat.
+local function FormatMessage(message, today)
     local link = ("|Hplayer:%s|h[%s]|h"):format(message.from, Colored(message.from))
-    return ("|cff909090[%s]|r %s: %s"):format(date("%H:%M", message.t), link, message.text)
+    local stamp = date("%H:%M", message.t)
+    if today and date("%d.%m.%Y", message.t) ~= today then
+        stamp = date("%d.%m %H:%M", message.t)
+    end
+    return ("|cff909090[%s]|r %s: %s"):format(stamp, link, message.text)
 end
 
 local function ShowMessages()
@@ -184,11 +314,12 @@ local function ShowMessages()
     local frame = panel.chat
     frame:Clear()
     local r, g, b = ChatColor("GUILD", 0.25, 1.00, 0.25)
+    local today = date("%d.%m.%Y", time())
     for _, message in ipairs(db.messages) do
-        frame:AddMessage(FormatMessage(message), r, g, b)
+        frame:AddMessage(FormatMessage(message, today), r, g, b)
     end
     if #db.messages == 0 then
-        frame:AddMessage(L.GC_EMPTY, 0.6, 0.6, 0.6)
+        frame:AddMessage(DW.IsCommunity() and L.GC_EMPTY_COMMUNITY or L.GC_EMPTY, 0.6, 0.6, 0.6)
     end
     frame:ScrollToBottom()
 end
@@ -201,7 +332,7 @@ local function AddMessage(message)
     while #db.messages > MAX_MESSAGES do
         table.remove(db.messages, 1)
     end
-    if panel and panel:IsVisible() and view == "chat" then
+    if panel and panel:IsVisible() and View() == "chat" then
         if #db.messages == 1 then
             ShowMessages() -- removes "No messages yet"
         else
@@ -209,6 +340,294 @@ local function AddMessage(message)
             panel.chat:AddMessage(FormatMessage(message), r, g, b)
         end
     end
+end
+
+-- The community's chat -----------------------------------------------------------
+--
+-- A community (the game calls it a club) has chat of its own, in "streams".
+-- Every community has one General stream, and that is the one the Chat view
+-- shows, where a guild has its guild chat; the field at the bottom sends to it.
+--
+-- Unlike guild chat, the game keeps a community's chat and hands out its
+-- history (C_Club.GetMessagesBefore; more is asked for with
+-- RequestMoreMessagesBefore and arrives with CLUB_MESSAGE_HISTORY_RECEIVED).
+-- New lines arrive with CLUB_MESSAGE_ADDED, but only for a stream that is
+-- watched (C_Club.FocusStream), so the stream is watched from login.
+-- Every line has an identity (messageId: epoch, microseconds since 1970, and a
+-- position). It is kept with the line, so the same line is never kept twice,
+-- and a line that was edited or deleted is found again.
+--
+-- All of this is written from Blizzard's own interface code
+-- (Blizzard_Communities\CommunitiesChatFrame.lua), and has not been seen in
+-- the game yet. The game's results can be secret in a fight in an instance:
+-- everything read is checked, and what can't be read is left alone.
+
+local CLUB_HISTORY = 100   -- lines asked for at a time
+local CLUB_ASK_PAUSE = 10  -- seconds between two requests for history
+local CLUB_ASK_MAX = 3     -- requests for older history per session
+-- club, stream: the General stream, once found. watched: the game was asked
+-- to send its new lines. asked, asks: when history was last asked for, and
+-- how many times.
+local clubChat = {}
+
+local function PlainNumber(value)
+    return type(value) == "number" and not DW.IsSecret(value)
+end
+
+-- The community this character represents and its General stream, or nothing
+-- (not a community, or the game has not loaded its streams yet).
+local function GeneralStream()
+    if not (DW.IsCommunity() and C_Club and C_Club.GetStreams) then
+        return nil
+    end
+    local clubId = DW.CommunityId()
+    if clubId == nil then
+        return nil
+    end
+    if clubChat.club == clubId and clubChat.stream ~= nil then
+        return clubId, clubChat.stream
+    end
+    local ok, streams = pcall(C_Club.GetStreams, clubId)
+    if not ok or type(streams) ~= "table" or DW.IsSecret(streams) then
+        return nil
+    end
+    local general = Enum and Enum.ClubStreamType and Enum.ClubStreamType.General or 0
+    for _, stream in ipairs(streams) do
+        if type(stream) == "table" and not DW.IsSecret(stream) then
+            local kind, id = stream.streamType, stream.streamId
+            if not DW.IsSecret(kind) and kind == general and id ~= nil and not DW.IsSecret(id) then
+                clubChat = { club = clubId, stream = id }
+                return clubId, id
+            end
+        end
+    end
+    return nil
+end
+
+-- Asks the game to send the stream's new lines as they come: once, or again
+-- (Blizzard's own window stops the watch when it is closed on that stream).
+-- Returns the community and the stream.
+local function WatchClubChat(again)
+    local clubId, streamId = GeneralStream()
+    if clubId and C_Club.FocusStream and (again or not clubChat.watched) then
+        clubChat.watched = true
+        pcall(C_Club.FocusStream, clubId, streamId)
+    end
+    return clubId, streamId
+end
+
+-- Is this the community's General stream?
+local function IsClubChat(clubId, streamId)
+    local mine, stream = GeneralStream()
+    return mine ~= nil and clubId ~= nil and streamId ~= nil and not DW.IsSecret(clubId) and not DW.IsSecret(streamId)
+        and tostring(clubId) == tostring(mine) and tostring(streamId) == tostring(stream)
+end
+
+local function IsMessageId(id)
+    return type(id) == "table" and not DW.IsSecret(id) and PlainNumber(id.epoch) and PlainNumber(id.position)
+end
+
+-- A line of the community's chat as the game gives it, in the form the
+-- lines are kept in, or nothing when it can't be read. A deleted line comes
+-- with gone = true and no text.
+local function ClubLine(info)
+    if type(info) ~= "table" or DW.IsSecret(info) or not IsMessageId(info.messageId) then
+        return nil
+    end
+    local id, author = info.messageId, info.author
+    local line = { e = id.epoch, p = id.position, t = math.floor(id.epoch / 1e6) }
+    line.at = line.t
+    if not DW.IsSecret(info.destroyed) and info.destroyed == true then
+        line.gone = true
+        return line
+    end
+    if type(author) ~= "table" or DW.IsSecret(author) then
+        return nil
+    end
+    line.from, line.text = Plain(author.name), Plain(info.content)
+    if not (line.from and line.text) then
+        return nil
+    end
+    if not DW.IsSecret(author.isSelf) and author.isSelf == true then
+        line.own = true
+    end
+    return line
+end
+
+local function LineKey(line)
+    return ("%.0f:%.0f"):format(line.e, line.p)
+end
+
+-- Takes lines the game has into what is kept: a new one is added, an edited
+-- one gets its new text, a deleted one goes. True if anything changed.
+local function TakeClubLines(infos)
+    local known, changed = {}, false
+    for _, line in ipairs(db.messages) do
+        if line.e and line.p then
+            known[LineKey(line)] = line
+        end
+    end
+    for _, info in ipairs(infos) do
+        local line = ClubLine(info)
+        local old = line and known[LineKey(line)]
+        if line and line.gone then
+            if old then
+                old.gone, changed = true, true
+            end
+        elseif line and old then
+            if old.text ~= line.text then
+                old.text, changed = line.text, true
+            end
+        elseif line then
+            known[LineKey(line)] = line
+            db.messages[#db.messages + 1] = line
+            changed = true
+        end
+    end
+    if not changed then
+        return false
+    end
+    for index = #db.messages, 1, -1 do
+        if db.messages[index].gone then
+            table.remove(db.messages, index)
+        end
+    end
+    -- In the order they were written. (table.sort may swap two that are
+    -- equal, so each line's place breaks a tie.)
+    for index, line in ipairs(db.messages) do
+        line.i = index
+    end
+    table.sort(db.messages, function(a, b)
+        local ea, eb = a.e or a.t * 1e6, b.e or b.t * 1e6
+        if ea ~= eb then
+            return ea < eb
+        end
+        if (a.p or 0) ~= (b.p or 0) then
+            return (a.p or 0) < (b.p or 0)
+        end
+        return a.i < b.i
+    end)
+    for _, line in ipairs(db.messages) do
+        line.i = nil
+    end
+    while #db.messages > MAX_MESSAGES do
+        table.remove(db.messages, 1)
+    end
+    return true
+end
+
+-- Reads what the game has of the stream's history into what is kept, and
+-- asks for (more) history when it has little. True if anything changed.
+local function ReadClubChat()
+    local clubId, streamId = GeneralStream()
+    if not clubId or not (C_Club.GetMessageRanges and C_Club.GetMessagesBefore) then
+        return false
+    end
+    local ok, ranges = pcall(C_Club.GetMessageRanges, clubId, streamId)
+    local range = ok and type(ranges) == "table" and not DW.IsSecret(ranges) and ranges[#ranges] or nil
+    local readable = type(range) == "table" and not DW.IsSecret(range)
+    local newest, oldest = readable and range.newestMessageId or nil, readable and range.oldestMessageId or nil
+    local messages
+    if IsMessageId(newest) and IsMessageId(oldest)
+        and (newest.epoch > oldest.epoch or (newest.epoch == oldest.epoch and newest.position >= oldest.position)) then
+        local fine, list = pcall(C_Club.GetMessagesBefore, clubId, streamId, newest, CLUB_HISTORY)
+        if fine and type(list) == "table" and not DW.IsSecret(list) then
+            messages = list
+        end
+    end
+    -- Little or nothing yet: ask for (more). The answer comes with
+    -- CLUB_MESSAGE_HISTORY_RECEIVED, and this runs again.
+    if (not messages or #messages < CLUB_HISTORY) and C_Club.RequestMoreMessagesBefore
+        and (not clubChat.asked or GetTime() - clubChat.asked >= CLUB_ASK_PAUSE) then
+        if not messages then
+            -- The newest lines, as Blizzard's own window asks for them.
+            clubChat.asked = GetTime()
+            pcall(C_Club.RequestMoreMessagesBefore, clubId, streamId, nil)
+        elseif (clubChat.asks or 0) < CLUB_ASK_MAX then
+            -- Older lines, unless the game has the stream from its first line.
+            local did, start = false, nil
+            if C_Club.IsBeginningOfStream then
+                did, start = pcall(C_Club.IsBeginningOfStream, clubId, streamId, oldest)
+            end
+            if not (did and not DW.IsSecret(start) and start == true) then
+                clubChat.asked, clubChat.asks = GetTime(), (clubChat.asks or 0) + 1
+                pcall(C_Club.RequestMoreMessagesBefore, clubId, streamId, oldest, CLUB_HISTORY)
+            end
+        end
+    end
+    return messages ~= nil and TakeClubLines(messages)
+end
+
+-- What is kept of the community's chat changed: what is on the screen follows.
+local function ClubChatChanged()
+    if DW.QueueAlertRefresh then
+        DW.QueueAlertRefresh()
+    end
+    if panel and panel:IsVisible() and View() == "chat" then
+        ShowMessages()
+    end
+end
+
+-- One of the game's events about a community's chat.
+local function OnClubEvent(event, clubId, streamId, messageId)
+    if not DW.IsCommunity() then
+        return
+    end
+    if event == "CLUB_STREAMS_LOADED" then
+        -- The streams were not there yet when the community became known.
+        if not DW.IsSecret(clubId) and tostring(clubId) == tostring(DW.CommunityId()) and WatchClubChat()
+            and panel and panel:IsVisible() and View() == "chat" and ReadClubChat() then
+            ClubChatChanged()
+        end
+    elseif not IsClubChat(clubId, streamId) then
+        return
+    elseif event == "CLUB_MESSAGE_ADDED" or event == "CLUB_MESSAGE_UPDATED" then
+        local ok, info = pcall(C_Club.GetMessageInfo, clubId, streamId, messageId)
+        if ok and TakeClubLines({ info }) then
+            ClubChatChanged()
+        end
+    elseif event == "CLUB_STREAM_SUBSCRIBED" then
+        -- The watch is on now: a request for history made before that may
+        -- have been lost, so the view (if it is open) asks again.
+        clubChat.asked = nil
+        if panel and panel:IsVisible() and View() == "chat" and ReadClubChat() then
+            ClubChatChanged()
+        end
+    elseif event == "CLUB_MESSAGE_HISTORY_RECEIVED" then
+        if ReadClubChat() then
+            ClubChatChanged()
+        end
+    end
+end
+
+-- Sends a line to the community's chat. True if the game took it.
+local function SendToCommunity(text)
+    text = (text or ""):gsub("|", "/"):gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" then
+        return false
+    end
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+        DW.Print(L.GC_BLOCKED)
+        return false
+    end
+    local clubId, streamId = WatchClubChat(true)
+    if not clubId or not C_Club.SendMessage then
+        DW.Print(L.GC_CLUB_WAIT)
+        return false
+    end
+    if not pcall(C_Club.SendMessage, clubId, streamId, text) then
+        DW.Print(L.GC_BLOCKED)
+        return false
+    end
+    -- The line comes back with CLUB_MESSAGE_ADDED. Should it not, look again shortly.
+    if C_Timer and C_Timer.After then
+        C_Timer.After(2, function()
+            if ReadClubChat() then
+                ClubChatChanged()
+            end
+        end)
+    end
+    return true
 end
 
 -- The last message of the day we saw (plain text), kept for the Home page:
@@ -260,12 +679,13 @@ local function WhisperChipText()
 end
 
 local function IsShowing(key)
-    return panel ~= nil and panel:IsVisible() and view == "whisper" and selectedKey == key
+    return panel ~= nil and panel:IsVisible() and View() == "whisper" and selectedKey == key
 end
 
--- Stores a whisper, incoming (out = false) or outgoing (out = true).
-local function AddWhisper(name, text, out)
-    local key = DW.NameKey(name)
+-- Stores a whisper, incoming (out = false) or outgoing (out = true). tag: the
+-- friend's BattleTag when it came over Battle.net.
+local function AddWhisper(name, text, out, tag)
+    local key = tag and (BN_PREFIX .. tag:lower()) or DW.NameKey(name)
     if key == "" then
         return
     end
@@ -280,6 +700,7 @@ local function AddWhisper(name, text, out)
     local _, me = DW.CharacterKey()
     local now = time()
     conversation.name = name
+    conversation.bn = tag
     conversation.last = now
     conversation.messages[#conversation.messages + 1] = {
         t = now, at = DW.AlertNow and DW.AlertNow() or now, out = out or nil, me = out and me or nil, text = text,
@@ -300,7 +721,7 @@ local function AddWhisper(name, text, out)
     UpdatePopout(key)
 
     if panel and panel:IsVisible() then
-        if view == "whisper" then
+        if View() == "whisper" then
             if not selectedKey then
                 selectedKey = key
             end
@@ -311,11 +732,17 @@ local function AddWhisper(name, text, out)
     end
 end
 
--- One line in a conversation: [21.11 20:15] [Name]: text.
+-- One line in a conversation: [21.11 20:15] [Name]: text. A character's name
+-- is a link, as in chat; a Battle.net friend's is not (the game's link for
+-- one needs the number it gives them, which is new every session).
 local function FormatWhisper(conversation, message)
+    local stamp = date("%d.%m %H:%M", message.t)
+    if conversation.bn and not message.out then
+        return ("|cff909090[%s]|r [%s]: %s"):format(stamp, NameOf(conversation), message.text)
+    end
     local name = message.out and (message.me or "?") or conversation.name
     local link = ("|Hplayer:%s|h[%s]|h"):format(name, Colored(name))
-    return ("|cff909090[%s]|r %s: %s"):format(date("%d.%m %H:%M", message.t), link, message.text)
+    return ("|cff909090[%s]|r %s: %s"):format(stamp, link, message.text)
 end
 
 -- The whole conversation in a message pane, newest at the bottom.
@@ -323,6 +750,10 @@ local function ShowConversation(frame, conversation)
     frame:Clear()
     local r, g, b = ChatColor("WHISPER", 1.00, 0.50, 1.00)
     local outR, outG, outB = ChatColor("WHISPER_INFORM", 1.00, 0.50, 1.00)
+    if conversation.bn then
+        r, g, b = ChatColor("BN_WHISPER", 0.00, 1.00, 0.96)
+        outR, outG, outB = ChatColor("BN_WHISPER_INFORM", 0.00, 1.00, 0.96)
+    end
     for _, message in ipairs(conversation.messages) do
         if message.out then
             frame:AddMessage(FormatWhisper(conversation, message), outR, outG, outB)
@@ -359,7 +790,7 @@ local function GetRow(index)
 end
 
 RefreshWhispers = function()
-    if not panel or not panel:IsVisible() or view ~= "whisper" then
+    if not panel or not panel:IsVisible() or View() ~= "whisper" then
         return
     end
     local list = SortedConversations()
@@ -377,7 +808,7 @@ RefreshWhispers = function()
         local conversation = entry.conversation
         row.key = entry.key
         local unread = conversation.unread or 0
-        row.label:SetText((unread > 0 and ("|cffffd100(" .. unread .. ")|r ") or "") .. Colored(conversation.name))
+        row.label:SetText((unread > 0 and ("|cffffd100(" .. unread .. ")|r ") or "") .. NameOf(conversation))
         local lastMessage = conversation.messages[#conversation.messages]
         local when = date("%d.%m.%Y", conversation.last) == today and date("%H:%M", conversation.last) or date("%d.%m", conversation.last)
         local preview = lastMessage and ((lastMessage.out and L.GC_YOU or "") .. lastMessage.text) or ""
@@ -392,7 +823,8 @@ RefreshWhispers = function()
 
     local frame = panel.whisperChat
     frame:Clear()
-    panel.whisperName:SetText(selected and Colored(selected.name) or "")
+    -- Over Battle.net: said after the name.
+    panel.whisperName:SetText(selected and (NameOf(selected) .. (selected.bn and ("  |cff909090" .. L.GC_BN .. "|r") or "")) or "")
     panel.whisperDelete:SetShown(selected ~= nil)
     panel.whisperPopout:SetShown(selected ~= nil)
     panel.whisperInput:SetShown(selected ~= nil)
@@ -507,7 +939,7 @@ local function CreatePopout(key)
     f.input:SetMaxLetters(MAX_SEND_LETTERS)
     f.input:SetScript("OnEnterPressed", function(self)
         local conversation = db.whispers[key]
-        if conversation and Send(self:GetText(), "WHISPER", conversation.name) then
+        if conversation and Reply(conversation, self:GetText()) then
             self:SetText("")
         end
         self:ClearFocus()
@@ -541,7 +973,7 @@ UpdatePopout = function(key)
     if not f or not f:IsShown() or not conversation then
         return
     end
-    f.title:SetText(Colored(conversation.name))
+    f.title:SetText(NameOf(conversation) .. (conversation.bn and ("  |cff909090" .. L.GC_BN .. "|r") or ""))
     ShowConversation(f.chat, conversation)
     conversation.unread = 0
 end
@@ -584,7 +1016,7 @@ DW.RestoreWhisperWindows = RestorePopouts
 
 local restored = false
 local function RestoreOnce()
-    if not restored and DW.IsMember() then
+    if not restored and DW.CanUseModule(MODULE_ID) then
         restored = true
         RestorePopouts()
     end
@@ -686,11 +1118,19 @@ local function RefreshPanel()
     if not panel or not panel:IsVisible() then
         return
     end
+    -- Without a guild or community: the whispers only. A community has its
+    -- chat, and no log.
+    local only = WhispersOnly()
+    local current = View()
+    panel.views.chat:SetShown(not only)
+    panel.views.log:SetShown(InGuild())
+    panel.views.whisper:ClearAllPoints()
+    panel.views.whisper:SetPoint("TOPLEFT", only and 14 or (14 + 126), -12)
     panel.views.chat.label:SetText(L.GC_VIEW_CHAT)
     panel.views.whisper.label:SetText(WhisperChipText())
     panel.views.log.label:SetText(L.GC_VIEW_LOG)
     for name, chip in pairs(panel.views) do
-        chip:SetSelected(view == name)
+        chip:SetSelected(current == name)
     end
     panel.chatInput.button.label:SetText(L.GC_SEND)
     panel.whisperInput.button.label:SetText(L.GC_SEND)
@@ -701,17 +1141,22 @@ local function RefreshPanel()
     -- Each view has its own parts; show only the selected one.
     for name, parts in pairs(panel.parts) do
         for _, part in ipairs(parts) do
-            part:SetShown(view == name)
+            part:SetShown(current == name)
         end
     end
     -- What is shown now has been seen (the flashing, Alerts.lua).
     if DW.RefreshAlerts then
         DW.RefreshAlerts()
     end
-    if view == "chat" then
+    if current == "chat" then
         RefreshMotd()
+        if DW.IsCommunity() then
+            -- The community's chat as the game has it now.
+            WatchClubChat(true)
+            ReadClubChat()
+        end
         ShowMessages()
-    elseif view == "whisper" then
+    elseif current == "whisper" then
         RefreshWhispers()
     else
         RequestLog()
@@ -730,7 +1175,7 @@ local function CreatePanel(parent)
         chip:SetPoint("TOPLEFT", 14 + (index - 1) * 126, -12)
         chip.label:SetJustifyH("CENTER")
         chip:SetScript("OnClick", function()
-            view = name
+            chosenView = name
             RefreshPanel()
         end)
         f.views[name] = chip
@@ -747,6 +1192,9 @@ local function CreatePanel(parent)
     f.chat:SetPoint("BOTTOMRIGHT", -14, 46)
 
     f.chatInput = CreateInput(f, function(text)
+        if DW.IsCommunity() then
+            return SendToCommunity(text)
+        end
         return Send(text, "GUILD")
     end)
     f.chatInput:SetPoint("BOTTOMLEFT", 22, 14)
@@ -763,12 +1211,18 @@ local function CreatePanel(parent)
     scroll:SetScrollChild(f.whisperContent)
     f.whisperRows = {}
 
+    -- The one you talk with has a line alone, as wide as the conversation:
+    -- the two buttons stand under it, so they never cover the name (a first
+    -- and a last name, and "Battle.net" after it, do not fit beside them).
     local rightX = 14 + LIST_WIDTH + 30
     f.whisperName = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.whisperName:SetPoint("TOPLEFT", rightX, -50)
+    f.whisperName:SetPoint("RIGHT", -14, 0)
+    f.whisperName:SetJustifyH("LEFT")
+    f.whisperName:SetWordWrap(false)
 
     f.whisperDelete = DW.CreateButton(f, 130, 22, "red")
-    f.whisperDelete:SetPoint("TOPRIGHT", -14, -48)
+    f.whisperDelete:SetPoint("TOPRIGHT", -14, -72)
     f.whisperDelete:SetScript("OnClick", DeleteConversation)
 
     -- The conversation in its own window.
@@ -791,12 +1245,12 @@ local function CreatePanel(parent)
     end)
 
     f.whisperChat = CreateMessageFrame(f, MAX_WHISPERS + 20)
-    f.whisperChat:SetPoint("TOPLEFT", rightX, -76)
+    f.whisperChat:SetPoint("TOPLEFT", rightX, -100)
     f.whisperChat:SetPoint("BOTTOMRIGHT", -14, 46)
 
     f.whisperInput = CreateInput(f, function(text)
         local conversation = selectedKey and db.whispers[selectedKey]
-        return conversation ~= nil and Send(text, "WHISPER", conversation.name)
+        return conversation ~= nil and Reply(conversation, text)
     end)
     f.whisperInput:SetPoint("BOTTOMLEFT", rightX + 8, 14)
     f.whisperInput:SetPoint("RIGHT", -120, 0)
@@ -826,13 +1280,27 @@ end
 
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(self, event, ...)
-    if not DW.IsMember() then
+    if not DW.CanUseModule(MODULE_ID) then
         return
     end
+    if event:sub(1, 5) == "CLUB_" then
+        OnClubEvent(event, ...)
+        return
+    end
+    -- In a community, and without a guild, nothing of a real guild is kept
+    -- or shown (see the top of the file): its chat, its log and its message
+    -- of the day.
+    local community = not InGuild()
     local text, name = Plain((...)), Plain((select(2, ...)))
     if event == "CHAT_MSG_GUILD" then
-        if text and name then
+        if text and name and not community then
             AddMessage({ t = time(), at = DW.AlertNow and DW.AlertNow() or time(), from = name, text = text })
+        end
+    elseif event == "CHAT_MSG_BN_WHISPER" or event == "CHAT_MSG_BN_WHISPER_INFORM" then
+        -- Over Battle.net: the 13th value is the game's number for the friend.
+        local tag = BattleTagOf((select(13, ...)))
+        if text and tag then
+            AddWhisper(tag:match("^([^#]+)") or tag, text, event == "CHAT_MSG_BN_WHISPER_INFORM", tag)
         end
     elseif event == "CHAT_MSG_WHISPER" then
         if text and name then
@@ -843,33 +1311,46 @@ frame:SetScript("OnEvent", function(self, event, ...)
             AddWhisper(name, text, true) -- name is the one you whispered to
         end
     elseif event == "GUILD_EVENT_LOG_UPDATE" then
-        if panel and panel:IsVisible() and view == "log" then
+        if panel and panel:IsVisible() and View() == "log" and not community then
             ShowLog()
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         RestoreOnce()
         -- The message of the day may not be loaded right at login.
         C_Timer.After(6, function()
-            local motd = Plain(DW.GuildMOTD())
+            local motd = InGuild() and Plain(DW.GuildMOTD())
             if motd then
                 lastMotd = motd
             end
         end)
-    elseif event == "GUILD_MOTD" then
+    elseif event == "GUILD_MOTD" and not community then
         lastMotd = text or lastMotd
-        if panel and panel:IsVisible() and view == "chat" then
+        if panel and panel:IsVisible() and View() == "chat" then
             RefreshMotd()
         end
     end
 end)
-for _, event in ipairs({ "CHAT_MSG_GUILD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "GUILD_EVENT_LOG_UPDATE", "GUILD_MOTD", "PLAYER_ENTERING_WORLD" }) do
+for _, event in ipairs({ "CHAT_MSG_GUILD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM",
+    "GUILD_EVENT_LOG_UPDATE", "GUILD_MOTD", "PLAYER_ENTERING_WORLD",
+    "CLUB_STREAMS_LOADED", "CLUB_STREAM_SUBSCRIBED", "CLUB_MESSAGE_ADDED", "CLUB_MESSAGE_UPDATED", "CLUB_MESSAGE_HISTORY_RECEIVED" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
 
+-- The whisper windows open again as soon as the tab is for this character
+-- (the saved data, and with it the windows, is read a little after login).
+DW.OnAccessChanged(function(access)
+    if access then
+        RestoreOnce()
+    end
+end)
+
 -- The guild name can arrive after login; open the windows when it is ready.
+-- A character that joins or leaves a guild gets or loses the chat and the log.
 DW.OnMembershipChanged(function(member)
+    RefreshPanel()
     if member then
         RestoreOnce()
+        WatchClubChat() -- in a community: its chat, from now on
         -- OnEvent ignores PLAYER_ENTERING_WORLD and GUILD_MOTD until the guild
         -- name is known, so read the message of the day for Home here too.
         if C_Timer and C_Timer.After then
@@ -892,6 +1373,15 @@ DW.AddDebug("guildchat", function(add)
     add("meldinger lagret: " .. #db.messages .. " | samtaler: " .. conversations .. " | uleste: " .. UnreadTotal()
         .. " | logg-funksjoner: " .. DW.DebugText(GetGuildEventInfo ~= nil and GetNumGuildEvents ~= nil and QueryGuildEventLog ~= nil)
         .. " | i loggen nå: " .. DW.DebugText(GetNumGuildEvents and GetNumGuildEvents()))
+    local clubId, streamId = GeneralStream()
+    local watched
+    if clubId and C_Club.IsSubscribedToStream then
+        local ok, result = pcall(C_Club.IsSubscribedToStream, clubId, streamId)
+        watched = ok and result
+    end
+    add("community-chat: stream " .. DW.DebugText(streamId) .. " | følges: " .. DW.DebugText(watched)
+        .. " | C_Club.SendMessage: " .. DW.DebugText(C_Club ~= nil and C_Club.SendMessage ~= nil)
+        .. " | spurt om historikk: " .. tostring(clubChat.asks or 0))
 end)
 
 -- Flashing (Alerts.lua) -----------------------------------------------------------
@@ -920,7 +1410,7 @@ local function NewWhispers(since)
                 break
             end
             if not message.out and (message.at or 0) > since then
-                list[#list + 1] = { conversation = conversation, message = message }
+                list[#list + 1] = { key = key, conversation = conversation, message = message }
                 break -- one line per person: the newest
             end
         end
@@ -939,16 +1429,20 @@ local function NewGuildMessages(since)
         if (message.at or 0) <= since then
             break
         end
-        if DW.NameKey(message.from) ~= me then
+        if not message.own and DW.NameKey(message.from) ~= me then
             list[#list + 1] = message
         end
     end
     return list
 end
 
--- Opens the tab on a specific view.
+-- Opens the tab on a specific view (in a community and without a guild
+-- there is only the Whisper view, RefreshPanel sees to that).
 local function OpenView(name)
-    view = name
+    if not DW.CanUseModule(MODULE_ID) then
+        return
+    end
+    chosenView = name
     DW.OpenModule(MODULE_ID)
     RefreshPanel()
 end
@@ -959,7 +1453,7 @@ DW.RegisterAlert({
     labelKey = "AL_WHISPER",
     color = { 1.00, 0.45, 1.00 }, -- pink, like whispers in chat
     Check = function(since)
-        return #NewWhispers(since) > 0
+        return DW.CanUseModule(MODULE_ID) and #NewWhispers(since) > 0
     end,
     Items = function(since)
         local items = {}
@@ -969,12 +1463,12 @@ DW.RegisterAlert({
         return items
     end,
     IsShown = function()
-        return panel ~= nil and panel:IsVisible() and view == "whisper"
+        return panel ~= nil and panel:IsVisible() and View() == "whisper"
     end,
     Open = function()
         local newest = NewWhispers(0)[1]
         if newest then
-            selectedKey = DW.NameKey(newest.conversation.name)
+            selectedKey = newest.key
         end
         OpenView("whisper")
     end,
@@ -988,7 +1482,8 @@ DW.RegisterAlert({
     color = { 0.40, 0.85, 1.00 }, -- light blue
     defaultOff = true,
     Check = function(since)
-        return #NewGuildMessages(since) > 0
+        -- (Not where there is no chat: outside a guild and a community.)
+        return DW.CanUseModule(MODULE_ID) and not WhispersOnly() and #NewGuildMessages(since) > 0
     end,
     Items = function(since)
         local items = {}
@@ -998,7 +1493,7 @@ DW.RegisterAlert({
         return items
     end,
     IsShown = function()
-        return panel ~= nil and panel:IsVisible() and view == "chat"
+        return panel ~= nil and panel:IsVisible() and View() == "chat"
     end,
     Open = function()
         OpenView("chat")
@@ -1012,21 +1507,19 @@ DW.RegisterModule({
     titleKey = "GC_TITLE",
     notesKey = "GC_NOTES",
     icon = "Interface\\GossipFrame\\GossipGossipIcon",
+    outsideToo = true, -- a character without a guild has the tab too, with the whispers only
+    -- The tab is called what it has: Whispers where that is all, Chat in a
+    -- community (which has no log).
+    Title = function()
+        if WhispersOnly() then
+            return L.GC_VIEW_WHISPER
+        end
+        return DW.IsCommunity() and L.GC_VIEW_CHAT or nil
+    end,
 
     OnLoad = function(self, saved)
         if type(saved.messages) ~= "table" then
             saved.messages = {}
-        end
-        if type(saved.popouts) ~= "table" then
-            saved.popouts = {}
-        end
-        for key, popout in pairs(saved.popouts) do
-            if type(key) ~= "string" or type(popout) ~= "table" then
-                saved.popouts[key] = nil
-            end
-        end
-        if type(saved.whispers) ~= "table" then
-            saved.whispers = {}
         end
         -- Clean up anything that doesn't look right.
         local function Valid(message)
@@ -1037,19 +1530,77 @@ DW.RegisterModule({
                 table.remove(saved.messages, index)
             end
         end
-        for key, conversation in pairs(saved.whispers) do
-            if type(conversation) ~= "table" or type(conversation.name) ~= "string" or type(conversation.messages) ~= "table"
-                or type(conversation.last) ~= "number" then
-                saved.whispers[key] = nil
-            else
-                for index = #conversation.messages, 1, -1 do
-                    if not Valid(conversation.messages[index]) then
-                        table.remove(conversation.messages, index)
+        local function Clean(whispers)
+            for key, conversation in pairs(whispers) do
+                if type(key) ~= "string" or type(conversation) ~= "table" or type(conversation.name) ~= "string"
+                    or type(conversation.messages) ~= "table" or type(conversation.last) ~= "number"
+                    or (conversation.bn ~= nil and type(conversation.bn) ~= "string") then
+                    whispers[key] = nil
+                else
+                    for index = #conversation.messages, 1, -1 do
+                        if not Valid(conversation.messages[index]) then
+                            table.remove(conversation.messages, index)
+                        end
                     end
                 end
             end
         end
-        db = saved
+
+        -- The whispers and their windows are the player's own, not a guild's:
+        -- one set for the account, in every guild and community.
+        if type(DragonworldDB.chat) ~= "table" then
+            DragonworldDB.chat = {}
+        end
+        local own = DragonworldDB.chat
+        if type(own.whispers) ~= "table" then
+            own.whispers = {}
+        end
+        if type(own.popouts) ~= "table" then
+            own.popouts = {}
+        end
+        Clean(own.whispers)
+        for key, popout in pairs(own.popouts) do
+            if type(key) ~= "string" or type(popout) ~= "table" then
+                own.popouts[key] = nil
+            end
+        end
+        -- Versions before 0.28 kept them with the guild's data. They are
+        -- moved over, here and whenever a place that still has some comes
+        -- into use: a conversation with the same person in both is put
+        -- together, in time order.
+        if type(saved.whispers) == "table" then
+            Clean(saved.whispers)
+            for key, conversation in pairs(saved.whispers) do
+                local mine = own.whispers[key]
+                if not mine then
+                    own.whispers[key] = conversation
+                else
+                    for _, message in ipairs(conversation.messages) do
+                        mine.messages[#mine.messages + 1] = message
+                    end
+                    table.sort(mine.messages, function(a, b)
+                        return a.t < b.t
+                    end)
+                    while #mine.messages > MAX_WHISPERS do
+                        table.remove(mine.messages, 1)
+                    end
+                    if conversation.last > mine.last then
+                        mine.last, mine.name = conversation.last, conversation.name
+                    end
+                    mine.unread = (tonumber(mine.unread) or 0) + (tonumber(conversation.unread) or 0)
+                end
+            end
+        end
+        if type(saved.popouts) == "table" then
+            for key, popout in pairs(saved.popouts) do
+                if type(key) == "string" and type(popout) == "table" and own.popouts[key] == nil then
+                    own.popouts[key] = popout
+                end
+            end
+        end
+        saved.whispers, saved.popouts = nil, nil
+
+        db = { messages = saved.messages, whispers = own.whispers, popouts = own.popouts }
     end,
 
     CreatePanel = function(self, parent)
@@ -1068,6 +1619,9 @@ DW.RegisterHomeSection({
         return lastMotd
     end,
     Lines = function(ctx)
+        if not DW.CanUseModule(MODULE_ID) or not InGuild() then
+            return {} -- no guild, no message of the day
+        end
         local motd = Plain(DW.GuildMOTD())
         if motd then
             lastMotd = motd

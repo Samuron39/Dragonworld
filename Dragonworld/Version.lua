@@ -11,22 +11,22 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.27.2"
+DW.RELEASE = "0.28.0"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1795811715
+DW.RELEASED_AT = 1795909513
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
 -- Written by release.ps1.
-DW.RESTART_RELEASE = "0.27.0"
+DW.RESTART_RELEASE = "0.28.0"
 
 -- What is new in RELEASE: a sentence or two per language. Shown in the update
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "Home: a green dot before a line means that player is online now, so your Gratz! reaches them. Hover the line to see who, also when they are on another of their characters.", nb = "Hjem: en grønn prikk foran en linje betyr at spilleren er pålogget nå, så Gratz! når fram. Hold musepekeren over linjen for å se hvem, også når de er på en annen av karakterene sine.", nl = "Start: een groene stip voor een regel betekent dat die speler nu online is, dus je Gratz! komt aan. Houd de muis op de regel om te zien wie, ook als die op een ander personage speelt.", de = "Übersicht: Ein grüner Punkt vor einer Zeile zeigt, dass der Spieler gerade online ist, dein Gratz! kommt also an. Mit der Maus über der Zeile siehst du, wer, auch auf einem anderen Charakter.", da = "Hjem: en grøn prik foran en linje betyder, at spilleren er online nu, så dit Gratz! når frem. Hold musen over linjen for at se hvem, også når de er på en anden af deres karakterer.", sv = "Hem: en grön prick framför en rad betyder att spelaren är online nu, så ditt Gratz! når fram. Håll musen över raden för att se vem, även när de är på en annan av sina karaktärer.", fr = "Accueil : un point vert devant une ligne indique que le joueur est en ligne, votre Bravo ! lui parviendra. Survolez la ligne pour voir qui, même s'il joue un autre de ses personnages." }
+DW.RELEASE_NEWS = { en = "Works in any guild, and in a community (Switch at the top). New Bank tab for all your characters' banks, shortcuts by the bags, Battle.net whispers, and Professions works out its own route.", nb = "Virker i alle guilder, og i et community (Bytt øverst). Ny Bank-fane med banken til alle karakterene dine, snarveier ved baggene, Battle.net-hvisking, og Professions regner ut sin egen rute.", nl = "Werkt in elke guild, en in een community (Wissel bovenaan). Nieuw tabblad Bank voor al je personages, snelkoppelingen bij de tassen, Battle.net-fluisteren, en Beroepen berekent een eigen route.", de = "Läuft in jeder Gilde und in einer Community (Wechseln oben). Neuer Reiter Bank für all deine Charaktere, Symbole an den Taschen, Battle.net-Flüstern, und Berufe berechnet eine eigene Route.", da = "Virker i alle guilds, og i et community (Skift øverst). Ny Bank-fane for alle dine karakterer, genveje ved taskerne, Battle.net-whispers, og Professions regner sin egen rute ud.", sv = "Fungerar i alla guilds, och i ett community (Byt överst). Ny Bank-flik för alla dina karaktärer, genvägar vid väskorna, Battle.net-viskningar, och Professions räknar ut en egen rutt.", fr = "Fonctionne dans toute guilde, et dans une communauté (Changer en haut). Nouvel onglet Banque pour tous tes personnages, raccourcis près des sacs, chuchotements Battle.net, et Métiers calcule son propre itinéraire." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by

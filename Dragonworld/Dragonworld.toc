@@ -25,6 +25,7 @@ Modules\Events.lua
 Modules\Roster.lua
 Modules\Guildchat.lua
 Modules\Guildbank.lua
+Modules\Bank.lua
 Modules\Forslag.lua
 Modules\Dungeons.lua
 Modules\QuestTogether.lua

@@ -873,6 +873,7 @@ frame:SetScript("OnEvent", function(self, event)
 end)
 frame:RegisterEvent("GUILD_ROSTER_UPDATE")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+DW.OnCommunityRosterChanged(DW.InvalidateAltRoster) -- a community's GUILD_ROSTER_UPDATE
 
 DW.OnMembershipChanged(function(member)
     if member then

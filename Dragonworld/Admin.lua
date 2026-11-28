@@ -35,6 +35,12 @@
 -- Guild Master can change the limit (DW.SetOfficerLimit); the limit is shared
 -- with the guild on the DragonworldOff messages.
 --
+-- In a community (Core.lua, "Communities") its roles are the ranks: the owner
+-- is rank 0 and stands where the Guild Master does, then leader 1, moderator
+-- 2 and member 3. Everything below works on rank indexes and needs no more
+-- than that; only where the rank comes from differs (the functions that ask
+-- DW.IsCommunity()).
+--
 -- Security: the rank comes from the game. The sender of an addon message is
 -- set by the server and cannot be faked, so an officer action is accepted only
 -- from its actor (sender == by), or from an officer relaying it. The
@@ -407,6 +413,11 @@ local function RequestRoster()
     if lastRequestAt and now - lastRequestAt < REQUEST_EVERY then
         return
     end
+    if DW.IsCommunity() then
+        lastRequestAt = now
+        DW.FocusCommunity()
+        return
+    end
     local request = (C_GuildInfo and C_GuildInfo.GuildRoster) or GuildRoster
     if type(request) == "function" then
         lastRequestAt = now
@@ -415,6 +426,19 @@ local function RequestRoster()
 end
 
 function DW.MyRankIndex()
+    if DW.IsCommunity() then
+        -- The character may be in a guild too: that rank is not this one.
+        local rankIndex = DW.CommunityMyRank()
+        if rankIndex ~= nil then
+            return rankIndex
+        end
+        EnsureCache()
+        local guid = DW.MyGUID()
+        if guid and cache.byGuid[guid] ~= nil then
+            return cache.byGuid[guid]
+        end
+        return DW.RankIndexOf((DW.CharacterKey()), true)
+    end
     if GetGuildInfo then
         local ok, _, _, rankIndex = pcall(GetGuildInfo, "player")
         if ok and type(rankIndex) == "number" and not DW.IsSecret(rankIndex) then
@@ -513,6 +537,9 @@ function DW.IsGuildMaster()
     if not DW.IsMember() then
         return false
     end
+    if DW.IsCommunity() then
+        return DW.MyRankIndex() == 0 -- the community's owner
+    end
     if type(IsGuildLeader) == "function" then
         local ok, leader = pcall(IsGuildLeader)
         if ok and type(leader) == "boolean" and not DW.IsSecret(leader) then
@@ -589,6 +616,10 @@ local function PlainText(value)
 end
 
 function DW.RankName(rankIndex)
+    if DW.IsCommunity() then
+        local name = DW.CommunityRoleName(rankIndex)
+        return name ~= "" and name or ("#" .. tostring(rankIndex))
+    end
     if type(GuildControlGetRankName) == "function" and IsWhole(rankIndex) then
         local ok, name = pcall(GuildControlGetRankName, rankIndex + 1)
         if ok and PlainText(name) then
@@ -600,6 +631,9 @@ function DW.RankName(rankIndex)
 end
 
 function DW.NumRanks()
+    if DW.IsCommunity() then
+        return 4 -- owner, leader, moderator, member
+    end
     if type(GuildControlGetNumRanks) == "function" then
         local ok, count = pcall(GuildControlGetNumRanks)
         if ok and IsWhole(count) and count > 0 then
@@ -1351,6 +1385,11 @@ end)
 for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GUILD_RANKS_UPDATE" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
+
+-- A community's member list has changed: what GUILD_ROSTER_UPDATE is for a guild.
+DW.OnCommunityRosterChanged(function()
+    QueueRebuild()
+end)
 
 DW.OnMembershipChanged(function(member)
     if member then

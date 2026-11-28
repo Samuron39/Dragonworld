@@ -4,7 +4,7 @@ A guild addon for World of Warcraft Forever that works in any guild, made by the
 
 ## English
 
-Dragonworld is a guild addon for World of Warcraft Forever. It works in any guild (it was made by the guild Dragonworld, hence the name). The guild tabs show your own guild, under its own name. The personal tabs (Materials, Professions, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild.
+Dragonworld is a guild addon for World of Warcraft Forever. It works in any guild (it was made by the guild Dragonworld, hence the name). The guild tabs show your own guild, under its own name. The personal tabs (Materials, Bank, Professions, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild, and so do your whispers.
 
 **Install (first time)**
 
@@ -104,3 +104,4 @@ Zonder zegt de addon "Werk Dragonworld bij!" in het spel. Sluit het spel, dubbel
 - `Installer-Dragonworld.cmd` downloads `Dragonworld/Updater/update.ps1` from this repository and runs it; the updater finds the game, installs the newest release and offers the desktop shortcut.
 - `update.ps1` must also work in PowerShell's Constrained Language Mode, which Smart App Control turns on for scripts that aren't signed: only PowerShell's own commands, and .NET or COM only with a fallback (`tar.exe` for the zip, `schtasks.exe` for the task). To test, run it from a session after `$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'`.
 - The addons in the guild tell each other their version over addon messages, since an addon cannot read the internet; the one with an older version gets the update window.
+- The Professions tab's routes (`Dragonworld/Modules/ProfessionData.lua`) are worked out by `tools/make_profession_data.js` from three things: what the addon itself reads in the game, the game client's own tables as [wago.tools](https://wago.tools) publishes them (the skill where a recipe turns yellow, and the recipes of professions we have not opened in the game), and [Warcraft Wiki](https://warcraft.wiki.gg)'s pages of Forever recipes (which recipes a trainer teaches, and at which skill). Because that one file builds on Warcraft Wiki's text, it is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy and change it if you credit Warcraft Wiki and Dragonworld and share it under the same licence. `docs/forever-api.md` ("Profession data") tells how to work the routes out again after a game patch.

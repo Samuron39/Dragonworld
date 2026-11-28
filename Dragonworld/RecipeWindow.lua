@@ -15,7 +15,7 @@
 -- Forever (tried both ways), so the button is not there.
 --
 -- What a recipe makes and needs, we ask the game first
--- (GetRecipeSchematic), then the Wowhead data in ProfessionData.lua, and
+-- (GetRecipeSchematic), then the data in ProfessionData.lua, and
 -- finally just the name of the recipe.
 --
 -- All text is in Locales.lua (the names that start with RC_).
@@ -73,7 +73,7 @@ local function Data()
 end
 
 -- Name, quality, icon and link for an item. The name may be missing until
--- the game has loaded the item; then the Wowhead name is used if we have it.
+-- the game has loaded the item; then the name in ProfessionData.lua is used if we have it.
 local function ItemInfo(itemID)
     local name, link, quality
     if C_Item and C_Item.GetItemInfo then
@@ -133,7 +133,7 @@ local function RecipeDetails(id)
         end
     end
 
-    -- 2. The Wowhead data (ProfessionData.lua).
+    -- 2. The profession data (ProfessionData.lua).
     local data = Data().recipes and Data().recipes[id]
     if type(data) == "table" then
         info.name = info.name or data[1]

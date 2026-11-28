@@ -52,21 +52,34 @@ files.forEach((rel) => {
 const L = lauxlib.luaL_newstate();
 lualib.luaL_openlibs(L);
 
+// Files the tests load a fixed copy of instead of the addon's own. The
+// profession data is made by a tool and changes when the routes are worked out
+// again, so the tests run on tests\fixtures\ProfessionData.lua (made-up routes)
+// and only check that the real file is whole (REAL_FILES in the harness).
+const FIXTURES = { "Modules\\ProfessionData.lua": path.join(__dirname, "fixtures", "ProfessionData.lua") };
+
 // ADDON_FILES = { { name = "Core.lua", source = "..." }, ... } in .toc order
 lua.lua_createtable(L, files.length, 0);
+lua.lua_createtable(L, 0, 1); // REAL_FILES = { [name] = source } for the replaced ones
 files.forEach((rel, i) => {
   const full = path.join(addonDir, ...rel.split("\\"));
   if (!fs.existsSync(full)) {
     console.error("FAIL: .toc lists a file that does not exist: " + rel);
     process.exit(1);
   }
+  const fixture = FIXTURES[rel] && fs.existsSync(FIXTURES[rel]) ? FIXTURES[rel] : null;
+  if (fixture) {
+    lua.lua_pushstring(L, Uint8Array.from(readNoBom(full)));
+    lua.lua_setfield(L, -2, to_luastring(rel));
+  }
   lua.lua_createtable(L, 0, 2);
   lua.lua_pushstring(L, to_luastring(rel));
   lua.lua_setfield(L, -2, to_luastring("name"));
-  lua.lua_pushstring(L, Uint8Array.from(readNoBom(full)));
+  lua.lua_pushstring(L, Uint8Array.from(readNoBom(fixture || full)));
   lua.lua_setfield(L, -2, to_luastring("source"));
-  lua.lua_rawseti(L, -2, i + 1);
+  lua.lua_rawseti(L, -3, i + 1);
 });
+lua.lua_setglobal(L, to_luastring("REAL_FILES"));
 lua.lua_setglobal(L, to_luastring("ADDON_FILES"));
 lua.lua_pushstring(L, to_luastring(addonName));
 lua.lua_setglobal(L, to_luastring("ADDON_FOLDER"));

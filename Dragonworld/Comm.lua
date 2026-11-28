@@ -16,6 +16,20 @@
 --
 -- A module that talks to the party or raid you are in, instead of the guild,
 -- uses DW.CreateGroupSender and DW.OnGroupMessage (further down).
+--
+-- A community. When the character represents a community instead of its guild
+-- (Core.lua, "Communities"), the same messages go to that community. The game
+-- has no addon channel for a community, so its members' addons meet on a chat
+-- channel named after the game's ID for the community ("The community's
+-- channel" below). The modules notice nothing: the same Send, the same
+-- handlers. Two things differ from the guild channel:
+--   * A chat channel is open to anyone who knows its name. So a message is
+--     taken only when its sender is in the community's member list (the game
+--     sets the sender; it cannot be faked). What is sent can still be read by
+--     someone who joins the channel on purpose: it is not private the way the
+--     guild channel is.
+--   * The character must be on the channel first. It is joined a little after
+--     login, without being put in any chat window. Messages wait meanwhile.
 
 local ADDON_NAME, DW = ...
 local L = DW.L
@@ -41,6 +55,103 @@ function DW.IsMe(sender)
     return DW.NameKey(sender) == DW.NameKey(name)
 end
 
+-- The community's channel ---------------------------------------------------------
+
+local CHANNEL_PREFIX = "DwC"  -- the channel's name is this and the game's ID for the community
+local JOIN_DELAY = 8          -- after login: the game's own channels (General, Trade) come first,
+                              -- or ours would take the number 1 that players expect them to have
+local JOIN_RETRY = 10
+local JOIN_TRIES = 12
+local NO_CHANNEL_GIVE_UP = 90 -- seconds without the channel before what waits is dropped
+
+-- The name of the channel of the community in use, or nil.
+local function ChannelName()
+    local _, club = DW.CommunityId()
+    return club and (CHANNEL_PREFIX .. club) or nil
+end
+
+-- The channel's number for this character, or nil when it is not on it.
+local function ChannelNumber(name)
+    if not name or type(GetChannelName) ~= "function" then
+        return nil
+    end
+    local ok, id = pcall(GetChannelName, name)
+    if ok and type(id) == "number" and not DW.IsSecret(id) and id > 0 then
+        return id
+    end
+    return nil
+end
+
+-- For the tests and /dw debug: the name, and the number if we are on it.
+function DW.CommunityChannel()
+    local name = ChannelName()
+    return name, ChannelNumber(name)
+end
+
+-- GetChannelList gives number, name, disabled for each channel, in a row.
+local function LeaveOurs(keep, ok, ...)
+    if not ok then
+        return
+    end
+    for index = 2, select("#", ...), 3 do
+        local name = select(index, ...)
+        if type(name) == "string" and not DW.IsSecret(name) and name:match("^" .. CHANNEL_PREFIX .. "%d+$")
+            and not (keep and name:lower() == keep:lower()) then
+            pcall(LeaveChannelByName, name)
+        end
+    end
+end
+
+local joinPlanned = false
+local joinTries = 0
+local PlanJoin
+
+-- Gets the character onto the channel of the community in use, and off the
+-- channels of other communities it has used the addon for (they would
+-- otherwise stay joined for good). Without a community: off them all.
+local function EnsureChannel()
+    joinPlanned = false
+    local name = ChannelName()
+    if type(GetChannelList) == "function" and type(LeaveChannelByName) == "function" then
+        LeaveOurs(name, pcall(GetChannelList))
+    end
+    if not name then
+        joinTries = 0
+        return
+    end
+    if ChannelNumber(name) then
+        joinTries = 0
+        return
+    end
+    -- Joined with the name alone it is in no chat window, so nothing is shown.
+    local join = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
+        or (type(JoinPermanentChannel) == "function" and JoinPermanentChannel)
+    if join then
+        pcall(join, name)
+    end
+    joinTries = joinTries + 1
+    if not ChannelNumber(name) and joinTries < JOIN_TRIES then
+        PlanJoin(JOIN_RETRY)
+    end
+end
+
+PlanJoin = function(delay)
+    if joinPlanned then
+        return
+    end
+    if not (C_Timer and C_Timer.After) then
+        EnsureChannel()
+        return
+    end
+    joinPlanned = true
+    C_Timer.After(delay, EnsureChannel)
+end
+
+DW.OnMembershipChanged(function()
+    joinTries = 0
+    PlanJoin(JOIN_DELAY)
+end)
+
 -- Makes a send function for one message name. Messages that do not fit right
 -- away are queued and sent as room allows.
 function DW.CreateSender(prefix)
@@ -51,6 +162,7 @@ function DW.CreateSender(prefix)
     local queue = {}
     local tokens, lastRefill = 10, nil
     local scheduled = false
+    local noChannelSince -- GetTime() when the community's channel was first missing
     local Pump
 
     local function Schedule(delay)
@@ -78,15 +190,46 @@ function DW.CreateSender(prefix)
             return
         end
 
+        -- A community: over its channel, once the character is on it.
+        local community = DW.IsCommunity()
+        local channelNumber
+        if community then
+            channelNumber = ChannelNumber(ChannelName())
+            if not channelNumber then
+                local now = GetTime()
+                noChannelSince = noChannelSince or now
+                if now - noChannelSince >= NO_CHANNEL_GIVE_UP then
+                    queue = {} -- the channel never came: nobody would hear this
+                    noChannelSince = nil
+                    return
+                end
+                PlanJoin(JOIN_DELAY)
+                Schedule(5)
+                return
+            end
+            noChannelSince = nil
+        end
+
         local now = GetTime()
         tokens = math.min(10, tokens + (now - (lastRefill or now)))
         lastRefill = now
 
         while #queue > 0 and tokens >= 1 do
-            local result = select(-1, C_ChatInfo.SendAddonMessage(prefix, queue[1], "GUILD"))
+            local result
+            if community then
+                result = select(-1, C_ChatInfo.SendAddonMessage(prefix, queue[1], "CHANNEL", tostring(channelNumber)))
+            else
+                result = select(-1, C_ChatInfo.SendAddonMessage(prefix, queue[1], "GUILD"))
+            end
             if result == 0 or result == true then
                 table.remove(queue, 1)
                 tokens = tokens - 1
+            elseif result == 7 and community then
+                -- The game does not know the channel (any more): join again.
+                joinTries = 0
+                PlanJoin(1)
+                tokens = 0
+                break
             elseif result == 10 then
                 queue = {} -- not in a guild
                 return
@@ -129,9 +272,18 @@ local GROUP_CHANNELS = { RAID = true, PARTY = true, INSTANCE_CHAT = true }
 -- For debugging: how the game wrote the sender on the last message from
 -- someone else, and on our own last echo.
 local lastSender, lastEcho
+-- ...and what the game put in the last message that came on a chat channel
+-- (sender, target, zoneChannelID, localID, name): not seen from a second
+-- player yet.
+local lastChannel
 
 DW.AddDebug("meldinger", function(add)
     add("siste avsender: " .. DW.DebugText(lastSender) .. " | eget ekko: " .. DW.DebugText(lastEcho))
+    local channelName, channelNumber = DW.CommunityChannel()
+    add("community-kanal: " .. DW.DebugText(channelName) .. " | nummer: " .. DW.DebugText(channelNumber)
+        .. " | JoinTemporaryChannel: " .. DW.DebugText(type(JoinTemporaryChannel) == "function")
+        .. " | JoinPermanentChannel: " .. DW.DebugText(type(JoinPermanentChannel) == "function"))
+    add("siste melding på en kanal: " .. DW.DebugText(lastChannel))
     add("C_ChatInfo.SendAddonMessage: " .. DW.DebugText(C_ChatInfo ~= nil and C_ChatInfo.SendAddonMessage ~= nil)
         .. " | sperret nå: " .. DW.DebugText(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()))
 end)
@@ -144,7 +296,33 @@ end
 
 local frame = CreateFrame("Frame")
 
-frame:SetScript("OnEvent", function(self, event, prefix, text, channel, sender)
+-- Does a message on a chat channel come from the channel of the community in
+-- use? The game names the channel in the message (its name, or its number);
+-- when it gives neither, the check of the sender alone decides.
+local function OnOurChannel(localID, name)
+    local ours = ChannelName()
+    if not ours then
+        return false
+    end
+    if type(name) == "string" and not DW.IsSecret(name) and name ~= "" then
+        return name:lower():find(ours:lower(), 1, true) ~= nil
+    end
+    if type(localID) == "number" and not DW.IsSecret(localID) and localID > 0 then
+        return localID == ChannelNumber(ours)
+    end
+    return true
+end
+
+-- Hands a message to its handler. A broken message from someone else must
+-- never cause an error for us.
+local function Deliver(handler, ...)
+    local ok, problem = pcall(handler, ...)
+    if not ok then
+        DW.PrintError(L.ERROR, problem)
+    end
+end
+
+frame:SetScript("OnEvent", function(self, event, prefix, text, channel, sender, target, zoneChannelID, localID, name)
     if type(prefix) ~= "string" or DW.IsSecret(prefix) then
         return
     end
@@ -153,9 +331,18 @@ frame:SetScript("OnEvent", function(self, event, prefix, text, channel, sender)
     end
     -- Guild messages are for members; group messages for everyone who may
     -- use the personal tabs (the group can hold people from outside the guild).
-    local handler, fromGroup
+    -- A community's messages come on its chat channel instead of the guild's;
+    -- in a community nothing is taken from the character's real guild.
+    local handler, fromGroup, fromChannel
     if channel == "GUILD" then
-        handler = DW.IsMember() and handlers[prefix]
+        handler = DW.IsMember() and not DW.IsCommunity() and handlers[prefix]
+    elseif channel == "CHANNEL" then
+        if handlers[prefix] then
+            lastChannel = table.concat({ DW.DebugText(sender), DW.DebugText(target), DW.DebugText(zoneChannelID),
+                DW.DebugText(localID), DW.DebugText(name) }, " | ")
+        end
+        handler = DW.IsCommunity() and OnOurChannel(localID, name) and handlers[prefix]
+        fromChannel = true
     elseif GROUP_CHANNELS[channel] then
         handler = DW.HasAccess() and groupHandlers[prefix]
         fromGroup = true
@@ -171,15 +358,23 @@ frame:SetScript("OnEvent", function(self, event, prefix, text, channel, sender)
         return -- our own echo
     end
     lastSender = sender
-    -- A broken message from someone else must never cause an error for us.
-    local ok, problem
     if fromGroup then
-        ok, problem = pcall(handler, text, sender, channel)
+        Deliver(handler, text, sender, channel)
+    elseif fromChannel then
+        -- Anyone can be on a chat channel: only a member of the community is
+        -- heard. When the member list cannot tell yet (right after login),
+        -- the message waits for it (Admin.lua).
+        if DW.IsMemberKey(sender) == true then
+            Deliver(handler, text, sender)
+        else
+            DW.WhenMemberKnown(sender, function(member)
+                if member == true and DW.IsCommunity() then
+                    Deliver(handler, text, sender)
+                end
+            end)
+        end
     else
-        ok, problem = pcall(handler, text, sender)
-    end
-    if not ok then
-        DW.PrintError(L.ERROR, problem)
+        Deliver(handler, text, sender)
     end
 end)
 

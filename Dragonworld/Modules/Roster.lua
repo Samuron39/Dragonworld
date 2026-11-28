@@ -823,11 +823,13 @@ end)
 -- Some clients have a guild overview of professions built in. If it exists, we
 -- read it to cover members the addon has not heard from. It is not remembered
 -- between sessions. The key is the name without spaces and realm.
+-- Not in a community: the overview is of a real guild the character is also
+-- in, and its members are not the community's.
 local gameProfessions = {}
 
 local function ReadGameProfessions()
     gameProfessions = {}
-    if not (GetNumGuildTradeSkill and GetGuildTradeSkillInfo) then
+    if DW.IsCommunity() or not (GetNumGuildTradeSkill and GetGuildTradeSkillInfo) then
         return
     end
     local ok, count = pcall(GetNumGuildTradeSkill)
@@ -2070,6 +2072,11 @@ for _, event in ipairs({
 }) do
     pcall(frame.RegisterEvent, frame, event)
 end
+
+-- A community's GUILD_ROSTER_UPDATE.
+DW.OnCommunityRosterChanged(function()
+    QueueRefresh()
+end)
 
 -- The guild name can arrive late after login. Then announce when it is ready.
 DW.OnMembershipChanged(function(member)

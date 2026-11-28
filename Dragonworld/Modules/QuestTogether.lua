@@ -1212,6 +1212,12 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "QUES
     pcall(frame.RegisterEvent, frame, event)
 end
 
+-- A community's GUILD_ROSTER_UPDATE.
+DW.OnCommunityRosterChanged(function()
+    roster.dirty = true
+    Recompute()
+end)
+
 DW.OnStatusChanged(function()
     Recompute()
 end)

@@ -1427,9 +1427,10 @@ local function CalendarLog()
 end
 
 -- Is this character allowed to make guild events in the game's calendar? That
--- is controlled by the rank in the guild.
+-- is controlled by the rank in the guild. Never in a community: it has no
+-- guild calendar, and a real guild the character is also in is not the place meant.
 local function CanMakeGuildEvent()
-    if not (C_Calendar and C_Calendar.CreateGuildSignUpEvent) then
+    if DW.IsCommunity() or not (C_Calendar and C_Calendar.CreateGuildSignUpEvent) then
         return false
     end
     if type(CanEditGuildEvent) == "function" then
@@ -1442,9 +1443,9 @@ local function CanMakeGuildEvent()
 end
 
 -- Should the event be in the game's calendar as one guild event everyone sees?
--- Otherwise each member puts it in their own calendar.
+-- Otherwise each member puts it in their own calendar (always so in a community).
 local function IsGuildWide(event)
-    return event.aud == nil and not event.own
+    return event.aud == nil and not event.own and not DW.IsCommunity()
 end
 
 -- The last thing we tried to put in the calendar. The game reports errors a
@@ -1660,12 +1661,13 @@ end
 
 -- Posts the event in guild chat as plain text, so those without the addon see
 -- it too: one line with title and time, one with the description, and one
--- about the addon. Returns true if it was sent.
+-- about the addon. Returns true if it was sent. Never in a community: an addon
+-- cannot post in its chat, and the guild chat is not the place meant.
 local lastShare = {} -- [id] = when the event was last shared, so a double click does not post twice
 
 local function ShareToGuildChat(event)
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    if not send then
+    if not send or DW.IsCommunity() then
         return false
     end
     if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
@@ -2543,6 +2545,7 @@ local function RefreshGuildView()
         d.signupContent:SetHeight(math.max(1, height))
 
         d.share.label:SetText(L.EV_SHARE)
+        d.share:SetShown(not DW.IsCommunity()) -- a community has no guild chat to post in
         d.delete.label:SetText(L.EV_DELETE)
         d.delete:SetShown(CanDelete(selected))
     end

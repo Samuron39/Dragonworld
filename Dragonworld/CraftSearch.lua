@@ -12,7 +12,7 @@
 --
 -- Nothing new is sent between players: this reads the recipe lists members
 -- already share (Roster.lua, C messages). A recipe is a spellID; which item it
--- makes is asked of the game (GetRecipeSchematic), then the Wowhead data in
+-- makes is asked of the game (GetRecipeSchematic), then the data in
 -- ProfessionData.lua. What we learn is remembered between sessions, so the
 -- game is asked once per recipe. A recipe whose item we never learn is still
 -- found by its name (an item with exactly the recipe's name counts as made by it).
@@ -201,7 +201,7 @@ local function OutputItem(spell)
             end
         end
     end
-    -- 3. The Wowhead data.
+    -- 3. The profession data (ProfessionData.lua).
     local recipes = DW.ProfessionData and DW.ProfessionData.recipes
     local data = type(recipes) == "table" and recipes[spell]
     local creates = type(data) == "table" and Number(data.creates)
@@ -1127,6 +1127,7 @@ end)
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GUILD_ROSTER_UPDATE", "GET_ITEM_INFO_RECEIVED" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
+DW.OnCommunityRosterChanged(OnRosterUpdate) -- a community's GUILD_ROSTER_UPDATE
 
 if DW.OnRecipesChanged then
     DW.OnRecipesChanged(MarkDirty)

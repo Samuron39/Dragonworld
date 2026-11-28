@@ -205,7 +205,9 @@ end
 function DW.RefreshAlerts()
     local list = {}
     local settings = Settings()
-    if settings and DW.IsMember() then
+    -- (Without a guild only the whispers can be new: every alert belongs to
+    -- a tab, and the other tabs with alerts are not for that character.)
+    if settings and DW.HasAccess() then
         for _, alert in ipairs(DW.ALERTS) do
             -- The new thing is shown now (usually: the tab is open): then it is seen.
             local shown
@@ -218,7 +220,9 @@ function DW.RefreshAlerts()
             if shown then
                 settings.seen[alert.kind] = Now()
             end
-            if DW.IsAlertOn(alert.kind) then
+            -- A tab that is not in use here (a guild-only one in a community)
+            -- has nothing to blink for: a click could not open it.
+            if DW.IsAlertOn(alert.kind) and (alert.module and DW.CanUseModule(alert.module) or (not alert.module and DW.IsMember())) then
                 local ok, isNew = pcall(alert.Check, tonumber(settings.seen[alert.kind]) or 0)
                 if ok and isNew then
                     list[#list + 1] = alert
@@ -441,6 +445,7 @@ end
 
 DW.OnStatusChanged(QueueRefresh)
 DW.OnMembershipChanged(QueueRefresh)
+DW.OnCommunityRosterChanged(QueueRefresh) -- a community's GUILD_ROSTER_UPDATE
 
 DW.AddDebug("blinking", function(add)
     local names = {}

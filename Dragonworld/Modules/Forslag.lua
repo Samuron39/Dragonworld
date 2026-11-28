@@ -2116,9 +2116,10 @@ do
         SendPoll(poll)
     end
 
-    -- The author or an officer: posts the poll in guild chat.
+    -- The author or an officer: posts the poll in guild chat. Not in a
+    -- community, which has no guild chat (the button is hidden there).
     function Poll.Share(poll)
-        if not MayManage(poll) or poll.deleted or poll.optionParts then
+        if not MayManage(poll) or poll.deleted or poll.optionParts or DW.IsCommunity() then
             return
         end
         local answers = {}
@@ -2795,13 +2796,14 @@ do
         end
         pd.optionContent:SetHeight(math.max(1, poll.count * OPTION_STEP))
 
-        -- The author and officers: end now, share, delete.
+        -- The author and officers: end now, share (in guild chat, so not in
+        -- a community), delete.
         local manage = Poll.MayManage(poll)
         pd.endNow.label:SetText(L.POLL_END_NOW)
         pd.share.label:SetText(L.ANN_SHARE)
         pd.delete.label:SetText(L.SUG_DELETE)
         pd.endNow:SetShown(manage and open)
-        pd.share:SetShown(manage)
+        pd.share:SetShown(manage and not DW.IsCommunity())
         pd.delete:SetShown(manage)
     end
 

@@ -1165,13 +1165,15 @@ for _, event in ipairs({
 end
 
 -- Its own frame: the events above plan a send, this one must not.
-local rosterFrame = CreateFrame("Frame")
-rosterFrame:SetScript("OnEvent", function()
+local function OnRosterChanged()
     if next(pendingK) and DW.IsMember() then
         RetryPendingK()
     end
-end)
+end
+local rosterFrame = CreateFrame("Frame")
+rosterFrame:SetScript("OnEvent", OnRosterChanged)
 rosterFrame:RegisterEvent("GUILD_ROSTER_UPDATE")
+DW.OnCommunityRosterChanged(OnRosterChanged) -- a community's GUILD_ROSTER_UPDATE
 
 DW.OnMembershipChanged(function(member)
     if member then

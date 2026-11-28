@@ -1,0 +1,12315 @@
+{
+ "source": "Warcraft Wiki (https://warcraft.wiki.gg/)",
+ "licence": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+ "fetched": "2026-11-28",
+ "kept": "of each recipe table: the recipe's name, the skill and the source",
+ "pages": {
+  "129": {
+   "title": "Forever first aid recipes",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_first_aid_recipes",
+   "revised": "2026-11-05",
+   "rows": [
+    [
+     "Linen Bandage",
+     1,
+     "start"
+    ],
+    [
+     "Minor Healing Potion",
+     1,
+     "trainer"
+    ],
+    [
+     "First Aid Kit",
+     20,
+     "trainer"
+    ],
+    [
+     "Heavy Linen Bandage",
+     40,
+     "trainer"
+    ],
+    [
+     "Lesser Healing Potion",
+     55,
+     "trainer"
+    ],
+    [
+     "Anti-Venom",
+     80,
+     "trainer"
+    ],
+    [
+     "Wool Bandage",
+     80,
+     "trainer"
+    ],
+    [
+     "Simple Poultice",
+     90,
+     "trainer"
+    ],
+    [
+     "Healing Potion",
+     110,
+     "trainer"
+    ],
+    [
+     "Heavy Wool Bandage",
+     115,
+     "trainer"
+    ],
+    [
+     "Woolen Tourniquet",
+     120,
+     "trainer"
+    ],
+    [
+     "Strong Anti-Venom",
+     130,
+     "Drop"
+    ],
+    [
+     "Toxin Study",
+     140,
+     "Drop"
+    ],
+    [
+     "Silk Bandage",
+     150,
+     "trainer"
+    ],
+    [
+     "Clever Poultice",
+     160,
+     "Drop"
+    ],
+    [
+     "Greater Healing Potion",
+     175,
+     "Drop"
+    ],
+    [
+     "Heavy Silk Bandage",
+     180,
+     "vendor"
+    ],
+    [
+     "Mageweave Bandage",
+     210,
+     "vendor"
+    ],
+    [
+     "Leather Tourniquet",
+     220,
+     "?"
+    ],
+    [
+     "Superior Poultice",
+     225,
+     "?"
+    ],
+    [
+     "Superior Healing Potion",
+     230,
+     "?"
+    ],
+    [
+     "Potent Anti-Venom",
+     230,
+     "Drop"
+    ],
+    [
+     "Heavy Mageweave Bandage",
+     240,
+     "trainer"
+    ],
+    [
+     "Runecloth Bandage",
+     260,
+     "trainer"
+    ],
+    [
+     "Surgical Tourniquet",
+     280,
+     "?"
+    ],
+    [
+     "Major Healing Potion",
+     290,
+     "vendor"
+    ],
+    [
+     "Heavy Runecloth Bandage",
+     290,
+     "trainer"
+    ],
+    [
+     "Powerful Poultice",
+     295,
+     "?"
+    ],
+    [
+     "Plague Doctor's Laboratory",
+     300,
+     "?"
+    ],
+    [
+     "Powerful Anti-Venom",
+     300,
+     "vendor"
+    ],
+    [
+     "Dense Runecloth Bandage",
+     300,
+     "vendor"
+    ]
+   ]
+  },
+  "164": {
+   "title": "Forever blacksmithing plans",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_blacksmithing_plans",
+   "revised": "2026-11-23",
+   "rows": [
+    [
+     "Copper Rod",
+     1,
+     "?"
+    ],
+    [
+     "Rough Copper Vest",
+     1,
+     "?"
+    ],
+    [
+     "Rough Sharpening Stone",
+     1,
+     "?"
+    ],
+    [
+     "Rough Weightstone",
+     15,
+     "?"
+    ],
+    [
+     "Copper Chain Pants",
+     15,
+     "trainer"
+    ],
+    [
+     "Copper Mace",
+     15,
+     "trainer"
+    ],
+    [
+     "Copper Bracers",
+     20,
+     "?"
+    ],
+    [
+     "Sharpening Wheel",
+     20,
+     "trainer"
+    ],
+    [
+     "Copper Axe",
+     20,
+     "trainer"
+    ],
+    [
+     "Copper Chain Boots",
+     20,
+     "trainer"
+    ],
+    [
+     "Rough Grinding Stone",
+     25,
+     "trainer"
+    ],
+    [
+     "Copper Claymore",
+     25,
+     "trainer"
+    ],
+    [
+     "Copper Dagger",
+     25,
+     "trainer"
+    ],
+    [
+     "Copper Shortsword",
+     25,
+     "trainer"
+    ],
+    [
+     "Copper Battle Axe",
+     30,
+     "trainer"
+    ],
+    [
+     "Copper Chain Belt",
+     30,
+     "trainer"
+    ],
+    [
+     "Copper Chain Vest",
+     30,
+     "Drop"
+    ],
+    [
+     "Gemmed Copper Boots",
+     35,
+     "trainer"
+    ],
+    [
+     "Glowing Copper Boots",
+     35,
+     "trainer"
+    ],
+    [
+     "Strange Copper Boots",
+     35,
+     "trainer"
+    ],
+    [
+     "Gemmed Copper Gauntlets",
+     35,
+     "Drop"
+    ],
+    [
+     "Runed Copper Gauntlets",
+     35,
+     "trainer"
+    ],
+    [
+     "Runed Copper Pants",
+     35,
+     "trainer"
+    ],
+    [
+     "Coarse Sharpening Stone",
+     40,
+     "trainer"
+    ],
+    [
+     "Coarse Weightstone",
+     40,
+     "trainer"
+    ],
+    [
+     "Heavy Copper Maul",
+     40,
+     "trainer"
+    ],
+    [
+     "Acolyte's Chain Belt",
+     45,
+     "vendor"
+    ],
+    [
+     "Crusader's Chain Belt",
+     45,
+     "vendor"
+    ],
+    [
+     "Guard's Chain Belt",
+     45,
+     "vendor"
+    ],
+    [
+     "Protector's Chain Belt",
+     45,
+     "vendor"
+    ],
+    [
+     "Runed Copper Belt",
+     45,
+     "trainer"
+    ],
+    [
+     "Thick War Axe",
+     45,
+     "trainer"
+    ],
+    [
+     "Veteran's Chain Belt",
+     45,
+     "vendor"
+    ],
+    [
+     "Coarse Grinding Stone",
+     50,
+     "trainer"
+    ],
+    [
+     "Azure Skyforged Chain",
+     50,
+     "vendor"
+    ],
+    [
+     "Azure Skyforged Wristguards",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Chain",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Wristguards",
+     50,
+     "vendor"
+    ],
+    [
+     "Rough Copper Chain Boots",
+     50,
+     "Quest"
+    ],
+    [
+     "Azure Skyforged Gauntlets",
+     55,
+     "vendor"
+    ],
+    [
+     "Azure Skyforged Greaves",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Gauntlets",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Greaves",
+     55,
+     "vendor"
+    ],
+    [
+     "Azure Skyforged Chainmail",
+     60,
+     "vendor"
+    ],
+    [
+     "Azure Skyforged Legguards",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Chainmail",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Legguards",
+     60,
+     "vendor"
+    ],
+    [
+     "Runed Copper Bracers",
+     65,
+     "trainer"
+    ],
+    [
+     "Rough Bronze Boots",
+     70,
+     "trainer"
+    ],
+    [
+     "Heavy Copper Broadsword",
+     70,
+     "trainer"
+    ],
+    [
+     "Silver Skeleton Key",
+     75,
+     "trainer"
+    ],
+    [
+     "Silver Rod",
+     75,
+     "trainer"
+    ],
+    [
+     "Guard's Chain Shirt",
+     80,
+     "Drop"
+    ],
+    [
+     "Runed Copper Breastplate",
+     80,
+     "Drop"
+    ],
+    [
+     "Acolyte's Gloves",
+     80,
+     "Drop"
+    ],
+    [
+     "Big Bronze Knife",
+     80,
+     "trainer"
+    ],
+    [
+     "Brass Knuckles",
+     80,
+     "Drop"
+    ],
+    [
+     "Crusader's Gloves",
+     80,
+     "Drop"
+    ],
+    [
+     "Guard's Gloves",
+     80,
+     "Drop"
+    ],
+    [
+     "Protector's Gloves",
+     80,
+     "Drop"
+    ],
+    [
+     "Veteran's Gloves",
+     80,
+     "Drop"
+    ],
+    [
+     "Rough Bronze Cuirass",
+     80,
+     "trainer"
+    ],
+    [
+     "Rough Bronze Leggings",
+     80,
+     "trainer"
+    ],
+    [
+     "Acolyte's Chain Shirt",
+     85,
+     "?"
+    ],
+    [
+     "Crusader's Chain Shirt",
+     85,
+     "?"
+    ],
+    [
+     "Protector's Chain Shirt",
+     85,
+     "?"
+    ],
+    [
+     "Veteran's Chain Shirt",
+     85,
+     "?"
+    ],
+    [
+     "Acolyte's Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Bronze Mace",
+     85,
+     "trainer"
+    ],
+    [
+     "Crusader's Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Guard's Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Pearl-handled Dagger",
+     85,
+     "trainer"
+    ],
+    [
+     "Protector's Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Rough Bronze Shoulders",
+     85,
+     "trainer"
+    ],
+    [
+     "Veteran's Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Bronze Axe",
+     90,
+     "trainer"
+    ],
+    [
+     "Acolyte's Silvered Chain Helm",
+     95,
+     "Drop"
+    ],
+    [
+     "Bronze Dory",
+     95,
+     "Drop"
+    ],
+    [
+     "Bronze Shortsword",
+     95,
+     "trainer"
+    ],
+    [
+     "Crusader's Silvered Chain Helm",
+     95,
+     "Drop"
+    ],
+    [
+     "Guard's Silvered Chain Helm",
+     95,
+     "Drop"
+    ],
+    [
+     "Patterned Bronze Bracers",
+     95,
+     "trainer"
+    ],
+    [
+     "Protector's Silvered Chain Helm",
+     95,
+     "Drop"
+    ],
+    [
+     "Veteran's Silvered Chain Helm",
+     95,
+     "Drop"
+    ],
+    [
+     "Acolyte's Chain Leggings",
+     100,
+     "?"
+    ],
+    [
+     "Crusader's Chain Leggings",
+     100,
+     "?"
+    ],
+    [
+     "Guard's Chain Leggings",
+     100,
+     "?"
+    ],
+    [
+     "Protector's Chain Leggings",
+     100,
+     "?"
+    ],
+    [
+     "Veteran's Chain Leggings",
+     100,
+     "?"
+    ],
+    [
+     "Blackfathom Sharpening Stone",
+     100,
+     "?"
+    ],
+    [
+     "Heavy Sharpening Stone",
+     100,
+     "trainer"
+    ],
+    [
+     "Heavy Weightstone",
+     100,
+     "trainer"
+    ],
+    [
+     "Heavy Grinding Stone",
+     100,
+     "trainer"
+    ],
+    [
+     "Ironforge Breastplate",
+     100,
+     "Quest"
+    ],
+    [
+     "Sterling Silver Boots",
+     100,
+     "Drop"
+    ],
+    [
+     "Bronze Warhammer",
+     100,
+     "trainer"
+    ],
+    [
+     "Bronze Greatsword",
+     105,
+     "trainer"
+    ],
+    [
+     "Heavy Bronze Mace",
+     105,
+     "trainer"
+    ],
+    [
+     "Silvered Bronze Boots",
+     105,
+     "trainer"
+    ],
+    [
+     "Sterling Silver Gauntlet",
+     105,
+     "Drop"
+    ],
+    [
+     "Sterling Silver Leggings",
+     105,
+     "Drop"
+    ],
+    [
+     "Cracked Blacksmith Hammer",
+     110,
+     "?"
+    ],
+    [
+     "Acolyte's Silvered Chain Shirt",
+     110,
+     "vendor"
+    ],
+    [
+     "Bronze Battle Axe",
+     110,
+     "trainer"
+    ],
+    [
+     "Crusader's Silvered Chain Shirt",
+     110,
+     "vendor"
+    ],
+    [
+     "Guard's Silvered Chain Shirt",
+     110,
+     "vendor"
+    ],
+    [
+     "Protector's Silvered Chain Shirt",
+     110,
+     "vendor"
+    ],
+    [
+     "Silvered Bronze Gauntlets",
+     110,
+     "trainer"
+    ],
+    [
+     "Sterling Silver Shoulders",
+     110,
+     "Drop"
+    ],
+    [
+     "Veteran's Silvered Chain Shirt",
+     110,
+     "vendor"
+    ],
+    [
+     "Shining Silver Breastplate",
+     120,
+     "trainer"
+    ],
+    [
+     "Iron Buckle",
+     125,
+     "trainer"
+    ],
+    [
+     "Golden Skeleton Key",
+     125,
+     "trainer"
+    ],
+    [
+     "Golden Rod",
+     125,
+     "trainer"
+    ],
+    [
+     "Deadly Bronze Poniard",
+     125,
+     "Drop"
+    ],
+    [
+     "Silvered Bronze Shoulders",
+     125,
+     "Drop"
+    ],
+    [
+     "Acolyte's Silvered Chain Leggings",
+     125,
+     "Drop"
+    ],
+    [
+     "Crusader's Silvered Chain Leggings",
+     125,
+     "Drop"
+    ],
+    [
+     "Guard's Silvered Chain Leggings",
+     125,
+     "Drop"
+    ],
+    [
+     "Protector's Silvered Chain Leggings",
+     125,
+     "Drop"
+    ],
+    [
+     "Sterling Silver Breastplate",
+     125,
+     "Drop"
+    ],
+    [
+     "Veteran's Silvered Chain Leggings",
+     125,
+     "Drop"
+    ],
+    [
+     "Acolyte's Chain Helm",
+     130,
+     "?"
+    ],
+    [
+     "Crusader's Chain Helm",
+     130,
+     "?"
+    ],
+    [
+     "Guard's Chain Helm",
+     130,
+     "?"
+    ],
+    [
+     "Protector's Chain Helm",
+     130,
+     "?"
+    ],
+    [
+     "Veteran's Chain Helm",
+     130,
+     "?"
+    ],
+    [
+     "Silvered Bronze Breastplate",
+     130,
+     "Drop"
+    ],
+    [
+     "Green Iron Leggings",
+     130,
+     "trainer"
+    ],
+    [
+     "Iron Fists",
+     130,
+     "Drop"
+    ],
+    [
+     "Anvil",
+     140,
+     "Drop"
+    ],
+    [
+     "Iridescent Hammer",
+     140,
+     "Drop"
+    ],
+    [
+     "Green Iron Bracers",
+     140,
+     "trainer"
+    ],
+    [
+     "Green Iron Boots",
+     145,
+     "Drop"
+    ],
+    [
+     "Mighty Iron Hammer",
+     145,
+     "Drop"
+    ],
+    [
+     "Green Iron Helm",
+     145,
+     "trainer"
+    ],
+    [
+     "Hard Gold Cuirass",
+     145,
+     "Drop"
+    ],
+    [
+     "Mantle of the Second War",
+     150,
+     "vendor"
+    ],
+    [
+     "Justicar's Belt",
+     150,
+     "trainer"
+    ],
+    [
+     "Officer's Belt",
+     150,
+     "trainer"
+    ],
+    [
+     "Prefect's Belt",
+     150,
+     "trainer"
+    ],
+    [
+     "Sentinel's Belt",
+     150,
+     "trainer"
+    ],
+    [
+     "Warder's Belt",
+     150,
+     "trainer"
+    ],
+    [
+     "Green Iron Gauntlets",
+     150,
+     "Drop"
+    ],
+    [
+     "Iron Shield Spike",
+     150,
+     "Drop"
+    ],
+    [
+     "Hard Gold Boots",
+     150,
+     "Drop"
+    ],
+    [
+     "Silvered Bronze Leggings",
+     155,
+     "Drop"
+    ],
+    [
+     "Solid Iron Maul",
+     155,
+     "vendor"
+    ],
+    [
+     "Glinting Steel Dagger",
+     155,
+     "trainer"
+    ],
+    [
+     "Green Iron Hauberk",
+     155,
+     "trainer"
+    ],
+    [
+     "Barbaric Iron Breastplate",
+     160,
+     "Quest"
+    ],
+    [
+     "Barbaric Iron Shoulders",
+     160,
+     "Quest"
+    ],
+    [
+     "Green Iron Shoulders",
+     160,
+     "Drop"
+    ],
+    [
+     "Hardened Iron Shortsword",
+     160,
+     "vendor"
+    ],
+    [
+     "Golden Scale Bracers",
+     160,
+     "trainer"
+    ],
+    [
+     "Hard Gold Bracers",
+     160,
+     "?"
+    ],
+    [
+     "Steel Spear",
+     160,
+     "Drop"
+    ],
+    [
+     "Iron Counterweight",
+     165,
+     "Drop"
+    ],
+    [
+     "Hard Gold Leggings",
+     165,
+     "?"
+    ],
+    [
+     "Iron Morningstar",
+     165,
+     "Quest"
+    ],
+    [
+     "Golden Iron Destroyer",
+     170,
+     "Drop"
+    ],
+    [
+     "Golden Scale Leggings",
+     170,
+     "Drop"
+    ],
+    [
+     "Golden Scale Leggings",
+     170,
+     "Drop"
+    ],
+    [
+     "Hard Gold Coif",
+     170,
+     "Drop"
+    ],
+    [
+     "Shifting Silver Breastplate",
+     175,
+     "?"
+    ],
+    [
+     "Solid Grinding Stone",
+     175,
+     "trainer"
+    ],
+    [
+     "Solid Sharpening Stone",
+     175,
+     "trainer"
+    ],
+    [
+     "Solid Weightstone",
+     175,
+     "trainer"
+    ],
+    [
+     "Truesilver Skeleton Key",
+     175,
+     "trainer"
+    ],
+    [
+     "Barbaric Iron Helm",
+     175,
+     "Quest"
+    ],
+    [
+     "Golden Scale Shoulders",
+     175,
+     "Drop"
+    ],
+    [
+     "Jade Serpentblade",
+     175,
+     "Drop"
+    ],
+    [
+     "Truesilver Rod",
+     175,
+     "trainer"
+    ],
+    [
+     "Azure Skyforged Helm",
+     175,
+     "vendor"
+    ],
+    [
+     "Azure Skyforged Pauldrons",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Helm",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Skyforged Pauldrons",
+     175,
+     "vendor"
+    ],
+    [
+     "Golden Scale Shoulders",
+     175,
+     "Drop"
+    ],
+    [
+     "Hard Gold Gauntlet",
+     175,
+     "Quest"
+    ],
+    [
+     "Hard Gold Pauldrons",
+     175,
+     "Drop"
+    ],
+    [
+     "Justicar's Gauntlet",
+     175,
+     "vendor"
+    ],
+    [
+     "Officer's Gauntlet",
+     175,
+     "vendor"
+    ],
+    [
+     "Prefect's Gauntlet",
+     175,
+     "vendor"
+    ],
+    [
+     "Sentinel's Gauntlet",
+     175,
+     "vendor"
+    ],
+    [
+     "Steel Breastplate",
+     175,
+     "trainer"
+    ],
+    [
+     "Warder's Gauntlet",
+     175,
+     "vendor"
+    ],
+    [
+     "Barbaric Iron Boots",
+     180,
+     "Quest"
+    ],
+    [
+     "Moonsteel Broadsword",
+     180,
+     "vendor"
+    ],
+    [
+     "Heavy Mithril Gauntlet",
+     180,
+     "trainer"
+    ],
+    [
+     "Heavy Mithril Shoulder",
+     180,
+     "trainer"
+    ],
+    [
+     "Mithril Shortsword",
+     180,
+     "Drop"
+    ],
+    [
+     "Moonsteel Broadsword",
+     180,
+     "vendor"
+    ],
+    [
+     "Barbaric Iron Gloves",
+     185,
+     "Quest"
+    ],
+    [
+     "Massive Iron Axe",
+     185,
+     "vendor"
+    ],
+    [
+     "Polished Steel Boots",
+     185,
+     "Drop"
+    ],
+    [
+     "Mithril Plate Pants",
+     185,
+     "trainer"
+    ],
+    [
+     "Heavy Mithril Axe",
+     185,
+     "trainer"
+    ],
+    [
+     "Edge of Winter",
+     190,
+     "Drop"
+    ],
+    [
+     "Golden Scale Coif",
+     190,
+     "vendor"
+    ],
+    [
+     "Searing Golden Blade",
+     190,
+     "Drop"
+    ],
+    [
+     "Steel Weapon Chain",
+     190,
+     "Drop"
+    ],
+    [
+     "Mithril Warhammer",
+     190,
+     "vendor"
+    ],
+    [
+     "Steel Plate Helm",
+     190,
+     "trainer"
+    ],
+    [
+     "Golden Scale Coif",
+     190,
+     "vendor"
+    ],
+    [
+     "Golden Scale Cuirass",
+     195,
+     "Drop"
+    ],
+    [
+     "Mithril Blacksmith Hammer",
+     195,
+     "?"
+    ],
+    [
+     "Mithril Claws",
+     195,
+     "Drop"
+    ],
+    [
+     "Mithril Claymore",
+     195,
+     "?"
+    ],
+    [
+     "Ornate Mithril Pants",
+     195,
+     "Quest"
+    ],
+    [
+     "Shining Mithril Breastplate",
+     195,
+     "?"
+    ],
+    [
+     "Shining Mithril Pauldrons",
+     195,
+     "?"
+    ],
+    [
+     "Golden Scale Cuirass",
+     195,
+     "Drop"
+    ],
+    [
+     "Low-Background Truesilver Plates",
+     200,
+     "vendor"
+    ],
+    [
+     "Frost Tiger Blade",
+     200,
+     "Drop"
+    ],
+    [
+     "Golden Scale Boots",
+     200,
+     "Drop"
+    ],
+    [
+     "Inlaid Mithril Cylinder",
+     200,
+     "Crafted"
+    ],
+    [
+     "Shadow Crescent Axe",
+     200,
+     "Drop"
+    ],
+    [
+     "Justicar's Boots",
+     200,
+     "?"
+    ],
+    [
+     "Officer's Boots",
+     200,
+     "?"
+    ],
+    [
+     "Prefect's Boots",
+     200,
+     "?"
+    ],
+    [
+     "Sentinel's Boots",
+     200,
+     "?"
+    ],
+    [
+     "Warder's Boots",
+     200,
+     "?"
+    ],
+    [
+     "Shining Mithril Boots",
+     200,
+     "Drop"
+    ],
+    [
+     "Truesilver Gauntlets",
+     200,
+     "trainer"
+    ],
+    [
+     "Golden Scale Boots",
+     200,
+     "Drop"
+    ],
+    [
+     "Golden Scale Gauntlets",
+     205,
+     "Quest"
+    ],
+    [
+     "Golden Scale Gauntlets",
+     205,
+     "?"
+    ],
+    [
+     "Heavy Mithril Breastplate",
+     205,
+     "trainer"
+    ],
+    [
+     "Mithril Coif",
+     205,
+     "trainer"
+    ],
+    [
+     "Big Black Mace",
+     205,
+     "trainer"
+    ],
+    [
+     "Heavy Mithril Pants",
+     210,
+     "Drop"
+    ],
+    [
+     "Heavy Mithril Boots",
+     210,
+     "trainer"
+    ],
+    [
+     "Justicar's Pauldrons",
+     210,
+     "vendor"
+    ],
+    [
+     "Mithril Stiletto",
+     210,
+     "Drop"
+    ],
+    [
+     "Officer's Pauldrons",
+     210,
+     "vendor"
+    ],
+    [
+     "Prefect's Pauldrons",
+     210,
+     "vendor"
+    ],
+    [
+     "Sentinel's Pauldrons",
+     210,
+     "vendor"
+    ],
+    [
+     "Warder's Pauldrons",
+     210,
+     "vendor"
+    ],
+    [
+     "Mithril Plate Bracers",
+     215,
+     "vendor"
+    ],
+    [
+     "Mithril Shield Spike",
+     215,
+     "Drop"
+    ],
+    [
+     "Charged Mithril Battleaxe",
+     215,
+     "?"
+    ],
+    [
+     "Ornate Mithril Gloves",
+     220,
+     "Quest"
+    ],
+    [
+     "Blue Glittering Axe",
+     220,
+     "Drop"
+    ],
+    [
+     "Shining Mithril Gauntlet",
+     220,
+     "?"
+    ],
+    [
+     "Shining Mithril Pants",
+     220,
+     "?"
+    ],
+    [
+     "Truesilver Breastplate",
+     220,
+     "trainer"
+    ],
+    [
+     "Ornate Mithril Shoulders",
+     225,
+     "Quest"
+    ],
+    [
+     "Reflective Truesilver Braincage",
+     225,
+     "vendor"
+    ],
+    [
+     "Tempered Interference-Negating Helmet",
+     225,
+     "vendor"
+    ],
+    [
+     "Wicked Mithril Blade",
+     225,
+     "Drop"
+    ],
+    [
+     "Dense Grinding Stone",
+     225,
+     "trainer"
+    ],
+    [
+     "Dense Sharpening Stone",
+     225,
+     "trainer"
+    ],
+    [
+     "Dense Weightstone",
+     225,
+     "trainer"
+    ],
+    [
+     "Justicar's Wristguards",
+     225,
+     "vendor"
+    ],
+    [
+     "Officer's Wristguards",
+     225,
+     "vendor"
+    ],
+    [
+     "Prefect's Wristguards",
+     225,
+     "vendor"
+    ],
+    [
+     "Sentinel's Wristguards",
+     225,
+     "vendor"
+    ],
+    [
+     "Warder's Wristguards",
+     225,
+     "vendor"
+    ],
+    [
+     "Orcish War Leggings",
+     230,
+     "?"
+    ],
+    [
+     "Mithril Plate Shoulders",
+     235,
+     "Drop"
+    ],
+    [
+     "Mithril Spurs",
+     235,
+     "Drop"
+    ],
+    [
+     "Shining Mithril Helm",
+     235,
+     "?"
+    ],
+    [
+     "The Shatterer",
+     235,
+     "?"
+    ],
+    [
+     "Ornate Mithril Breastplate",
+     240,
+     "?"
+    ],
+    [
+     "Dazzling Mithril Rapier",
+     240,
+     "Drop"
+    ],
+    [
+     "Blessed Plate Boots",
+     240,
+     "?"
+    ],
+    [
+     "Blessed Plate Pauldrons",
+     240,
+     "?"
+    ],
+    [
+     "Justicar's Sabatons",
+     240,
+     "vendor"
+    ],
+    [
+     "Officer's Sabatons",
+     240,
+     "vendor"
+    ],
+    [
+     "Prefect's Sabatons",
+     240,
+     "vendor"
+    ],
+    [
+     "Sentinel's Sabatons",
+     240,
+     "vendor"
+    ],
+    [
+     "Warder's Sabatons",
+     240,
+     "vendor"
+    ],
+    [
+     "Heavy Mithril Helm",
+     245,
+     "Drop"
+    ],
+    [
+     "Ornate Mithril Boots",
+     245,
+     "?"
+    ],
+    [
+     "Ornate Mithril Helm",
+     245,
+     "?"
+    ],
+    [
+     "Phantom Blade",
+     245,
+     "?"
+    ],
+    [
+     "Runed Mithril Hammer",
+     245,
+     "Drop"
+    ],
+    [
+     "Blessed Plate Gauntlet",
+     245,
+     "?"
+    ],
+    [
+     "Baleful Pauldrons",
+     250,
+     "?"
+    ],
+    [
+     "Fearmonger's Shoulderguards",
+     250,
+     "?"
+    ],
+    [
+     "Shoulderplates of Dread",
+     250,
+     "?"
+    ],
+    [
+     "Thorium Armor",
+     250,
+     "Drop"
+    ],
+    [
+     "Thorium Belt",
+     250,
+     "Drop"
+    ],
+    [
+     "Arcanite Rod",
+     250,
+     "trainer"
+    ],
+    [
+     "Arcanite Skeleton Key",
+     250,
+     "trainer"
+    ],
+    [
+     "Blight",
+     250,
+     "?"
+    ],
+    [
+     "Justicar's Gloves",
+     250,
+     "?"
+    ],
+    [
+     "Officer's Gloves",
+     250,
+     "?"
+    ],
+    [
+     "Prefect's Gloves",
+     250,
+     "?"
+    ],
+    [
+     "Sentinel's Gloves",
+     250,
+     "?"
+    ],
+    [
+     "Warder's Gloves",
+     250,
+     "?"
+    ],
+    [
+     "Scarlet Soldier's Protectors",
+     250,
+     "Drop"
+    ],
+    [
+     "Scarlet Soldier's Waistguard",
+     250,
+     "Drop"
+    ],
+    [
+     "Justicar's Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Officer's Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Sentinel's Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Thorium Cestus",
+     250,
+     "vendor"
+    ],
+    [
+     "Thorium Greatmace",
+     250,
+     "vendor"
+    ],
+    [
+     "Warder's Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Thorium Bracers",
+     255,
+     "Drop"
+    ],
+    [
+     "Ebon Shiv",
+     255,
+     "vendor"
+    ],
+    [
+     "Blessed Plate Bracers",
+     255,
+     "?"
+    ],
+    [
+     "Imperial Plate Gauntlets",
+     255,
+     "?"
+    ],
+    [
+     "Radiant Belt",
+     260,
+     "Drop"
+    ],
+    [
+     "Truesilver Champion",
+     260,
+     "?"
+    ],
+    [
+     "Scarlet Soldier's Grips",
+     260,
+     "Drop"
+    ],
+    [
+     "Scarlet Soldier's Stompers",
+     260,
+     "Drop"
+    ],
+    [
+     "Thorium Poleaxe",
+     260,
+     "?"
+    ],
+    [
+     "Dark Iron Pulverizer",
+     265,
+     "Drop"
+    ],
+    [
+     "Imperial Plate Belt",
+     265,
+     "Quest"
+    ],
+    [
+     "Imperial Plate Shoulders",
+     265,
+     "Quest"
+    ],
+    [
+     "Dark Iron Mail",
+     270,
+     "Drop"
+    ],
+    [
+     "Imperial Plate Bracers",
+     270,
+     "Quest"
+    ],
+    [
+     "Radiant Breastplate",
+     270,
+     "Drop"
+    ],
+    [
+     "Prefect's Waistguard",
+     270,
+     "vendor"
+    ],
+    [
+     "Arcanite Blacksmith Hammer",
+     270,
+     "?"
+    ],
+    [
+     "Scarlet Soldier's Legplates",
+     270,
+     "Drop"
+    ],
+    [
+     "Blessed Plate Belt",
+     270,
+     "?"
+    ],
+    [
+     "Blessed Plate Leggings",
+     270,
+     "?"
+    ],
+    [
+     "Bold Dirk",
+     270,
+     "vendor"
+    ],
+    [
+     "Dark Iron Sunderer",
+     275,
+     "Drop"
+    ],
+    [
+     "Thorium Shield Spike",
+     275,
+     "Drop"
+    ],
+    [
+     "Dawn's Edge",
+     275,
+     "Quest"
+    ],
+    [
+     "Ornate Thorium Handaxe",
+     275,
+     "vendor"
+    ],
+    [
+     "Blessed Plate Helm",
+     275,
+     "?"
+    ],
+    [
+     "Dark Iron Shoulders",
+     280,
+     "Drop"
+    ],
+    [
+     "Thorium Boots",
+     280,
+     "Drop"
+    ],
+    [
+     "Thorium Helm",
+     280,
+     "Drop"
+    ],
+    [
+     "Blazing Rapier",
+     280,
+     "Quest"
+    ],
+    [
+     "Enchanted Battlehammer",
+     280,
+     "Quest"
+    ],
+    [
+     "Huge Thorium Battleaxe",
+     280,
+     "vendor"
+    ],
+    [
+     "Scarlet Soldier's Chestplate",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Soldier's Helmet",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Soldier's Spaulders",
+     280,
+     "Drop"
+    ],
+    [
+     "Blessed Plate Chest",
+     280,
+     "?"
+    ],
+    [
+     "Finely-Enchanted Battlehammer",
+     280,
+     "?"
+    ],
+    [
+     "Dark Iron Plate",
+     285,
+     "Drop"
+    ],
+    [
+     "Demon Forged Breastplate",
+     285,
+     "Quest"
+    ],
+    [
+     "Radiant Gloves",
+     285,
+     "Drop"
+    ],
+    [
+     "Serenity",
+     285,
+     "Drop"
+    ],
+    [
+     "Clutchlord's Grips",
+     285,
+     "vendor"
+    ],
+    [
+     "Goregasher Grips",
+     285,
+     "vendor"
+    ],
+    [
+     "Tempered Dark Iron Plate",
+     285,
+     "Drop"
+    ],
+    [
+     "Dawnbringer Shoulders",
+     290,
+     "vendor"
+    ],
+    [
+     "Fiery Plate Gauntlets",
+     290,
+     "Quest"
+    ],
+    [
+     "Girdle of the Dawn",
+     290,
+     "vendor"
+    ],
+    [
+     "Radiant Boots",
+     290,
+     "Drop"
+    ],
+    [
+     "Corruption",
+     290,
+     "Drop"
+    ],
+    [
+     "Volcanic Hammer",
+     290,
+     "Drop"
+    ],
+    [
+     "Clutchlord's Support",
+     290,
+     "vendor"
+    ],
+    [
+     "Goregasher Support",
+     290,
+     "vendor"
+    ],
+    [
+     "Fiery Plate Gauntlets of the Hidden Technique",
+     290,
+     "?"
+    ],
+    [
+     "Dark Iron Bracers",
+     295,
+     "vendor"
+    ],
+    [
+     "Fiery Chain Girdle",
+     295,
+     "vendor"
+    ],
+    [
+     "Imperial Plate Boots",
+     295,
+     "Quest"
+    ],
+    [
+     "Imperial Plate Helm",
+     295,
+     "Quest"
+    ],
+    [
+     "Radiant Circlet",
+     295,
+     "Drop"
+    ],
+    [
+     "Clutchlord's Stompers",
+     295,
+     "vendor"
+    ],
+    [
+     "Goregasher Stompers",
+     295,
+     "vendor"
+    ],
+    [
+     "Tempest Gauntlets",
+     295,
+     "Drop"
+    ],
+    [
+     "Elemental Sharpening Stone",
+     300,
+     "Drop"
+    ],
+    [
+     "Annihilator",
+     300,
+     "Drop"
+    ],
+    [
+     "Blackguard",
+     300,
+     "vendor"
+    ],
+    [
+     "Ebon Hand",
+     300,
+     "vendor"
+    ],
+    [
+     "Imperial Plate Chest",
+     300,
+     "Quest"
+    ],
+    [
+     "Nightfall",
+     300,
+     "vendor"
+    ],
+    [
+     "Runic Plate Boots",
+     300,
+     "Drop"
+    ],
+    [
+     "Runic Plate Shoulders",
+     300,
+     "Drop"
+    ],
+    [
+     "Thorium Leggings",
+     300,
+     "Drop"
+    ],
+    [
+     "Master Forge",
+     300,
+     "?"
+    ],
+    [
+     "Imperial Plate Leggings",
+     300,
+     "Quest"
+    ],
+    [
+     "Radiant Leggings",
+     300,
+     "Drop"
+    ],
+    [
+     "Runic Plate Helm",
+     300,
+     "Drop"
+    ],
+    [
+     "Runic Breastplate",
+     300,
+     "Drop"
+    ],
+    [
+     "Runic Plate Leggings",
+     300,
+     "Drop"
+    ],
+    [
+     "Azerothium Legplates",
+     300,
+     "?"
+    ],
+    [
+     "Depleted Thorium Sabatons",
+     300,
+     "?"
+    ],
+    [
+     "Evergreen Shield",
+     300,
+     "?"
+    ],
+    [
+     "Forest Defender's Axe",
+     300,
+     "?"
+    ],
+    [
+     "Greenhammer",
+     300,
+     "?"
+    ],
+    [
+     "Heavy Thorium Gauntlets",
+     300,
+     "?"
+    ],
+    [
+     "Ironwood Blade",
+     300,
+     "?"
+    ],
+    [
+     "Whitesoul Helm",
+     300,
+     "Drop"
+    ],
+    [
+     "Gauntlets of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Greaves of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Handguards of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Epaulets",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Gauntlets",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Gloves",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Greaves",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Handguards",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Legguards",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Legplates",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Pauldrons",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Sabatons",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Spaulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Justice Treads",
+     300,
+     "vendor"
+    ],
+    [
+     "Legguards of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Legplates of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Pauldrons of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Sabatons of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Shoulders of Glory",
+     300,
+     "vendor"
+    ],
+    [
+     "Arcanite Champion",
+     300,
+     "Drop"
+    ],
+    [
+     "Arcanite Reaper",
+     300,
+     "Drop"
+    ],
+    [
+     "Bagh Nakh",
+     300,
+     "?"
+    ],
+    [
+     "Black Amnesty",
+     300,
+     "vendor"
+    ],
+    [
+     "Black Grasp of the Destroyer",
+     300,
+     "Drop"
+    ],
+    [
+     "Blackfury",
+     300,
+     "vendor"
+    ],
+    [
+     "Bloodsoul Breastplate",
+     300,
+     "vendor"
+    ],
+    [
+     "Bloodsoul Gauntlets",
+     300,
+     "vendor"
+    ],
+    [
+     "Bloodsoul Shoulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Breastplate of Salvation",
+     300,
+     "?"
+    ],
+    [
+     "Champion's Legplates",
+     300,
+     "?"
+    ],
+    [
+     "Dark Iron Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Dark Iron Destroyer",
+     300,
+     "vendor"
+    ],
+    [
+     "Dark Iron Gauntlets",
+     300,
+     "vendor"
+    ],
+    [
+     "Dark Iron Helm",
+     300,
+     "vendor"
+    ],
+    [
+     "Dark Iron Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Dark Iron Reaver",
+     300,
+     "vendor"
+    ],
+    [
+     "Darkrune Breastplate",
+     300,
+     "Drop"
+    ],
+    [
+     "Darkrune Gauntlets",
+     300,
+     "Drop"
+    ],
+    [
+     "Darkrune Helm",
+     300,
+     "Drop"
+    ],
+    [
+     "Darksoul Breastplate",
+     300,
+     "vendor"
+    ],
+    [
+     "Darksoul Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Darksoul Shoulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchanted Thorium Breastplate",
+     300,
+     "Quest"
+    ],
+    [
+     "Enchanted Thorium Helm",
+     300,
+     "Quest"
+    ],
+    [
+     "Enchanted Thorium Leggings",
+     300,
+     "Quest"
+    ],
+    [
+     "Enriched Thorium Breastplate",
+     300,
+     "vendor"
+    ],
+    [
+     "Enriched Thorium Helm",
+     300,
+     "vendor"
+    ],
+    [
+     "Enriched Thorium Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Fiery Chain Shoulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Frostguard",
+     300,
+     "Drop"
+    ],
+    [
+     "Gloves of the Dawn",
+     300,
+     "vendor"
+    ],
+    [
+     "Hammer of the Titans",
+     300,
+     "Drop"
+    ],
+    [
+     "Hardened Frostguard",
+     300,
+     "Drop"
+    ],
+    [
+     "Heartseeker",
+     300,
+     "Drop"
+    ],
+    [
+     "Heavy Obsidian Belt",
+     300,
+     "?"
+    ],
+    [
+     "Icebane Bracers",
+     300,
+     "?"
+    ],
+    [
+     "Icebane Breastplate",
+     300,
+     "?"
+    ],
+    [
+     "Icebane Gauntlets",
+     300,
+     "?"
+    ],
+    [
+     "Invincible Mail",
+     300,
+     "Drop"
+    ],
+    [
+     "Ironvine Belt",
+     300,
+     "?"
+    ],
+    [
+     "Ironvine Breastplate",
+     300,
+     "?"
+    ],
+    [
+     "Ironvine Gloves",
+     300,
+     "?"
+    ],
+    [
+     "Jagged Obsidian Shield",
+     300,
+     "vendor"
+    ],
+    [
+     "Legionite Glaive",
+     300,
+     "vendor"
+    ],
+    [
+     "Light Obsidian Belt",
+     300,
+     "?"
+    ],
+    [
+     "Lionheart Helm",
+     300,
+     "Drop"
+    ],
+    [
+     "Martyr's Legplates",
+     300,
+     "?"
+    ],
+    [
+     "Masterwork Stormhammer",
+     300,
+     "Drop"
+    ],
+    [
+     "Obsidian Mail Tunic",
+     300,
+     "vendor"
+    ],
+    [
+     "Persuader",
+     300,
+     "Drop"
+    ],
+    [
+     "Refined Arcanite Champion",
+     300,
+     "Drop"
+    ],
+    [
+     "Refined Arcanite Reaper",
+     300,
+     "Drop"
+    ],
+    [
+     "Sageblade",
+     300,
+     "Drop"
+    ],
+    [
+     "Sageblade of the Archmagus",
+     300,
+     "Drop"
+    ],
+    [
+     "Skyrider's Masterwork Stormhammer",
+     300,
+     "Drop"
+    ],
+    [
+     "Stalwart Helm",
+     300,
+     "?"
+    ],
+    [
+     "Stormcarver",
+     300,
+     "?"
+    ],
+    [
+     "Stronger-hold Gauntlets",
+     300,
+     "Drop"
+    ],
+    [
+     "Stronghold Gauntlets",
+     300,
+     "Drop"
+    ],
+    [
+     "Thick Obsidian Breastplate",
+     300,
+     "Drop"
+    ],
+    [
+     "Titanic Leggings",
+     300,
+     "Drop"
+    ],
+    [
+     "Warcrest of the Great Chief",
+     300,
+     "Drop"
+    ],
+    [
+     "Sulfuron Hammer",
+     300,
+     "Quest"
+    ],
+    [
+     "Sulfuron Hammer",
+     300,
+     "?"
+    ],
+    [
+     "Tranquility",
+     310,
+     "?"
+    ],
+    [
+     "Obsidian Grinding Stone",
+     315,
+     "?"
+    ],
+    [
+     "Desecration",
+     315,
+     "?"
+    ],
+    [
+     "Black Grasp of the Destroyer",
+     320,
+     "?"
+    ],
+    [
+     "Deadly Heartseeker",
+     320,
+     "?"
+    ],
+    [
+     "Dreamscale Visor",
+     320,
+     "?"
+    ],
+    [
+     "Heavy Obsidian Belt",
+     320,
+     "?"
+    ],
+    [
+     "Icebane Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Icebane Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Icebane Gauntlets",
+     320,
+     "?"
+    ],
+    [
+     "Ironvine Belt",
+     320,
+     "?"
+    ],
+    [
+     "Ironvine Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Ironvine Gloves",
+     320,
+     "?"
+    ],
+    [
+     "Jagged Obsidian Shield",
+     320,
+     "?"
+    ],
+    [
+     "Light Obsidian Belt",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Champion",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Defender",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Destroyer",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Heartseeker",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Mail Tunic",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Reaver",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Sageblade",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Stormhammer",
+     320,
+     "?"
+    ],
+    [
+     "Razorspike Battleplate",
+     320,
+     "?"
+    ],
+    [
+     "Razorspike Headcage",
+     320,
+     "?"
+    ],
+    [
+     "Razorspike Shoulderplate",
+     320,
+     "?"
+    ],
+    [
+     "Refined Hammer of the Titans",
+     320,
+     "?"
+    ],
+    [
+     "Thick Obsidian Breastplate",
+     320,
+     "?"
+    ]
+   ]
+  },
+  "165": {
+   "title": "Forever leatherworking patterns",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_leatherworking_patterns",
+   "revised": "2026-11-11",
+   "rows": [
+    [
+     "Light Leather",
+     1,
+     "start"
+    ],
+    [
+     "Light Armor Kit",
+     1,
+     "start"
+    ],
+    [
+     "Handstitched Leather Boots",
+     1,
+     "start"
+    ],
+    [
+     "Handstitched Leather Bracers",
+     1,
+     "start"
+    ],
+    [
+     "Handstitched Leather Cloak",
+     1,
+     "start"
+    ],
+    [
+     "Handstitched Leather Vest",
+     1,
+     "start"
+    ],
+    [
+     "Handstitched Leather Pants",
+     15,
+     "trainer"
+    ],
+    [
+     "Camp Tent",
+     20,
+     "Quest"
+    ],
+    [
+     "Handstitched Leather Belt",
+     25,
+     "trainer"
+    ],
+    [
+     "Light Leather Quiver",
+     25,
+     "trainer"
+    ],
+    [
+     "Small Leather Ammo Pouch",
+     25,
+     "trainer"
+    ],
+    [
+     "Light Leather Reagent Bag",
+     30,
+     "Quest"
+    ],
+    [
+     "Cured Light Hide",
+     30,
+     "trainer"
+    ],
+    [
+     "Rugged Leather Pants",
+     30,
+     "Drop"
+    ],
+    [
+     "Black Whelp Slippers",
+     35,
+     "vendor"
+    ],
+    [
+     "Dark Leather Boots",
+     35,
+     "vendor"
+    ],
+    [
+     "Moonglow Boots",
+     35,
+     "vendor"
+    ],
+    [
+     "Murloc Scale Shoes",
+     35,
+     "vendor"
+    ],
+    [
+     "Embossed Leather Vest",
+     35,
+     "trainer"
+    ],
+    [
+     "Kodo Hide Bag",
+     35,
+     "Quest"
+    ],
+    [
+     "Embossed Leather Cloak",
+     40,
+     "trainer"
+    ],
+    [
+     "Embossed Leather Gloves",
+     40,
+     "trainer"
+    ],
+    [
+     "White Leather Jerkin",
+     40,
+     "Drop"
+    ],
+    [
+     "Light Leather Bracers",
+     45,
+     "trainer"
+    ],
+    [
+     "Azure Gustwoven Belt",
+     50,
+     "vendor"
+    ],
+    [
+     "Azure Gustwoven Bracers",
+     50,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Armguards",
+     50,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Strap",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Belt",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Bracers",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Armguards",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Strap",
+     50,
+     "vendor"
+    ],
+    [
+     "Fine Leather Cloak",
+     50,
+     "trainer"
+    ],
+    [
+     "Embossed Leather Boots",
+     50,
+     "trainer"
+    ],
+    [
+     "Embossed Leather Pants",
+     50,
+     "trainer"
+    ],
+    [
+     "Fine Leather Gloves",
+     50,
+     "Drop"
+    ],
+    [
+     "Azure Gustwoven Boots",
+     55,
+     "vendor"
+    ],
+    [
+     "Azure Gustwoven Gloves",
+     55,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Footwraps",
+     55,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Mitts",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Boots",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Gloves",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Footwraps",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Mitts",
+     55,
+     "vendor"
+    ],
+    [
+     "Fine Leather Belt",
+     55,
+     "trainer"
+    ],
+    [
+     "Azure Gustwoven Harness",
+     60,
+     "vendor"
+    ],
+    [
+     "Azure Gustwoven Trousers",
+     60,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Jerkin",
+     60,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Pants",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Harness",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Trousers",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Jerkin",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Pants",
+     60,
+     "vendor"
+    ],
+    [
+     "Brawler's Leather Belt",
+     60,
+     "vendor"
+    ],
+    [
+     "Defender's Leather Belt",
+     60,
+     "vendor"
+    ],
+    [
+     "Fine Leather Tunic",
+     60,
+     "trainer"
+    ],
+    [
+     "Stormrider's Leather Belt",
+     60,
+     "vendor"
+    ],
+    [
+     "Totemic Leather Belt",
+     60,
+     "vendor"
+    ],
+    [
+     "Trapper's Leather Belt",
+     60,
+     "vendor"
+    ],
+    [
+     "Wisdom's Leather Belt",
+     60,
+     "vendor"
+    ],
+    [
+     "Moonglow Vest",
+     65,
+     "Quest"
+    ],
+    [
+     "Deviate Scale Cloak",
+     65,
+     "vendor"
+    ],
+    [
+     "Fine Leather Boots",
+     65,
+     "Drop"
+    ],
+    [
+     "Murloc Scale Belt",
+     65,
+     "Drop"
+    ],
+    [
+     "Light Leather Pants",
+     70,
+     "trainer"
+    ],
+    [
+     "Murloc Scale Breastplate",
+     70,
+     "Drop"
+    ],
+    [
+     "Medium Leather",
+     75,
+     "trainer"
+    ],
+    [
+     "Cured Medium Hide",
+     75,
+     "trainer"
+    ],
+    [
+     "Medium Armor Kit",
+     75,
+     "trainer"
+    ],
+    [
+     "Black Whelp Cloak",
+     75,
+     "Drop"
+    ],
+    [
+     "Black Whelp Tunic",
+     75,
+     "Drop"
+    ],
+    [
+     "Brawler's Leather Gloves",
+     75,
+     "Drop"
+    ],
+    [
+     "Dark Leather Tunic",
+     75,
+     "Drop"
+    ],
+    [
+     "Defender's Leather Gloves",
+     75,
+     "Drop"
+    ],
+    [
+     "Gray Leather Boots",
+     75,
+     "trainer"
+    ],
+    [
+     "Hillman's Leather Vest",
+     75,
+     "Drop"
+    ],
+    [
+     "Stormrider's Leather Gloves",
+     75,
+     "Drop"
+    ],
+    [
+     "Totemic Leather Gloves",
+     75,
+     "Drop"
+    ],
+    [
+     "Trapper's Leather Gloves",
+     75,
+     "Drop"
+    ],
+    [
+     "Wisdom's Leather Gloves",
+     75,
+     "Drop"
+    ],
+    [
+     "Brawler's Leather Armor",
+     80,
+     "?"
+    ],
+    [
+     "Defender's Leather Armor",
+     80,
+     "?"
+    ],
+    [
+     "Stormrider's Leather Armor",
+     80,
+     "?"
+    ],
+    [
+     "Totemic Leather Armor",
+     80,
+     "?"
+    ],
+    [
+     "Trapper's Leather Armor",
+     80,
+     "?"
+    ],
+    [
+     "Wisdom's Leather Armor",
+     80,
+     "?"
+    ],
+    [
+     "Forceful Medium Armor Kit",
+     80,
+     "vendor"
+    ],
+    [
+     "Mystic Medium Armor Kit",
+     80,
+     "vendor"
+    ],
+    [
+     "Deviate Scale Gloves",
+     80,
+     "vendor"
+    ],
+    [
+     "Fine Leather Pants",
+     80,
+     "Drop"
+    ],
+    [
+     "Brawler's Leather Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Dark Leather Cloak",
+     85,
+     "trainer"
+    ],
+    [
+     "Defender's Leather Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Stormrider's Leather Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Totemic Leather Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Trapper's Leather Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Wisdom's Leather Boots",
+     85,
+     "vendor"
+    ],
+    [
+     "Dark Leather Pants",
+     90,
+     "trainer"
+    ],
+    [
+     "Deviate Scale Belt",
+     90,
+     "Quest"
+    ],
+    [
+     "Nimble Leather Gloves",
+     95,
+     "trainer"
+    ],
+    [
+     "Red Whelp Gloves",
+     95,
+     "Drop"
+    ],
+    [
+     "Toughened Leather Armor",
+     95,
+     "trainer"
+    ],
+    [
+     "Hillman's Belt",
+     95,
+     "Drop"
+    ],
+    [
+     "Dark Leather Gloves",
+     95,
+     "Drop"
+    ],
+    [
+     "Brawler's Leather Hood",
+     100,
+     "Drop"
+    ],
+    [
+     "Dark Leather Belt",
+     100,
+     "trainer"
+    ],
+    [
+     "Defender's Leather Hood",
+     100,
+     "Drop"
+    ],
+    [
+     "Fletcher's Gloves",
+     100,
+     "trainer"
+    ],
+    [
+     "Stormrider's Leather Hood",
+     100,
+     "Drop"
+    ],
+    [
+     "Totemic Leather Hood",
+     100,
+     "Drop"
+    ],
+    [
+     "Trapper's Leather Hood",
+     100,
+     "Drop"
+    ],
+    [
+     "Wisdom's Leather Hood",
+     100,
+     "Drop"
+    ],
+    [
+     "Brawler's Leather Pants",
+     105,
+     "?"
+    ],
+    [
+     "Defender's Leather Pants",
+     105,
+     "?"
+    ],
+    [
+     "Stormrider's Leather Pants",
+     105,
+     "?"
+    ],
+    [
+     "Totemic Leather Pants",
+     105,
+     "?"
+    ],
+    [
+     "Trapper's Leather Pants",
+     105,
+     "?"
+    ],
+    [
+     "Wisdom's Leather Pants",
+     105,
+     "?"
+    ],
+    [
+     "Hillman's Shoulders",
+     105,
+     "trainer"
+    ],
+    [
+     "Brawler's Leather Tunic",
+     110,
+     "vendor"
+    ],
+    [
+     "Defender's Leather Tunic",
+     110,
+     "vendor"
+    ],
+    [
+     "Earthen Leather Shoulders",
+     110,
+     "vendor"
+    ],
+    [
+     "Herbalist's Gloves",
+     110,
+     "Drop"
+    ],
+    [
+     "Hillman's Leather Boots",
+     110,
+     "Drop"
+    ],
+    [
+     "Stormrider's Leather Tunic",
+     110,
+     "vendor"
+    ],
+    [
+     "Totemic Leather Tunic",
+     110,
+     "vendor"
+    ],
+    [
+     "Toughened Leather Gloves",
+     110,
+     "trainer"
+    ],
+    [
+     "Trapper's Leather Tunic",
+     110,
+     "vendor"
+    ],
+    [
+     "Wisdom's Leather Tunic",
+     110,
+     "vendor"
+    ],
+    [
+     "Dark Leather Shoulders",
+     115,
+     "Drop"
+    ],
+    [
+     "Pilferer's Gloves",
+     115,
+     "Drop"
+    ],
+    [
+     "Heavy Earthen Gloves",
+     120,
+     "Drop"
+    ],
+    [
+     "Hillman's Leather Gloves",
+     120,
+     "trainer"
+    ],
+    [
+     "Heavy Leather",
+     125,
+     "trainer"
+    ],
+    [
+     "Cured Heavy Hide",
+     125,
+     "trainer"
+    ],
+    [
+     "Heavy Armor Kit",
+     125,
+     "trainer"
+    ],
+    [
+     "Heavy Leather Ammo Pouch",
+     125,
+     "trainer"
+    ],
+    [
+     "Heavy Quiver",
+     125,
+     "trainer"
+    ],
+    [
+     "Hillman's Cloak",
+     125,
+     "trainer"
+    ],
+    [
+     "Barbaric Gloves",
+     125,
+     "Drop"
+    ],
+    [
+     "Brawler's Leather Legguards",
+     125,
+     "Drop"
+    ],
+    [
+     "Defender's Leather Kilt",
+     125,
+     "Drop"
+    ],
+    [
+     "Stormrider's Leather Kilt",
+     125,
+     "Drop"
+    ],
+    [
+     "Totemic Leather Leggings",
+     125,
+     "Drop"
+    ],
+    [
+     "Trapper's Leather Legguards",
+     125,
+     "Drop"
+    ],
+    [
+     "Wisdom's Leather Leggings",
+     125,
+     "Drop"
+    ],
+    [
+     "Brawler's Leather Helm",
+     130,
+     "?"
+    ],
+    [
+     "Defender's Leather Helm",
+     130,
+     "?"
+    ],
+    [
+     "Stormrider's Leather Helm",
+     130,
+     "?"
+    ],
+    [
+     "Totemic Leather Helm",
+     130,
+     "?"
+    ],
+    [
+     "Trapper's Leather Helm",
+     130,
+     "?"
+    ],
+    [
+     "Wisdom's Leather Helm",
+     130,
+     "?"
+    ],
+    [
+     "Green Leather Armor",
+     130,
+     "vendor"
+    ],
+    [
+     "Barbaric Bracers",
+     130,
+     "vendor"
+    ],
+    [
+     "Forceful Heavy Armor Kit",
+     135,
+     "vendor"
+    ],
+    [
+     "Green Leather Belt",
+     135,
+     "trainer"
+    ],
+    [
+     "Guardian Pants",
+     135,
+     "trainer"
+    ],
+    [
+     "Mystic Heavy Armor Kit",
+     135,
+     "vendor"
+    ],
+    [
+     "Tanning Rack",
+     140,
+     "Drop"
+    ],
+    [
+     "Dusky Leather Leggings",
+     140,
+     "Drop"
+    ],
+    [
+     "Raptor Hide Belt",
+     140,
+     "Drop"
+    ],
+    [
+     "Raptor Hide Harness",
+     140,
+     "Drop"
+    ],
+    [
+     "Barbaric Leggings",
+     145,
+     "vendor"
+    ],
+    [
+     "Guardian Belt",
+     145,
+     "Drop"
+    ],
+    [
+     "Thick Murloc Armor",
+     145,
+     "Drop"
+    ],
+    [
+     "Heavy Leather Ball",
+     150,
+     "vendor"
+    ],
+    [
+     "Mender's Leather Belt",
+     150,
+     "vendor"
+    ],
+    [
+     "Prowler's Leather Belt",
+     150,
+     "vendor"
+    ],
+    [
+     "Skirmisher's Leather Belt",
+     150,
+     "vendor"
+    ],
+    [
+     "Skulker's Leather Belt",
+     150,
+     "vendor"
+    ],
+    [
+     "Skycaller's Leather Belt",
+     150,
+     "vendor"
+    ],
+    [
+     "Stalker's Leather Belt",
+     150,
+     "vendor"
+    ],
+    [
+     "Warden's Leather Belt",
+     150,
+     "vendor"
+    ],
+    [
+     "Barbaric Shoulders",
+     150,
+     "trainer"
+    ],
+    [
+     "Dusky Leather Armor",
+     150,
+     "trainer"
+    ],
+    [
+     "Green Whelp Armor",
+     150,
+     "Drop"
+    ],
+    [
+     "Guardian Armor",
+     150,
+     "Drop"
+    ],
+    [
+     "Frost Leather Cloak",
+     155,
+     "trainer"
+    ],
+    [
+     "Green Leather Bracers",
+     155,
+     "trainer"
+    ],
+    [
+     "Void-Touched Leather Gauntlets",
+     160,
+     "?"
+    ],
+    [
+     "Void-Touched Leather Gloves",
+     160,
+     "?"
+    ],
+    [
+     "Dusky Bracers",
+     160,
+     "trainer"
+    ],
+    [
+     "Gem-studded Leather Belt",
+     160,
+     "Drop"
+    ],
+    [
+     "Guardian Cloak",
+     160,
+     "Drop"
+    ],
+    [
+     "Guardian Pants",
+     160,
+     "trainer"
+    ],
+    [
+     "Barbaric Harness",
+     165,
+     "trainer"
+    ],
+    [
+     "Gloves of the Greatfather",
+     165,
+     "Drop"
+    ],
+    [
+     "Green Whelp Bracers",
+     165,
+     "vendor"
+    ],
+    [
+     "Guardian Gloves",
+     165,
+     "trainer"
+    ],
+    [
+     "Murloc Scale Bracers",
+     165,
+     "Drop"
+    ],
+    [
+     "Dusky Belt",
+     170,
+     "trainer"
+    ],
+    [
+     "Guardian Belt",
+     170,
+     "Drop"
+    ],
+    [
+     "Guardian Leather Bracers",
+     170,
+     "Drop"
+    ],
+    [
+     "Cured Thick Hide",
+     175,
+     "trainer"
+    ],
+    [
+     "Thick Leather",
+     175,
+     "trainer"
+    ],
+    [
+     "Azure Gustwoven Hood",
+     175,
+     "vendor"
+    ],
+    [
+     "Azure Gustwoven Spaulders",
+     175,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Cover",
+     175,
+     "vendor"
+    ],
+    [
+     "Azure Windraveled Drapes",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Hood",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Gustwoven Spaulders",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Cover",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Windraveled Drapes",
+     175,
+     "vendor"
+    ],
+    [
+     "Shadowskin Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Barbaric Belt",
+     175,
+     "Drop"
+    ],
+    [
+     "Comfortable Leather Hat",
+     175,
+     "Drop"
+    ],
+    [
+     "Dusky Boots",
+     175,
+     "Drop"
+    ],
+    [
+     "Mender's Leather Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Prowler's Leather Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Skirmisher's Leather Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Skulker's Leather Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Skycaller's Leather Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Stalker's Leather Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Swift Boots",
+     175,
+     "Drop"
+    ],
+    [
+     "Thick Armor Kit",
+     175,
+     "trainer"
+    ],
+    [
+     "Warden's Leather Gloves",
+     175,
+     "vendor"
+    ],
+    [
+     "Nightscape Headband",
+     180,
+     "trainer"
+    ],
+    [
+     "Nightscape Tunic",
+     180,
+     "trainer"
+    ],
+    [
+     "Turtle Scale Gloves",
+     180,
+     "Drop"
+    ],
+    [
+     "Forceful Thick Armor Kit",
+     185,
+     "vendor"
+    ],
+    [
+     "Mystic Thick Armor Kit",
+     185,
+     "Quest"
+    ],
+    [
+     "Nightscape Shoulders",
+     185,
+     "vendor"
+    ],
+    [
+     "Turtle Scale Bracers",
+     185,
+     "trainer"
+    ],
+    [
+     "Turtle Scale Breastplate",
+     185,
+     "trainer"
+    ],
+    [
+     "Big Voodoo Robe",
+     190,
+     "Drop"
+    ],
+    [
+     "Big Voodoo Mask",
+     195,
+     "Drop"
+    ],
+    [
+     "Guardian Leather Bracers",
+     195,
+     "Drop"
+    ],
+    [
+     "Tough Scorpid Bracers",
+     195,
+     "Drop"
+    ],
+    [
+     "Tough Scorpid Breastplate",
+     195,
+     "Drop"
+    ],
+    [
+     "Wild Leather Shoulders",
+     195,
+     "Quest"
+    ],
+    [
+     "Faintly Glowing Leather",
+     200,
+     "vendor"
+    ],
+    [
+     "Mender's Leather Shoes",
+     200,
+     "Drop"
+    ],
+    [
+     "Mender's Mail Boots",
+     200,
+     "Drop"
+    ],
+    [
+     "Prowler's Leather Shoes",
+     200,
+     "?"
+    ],
+    [
+     "Skirmisher's Mail Boots",
+     200,
+     "?"
+    ],
+    [
+     "Skulker's Leather Shoes",
+     200,
+     "?"
+    ],
+    [
+     "Skycaller's Leather Shoes",
+     200,
+     "Drop"
+    ],
+    [
+     "Skycaller's Mail Boots",
+     200,
+     "?"
+    ],
+    [
+     "Stalker's Mail Boots",
+     200,
+     "?"
+    ],
+    [
+     "Warden's Leather Shoes",
+     200,
+     "Drop"
+    ],
+    [
+     "Quickdraw Quiver",
+     200,
+     "trainer"
+    ],
+    [
+     "Thick Leather Ammo Pouch",
+     200,
+     "trainer"
+    ],
+    [
+     "Tough Scorpid Gloves",
+     200,
+     "Drop"
+    ],
+    [
+     "Wild Leather Helmet",
+     200,
+     "Quest"
+    ],
+    [
+     "Wild Leather Vest",
+     200,
+     "Quest"
+    ],
+    [
+     "Nightscape Pants",
+     205,
+     "trainer"
+    ],
+    [
+     "Turtle Scale Gloves",
+     205,
+     "Drop"
+    ],
+    [
+     "Turtle Scale Helm",
+     205,
+     "trainer"
+    ],
+    [
+     "Mender's Mail Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Skirmisher's Mail Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Skycaller's Mail Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Stalker's Mail Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Mender's Leather Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Nightscape Boots",
+     210,
+     "trainer"
+    ],
+    [
+     "Prowler's Leather Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Skulker's Leather Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Skycaller's Leather Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Tough Scorpid Boots",
+     210,
+     "Drop"
+    ],
+    [
+     "Turtle Scale Breastplate",
+     210,
+     "trainer"
+    ],
+    [
+     "Turtle Scale Leggings",
+     210,
+     "trainer"
+    ],
+    [
+     "Warden's Leather Shoulders",
+     210,
+     "vendor"
+    ],
+    [
+     "Big Voodoo Pants",
+     215,
+     "Drop"
+    ],
+    [
+     "Big Voodoo Cloak",
+     215,
+     "Drop"
+    ],
+    [
+     "Big Voodoo Robe",
+     215,
+     "Drop"
+    ],
+    [
+     "Tough Scorpid Shoulders",
+     215,
+     "Drop"
+    ],
+    [
+     "Big Voodoo Mask",
+     220,
+     "Drop"
+    ],
+    [
+     "Tough Scorpid Leggings",
+     220,
+     "Drop"
+    ],
+    [
+     "Wild Leather Boots",
+     220,
+     "Quest"
+    ],
+    [
+     "Dragonscale Gauntlets",
+     225,
+     "trainer"
+    ],
+    [
+     "Mender's Mail Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Skirmisher's Mail Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Skycaller's Mail Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Stalker's Mail Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Wolfshead Helm",
+     225,
+     "?"
+    ],
+    [
+     "Rugged Leather",
+     225,
+     "trainer"
+    ],
+    [
+     "Cured Rugged Hide",
+     225,
+     "trainer"
+    ],
+    [
+     "Glowing Gneuro-Linked Cowl",
+     225,
+     "vendor"
+    ],
+    [
+     "Glowing Hyperconductive Scale Coif",
+     225,
+     "vendor"
+    ],
+    [
+     "Gneuro-Conductive Channeler's Hood",
+     225,
+     "vendor"
+    ],
+    [
+     "Rad-Resistant Scale Hood",
+     225,
+     "vendor"
+    ],
+    [
+     "Rugged Armor Kit",
+     225,
+     "trainer"
+    ],
+    [
+     "Mender's Leather Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Prowler's Leather Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Skulker's Leather Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Skycaller's Leather Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Tough Scorpid Helm",
+     225,
+     "Drop"
+    ],
+    [
+     "Warden's Leather Bracers",
+     225,
+     "vendor"
+    ],
+    [
+     "Wild Leather Cloak",
+     225,
+     "Quest"
+    ],
+    [
+     "Wild Leather Leggings",
+     225,
+     "Quest"
+    ],
+    [
+     "Gauntlets of the Sea",
+     230,
+     "?"
+    ],
+    [
+     "Charged Scorpid Belt",
+     230,
+     "?"
+    ],
+    [
+     "Supple Scorpid Boots",
+     230,
+     "?"
+    ],
+    [
+     "Forceful Rugged Armor Kit",
+     235,
+     "vendor"
+    ],
+    [
+     "Mystic Rugged Armor Kit",
+     235,
+     "vendor"
+    ],
+    [
+     "Blue Suede Shoes",
+     235,
+     "?"
+    ],
+    [
+     "Green Dragonscale Breastplate",
+     235,
+     "vendor"
+    ],
+    [
+     "Mender's Leather Boots",
+     235,
+     "vendor"
+    ],
+    [
+     "Mender's Mail Sabatons",
+     235,
+     "vendor"
+    ],
+    [
+     "Prowler's Leather Boots",
+     235,
+     "vendor"
+    ],
+    [
+     "Skirmisher's Mail Sabatons",
+     235,
+     "vendor"
+    ],
+    [
+     "Skulker's Leather Boots",
+     235,
+     "vendor"
+    ],
+    [
+     "Skycaller's Leather Boots",
+     235,
+     "vendor"
+    ],
+    [
+     "Skycaller's Mail Sabatons",
+     235,
+     "vendor"
+    ],
+    [
+     "Stalker's Mail Sabatons",
+     235,
+     "vendor"
+    ],
+    [
+     "Tooled Leather Belt",
+     235,
+     "?"
+    ],
+    [
+     "Warden's Leather Boots",
+     235,
+     "vendor"
+    ],
+    [
+     "Wicked Leather Gauntlets",
+     235,
+     "vendor"
+    ],
+    [
+     "Blue Suede Gloves",
+     240,
+     "?"
+    ],
+    [
+     "Charged Scorpid Helm",
+     240,
+     "?"
+    ],
+    [
+     "Chimeric Gloves",
+     240,
+     "vendor"
+    ],
+    [
+     "Heavy Scorpid Vest",
+     240,
+     "Drop"
+    ],
+    [
+     "Supple Scorpid Leggings",
+     240,
+     "?"
+    ],
+    [
+     "Tooled Leather Boots",
+     240,
+     "?"
+    ],
+    [
+     "Wicked Leather Bracers",
+     240,
+     "Drop"
+    ],
+    [
+     "Green Dragonscale Leggings",
+     245,
+     "Drop"
+    ],
+    [
+     "Ironfeather Shoulders",
+     245,
+     "vendor"
+    ],
+    [
+     "Living Shoulders",
+     245,
+     "vendor"
+    ],
+    [
+     "Runic Leather Gauntlets",
+     245,
+     "Drop"
+    ],
+    [
+     "Volcanic Leggings",
+     245,
+     "Drop"
+    ],
+    [
+     "Cacophonous Chain Shoulderguards",
+     250,
+     "?"
+    ],
+    [
+     "Membrane of Dark Neurosis",
+     250,
+     "?"
+    ],
+    [
+     "Paranoia Mantle",
+     250,
+     "?"
+    ],
+    [
+     "Screaming Chain Pauldrons",
+     250,
+     "?"
+    ],
+    [
+     "Shoulderpads of Obsession",
+     250,
+     "?"
+    ],
+    [
+     "Shrieking Spaulders",
+     250,
+     "?"
+    ],
+    [
+     "Wailing Chain Mantle",
+     250,
+     "?"
+    ],
+    [
+     "Feathered Breastplate",
+     250,
+     "?"
+    ],
+    [
+     "Helm of Fire",
+     250,
+     "?"
+    ],
+    [
+     "Mender's Leather Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Mender's Mail Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Prowler's Leather Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Skirmisher's Mail Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Skulker's Leather Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Skycaller's Leather Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Skycaller's Mail Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Stalker's Mail Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Warden's Leather Gauntlets",
+     250,
+     "?"
+    ],
+    [
+     "Scarlet Huntsman's Clasp",
+     250,
+     "Drop"
+    ],
+    [
+     "Scarlet Huntsman's Wristguards",
+     250,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Belt",
+     250,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Bracers",
+     250,
+     "Drop"
+    ],
+    [
+     "Charged Scorpid Shoulders",
+     250,
+     "?"
+    ],
+    [
+     "Chimeric Boots",
+     250,
+     "Drop"
+    ],
+    [
+     "Frostsaber Boots",
+     250,
+     "vendor"
+    ],
+    [
+     "Heavy Scorpid Gauntlets",
+     250,
+     "Drop"
+    ],
+    [
+     "Mender's Leather Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Mender's Mail Belt",
+     250,
+     "vendor"
+    ],
+    [
+     "Prowler's Leather Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Runic Leather Bracers",
+     250,
+     "Drop"
+    ],
+    [
+     "Skirmisher's Mail Belt",
+     250,
+     "vendor"
+    ],
+    [
+     "Skulker's Leather Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Skycaller's Leather Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Skycaller's Mail Belt",
+     250,
+     "vendor"
+    ],
+    [
+     "Stalker's Mail Belt",
+     250,
+     "vendor"
+    ],
+    [
+     "Stormshroud Pants",
+     250,
+     "vendor"
+    ],
+    [
+     "Supple Scorpid Bracers",
+     250,
+     "?"
+    ],
+    [
+     "Warbear Harness",
+     250,
+     "Drop"
+    ],
+    [
+     "Warden's Leather Waistguard",
+     250,
+     "vendor"
+    ],
+    [
+     "Dragonscale Breastplate",
+     255,
+     "trainer"
+    ],
+    [
+     "Heavy Scorpid Bracers",
+     255,
+     "vendor"
+    ],
+    [
+     "Blue Suede Pants",
+     255,
+     "?"
+    ],
+    [
+     "Charged Scorpid Bracers",
+     255,
+     "?"
+    ],
+    [
+     "Charged Scorpid Gauntlets",
+     255,
+     "?"
+    ],
+    [
+     "Chimeric Leggings",
+     255,
+     "Drop"
+    ],
+    [
+     "Heavy Scorpid Belt",
+     255,
+     "Drop"
+    ],
+    [
+     "Heavy Scorpid Boots",
+     255,
+     "?"
+    ],
+    [
+     "Runic Leather Belt",
+     255,
+     "Drop"
+    ],
+    [
+     "Supple Scorpid Belt",
+     255,
+     "?"
+    ],
+    [
+     "Supple Scorpid Shoulders",
+     255,
+     "?"
+    ],
+    [
+     "Tooled Leather Armor",
+     255,
+     "vendor"
+    ],
+    [
+     "Wicked Leather Headband",
+     255,
+     "Drop"
+    ],
+    [
+     "Scarlet Huntsman's Boots",
+     260,
+     "Drop"
+    ],
+    [
+     "Scarlet Huntsman's Handguards",
+     260,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Gloves",
+     260,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Shoes",
+     260,
+     "Drop"
+    ],
+    [
+     "Blue Dragonscale Breastplate",
+     260,
+     "vendor"
+    ],
+    [
+     "Blue Suede Shoulders",
+     260,
+     "?"
+    ],
+    [
+     "Charged Scorpid Vest",
+     260,
+     "?"
+    ],
+    [
+     "Frostsaber Leggings",
+     260,
+     "Drop"
+    ],
+    [
+     "Heavy Scorpid Leggings",
+     260,
+     "Drop"
+    ],
+    [
+     "Living Green Dragonscale Breastplate",
+     260,
+     "vendor"
+    ],
+    [
+     "Living Leggings",
+     260,
+     "Drop"
+    ],
+    [
+     "Stormshroud Armor",
+     260,
+     "Drop"
+    ],
+    [
+     "Supple Scorpid Helm",
+     260,
+     "?"
+    ],
+    [
+     "Tooled Leather Gauntlets",
+     260,
+     "?"
+    ],
+    [
+     "Volcanic Breastplate",
+     260,
+     "Drop"
+    ],
+    [
+     "Warbear Woolies",
+     260,
+     "vendor"
+    ],
+    [
+     "Wicked Leather Boots",
+     260,
+     "?"
+    ],
+    [
+     "Black Dragonscale Breastplate",
+     265,
+     "vendor"
+    ],
+    [
+     "Blue Suede Armor",
+     265,
+     "Quest"
+    ],
+    [
+     "Chimeric Vest",
+     265,
+     "Drop"
+    ],
+    [
+     "Dawn Treaders",
+     265,
+     "vendor"
+    ],
+    [
+     "Devilsaur Gauntlets",
+     265,
+     "vendor"
+    ],
+    [
+     "Ironfeather Breastplate",
+     265,
+     "Drop"
+    ],
+    [
+     "Might of the Timbermaw",
+     265,
+     "vendor"
+    ],
+    [
+     "Runic Leather Headband",
+     265,
+     "vendor"
+    ],
+    [
+     "Tooled Leather Crown",
+     265,
+     "?"
+    ],
+    [
+     "Wicked Leather Pants",
+     265,
+     "Drop"
+    ],
+    [
+     "Wildthorn Mail",
+     270,
+     "Drop"
+    ],
+    [
+     "Scarlet Huntsman's Legguards",
+     270,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Trousers",
+     270,
+     "Drop"
+    ],
+    [
+     "Blue Dragonscale Shoulders",
+     270,
+     "Drop"
+    ],
+    [
+     "Blue Suede Belt",
+     270,
+     "?"
+    ],
+    [
+     "Charged Scorpid Leggings",
+     270,
+     "?"
+    ],
+    [
+     "Frostsaber Gloves",
+     270,
+     "Drop"
+    ],
+    [
+     "Heavy Scorpid Helm",
+     270,
+     "vendor"
+    ],
+    [
+     "Living Green Dragonscale Leggings",
+     270,
+     "?"
+    ],
+    [
+     "Masterwork Volcanic Leggings",
+     270,
+     "Drop"
+    ],
+    [
+     "Stormshroud Shoulders",
+     270,
+     "Drop"
+    ],
+    [
+     "Supple Scorpid Vest",
+     270,
+     "vendor"
+    ],
+    [
+     "Tooled Leather Bracers",
+     270,
+     "?"
+    ],
+    [
+     "Wicked Leather Shoulders",
+     270,
+     "?"
+    ],
+    [
+     "Living Green Dragonscale Gauntlets",
+     270,
+     "?"
+    ],
+    [
+     "Black Dragonscale Shoulders",
+     270,
+     "Drop"
+    ],
+    [
+     "Scarlet Ammo Pouch",
+     275,
+     "?"
+    ],
+    [
+     "Scarlet Quiver",
+     275,
+     "?"
+    ],
+    [
+     "Blue Suede Bracers",
+     275,
+     "?"
+    ],
+    [
+     "Runic Leather Pants",
+     275,
+     "Drop"
+    ],
+    [
+     "Tooled Leather Epaulets",
+     275,
+     "?"
+    ],
+    [
+     "Wicked Leather Belt",
+     275,
+     "Drop"
+    ],
+    [
+     "Green Dragonscale Gauntlets",
+     280,
+     "trainer"
+    ],
+    [
+     "Scarlet Huntsman's Chain",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Huntsman's Coif",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Huntsman's Pauldrons",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Bandana",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Shoulderpads",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Infiltrator's Vest",
+     280,
+     "Drop"
+    ],
+    [
+     "Blue Suede Hat",
+     280,
+     "?"
+    ],
+    [
+     "Charged Scorpid Boots",
+     280,
+     "?"
+    ],
+    [
+     "Heavy Scorpid Shoulders",
+     280,
+     "Drop"
+    ],
+    [
+     "Supple Scorpid Sabatons",
+     280,
+     "?"
+    ],
+    [
+     "Tooled Leather Pants",
+     280,
+     "?"
+    ],
+    [
+     "Volcanic Shoulders",
+     280,
+     "Drop"
+    ],
+    [
+     "Wicked Leather Armor",
+     280,
+     "Drop"
+    ],
+    [
+     "Gordok Ogre Suit",
+     285,
+     "?"
+    ],
+    [
+     "Synthetic Gordok Ogre Suit",
+     285,
+     "?"
+    ],
+    [
+     "Bileblister Claws",
+     285,
+     "?"
+    ],
+    [
+     "Broodwatcher's Clenchers",
+     285,
+     "?"
+    ],
+    [
+     "Hivethrasher's Claws",
+     285,
+     "?"
+    ],
+    [
+     "Scalegut Clenchers",
+     285,
+     "?"
+    ],
+    [
+     "Honed Blue Dragonscale Breastplate",
+     285,
+     "vendor"
+    ],
+    [
+     "Masterwork Volcanic Breastplate",
+     285,
+     "Drop"
+    ],
+    [
+     "Runic Leather Armor",
+     285,
+     "Drop"
+    ],
+    [
+     "Runic Leather Shoulders",
+     285,
+     "Drop"
+    ],
+    [
+     "Winter Boots",
+     285,
+     "?"
+    ],
+    [
+     "Heavy Timbermaw Belt",
+     290,
+     "vendor"
+    ],
+    [
+     "Bileblister Girdle",
+     290,
+     "?"
+    ],
+    [
+     "Broodwatcher's Belt",
+     290,
+     "?"
+    ],
+    [
+     "Hivethrasher's Girdle",
+     290,
+     "?"
+    ],
+    [
+     "Scalegut Belt",
+     290,
+     "?"
+    ],
+    [
+     "Black Dragonscale Leggings",
+     290,
+     "Drop"
+    ],
+    [
+     "Devilcore Gauntlets",
+     290,
+     "Drop"
+    ],
+    [
+     "Devilsaur Leggings",
+     290,
+     "Drop"
+    ],
+    [
+     "Frostsaber Tunic",
+     290,
+     "Drop"
+    ],
+    [
+     "Girdle of Insight",
+     290,
+     "Drop"
+    ],
+    [
+     "Hardened Black Dragonscale Breastplate",
+     290,
+     "vendor"
+    ],
+    [
+     "Living Breastplate",
+     290,
+     "Drop"
+    ],
+    [
+     "Mongoose Boots",
+     290,
+     "Drop"
+    ],
+    [
+     "Red Dragonscale Breastplate",
+     290,
+     "Drop"
+    ],
+    [
+     "Stormshroud Gloves",
+     290,
+     "Drop"
+    ],
+    [
+     "Swift Flight Bracers",
+     290,
+     "Drop"
+    ],
+    [
+     "Storm Gauntlets",
+     295,
+     "Drop"
+    ],
+    [
+     "Bileblister Boots",
+     295,
+     "?"
+    ],
+    [
+     "Broodwatcher's Treaders",
+     295,
+     "?"
+    ],
+    [
+     "Hivethrasher's Boots",
+     295,
+     "?"
+    ],
+    [
+     "Scalegut Treaders",
+     295,
+     "?"
+    ],
+    [
+     "Corehound Boots",
+     295,
+     "vendor"
+    ],
+    [
+     "Honed Blue Dragonscale Shoulders",
+     295,
+     "Drop"
+    ],
+    [
+     "Timbermaw Brawlers",
+     295,
+     "vendor"
+    ],
+    [
+     "Helm of the Great Chief",
+     300,
+     "Drop"
+    ],
+    [
+     "Invulnerable Mail",
+     300,
+     "Drop"
+    ],
+    [
+     "Sewing Machine",
+     300,
+     "?"
+    ],
+    [
+     "Heavy Timbermaw Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Elderwild Pants",
+     300,
+     "?"
+    ],
+    [
+     "Elderwild Waistcord",
+     300,
+     "?"
+    ],
+    [
+     "Eternity Pauldrons",
+     300,
+     "?"
+    ],
+    [
+     "Mourning Handguards",
+     300,
+     "?"
+    ],
+    [
+     "Outlaw's Collar",
+     300,
+     "?"
+    ],
+    [
+     "Tranquil Wristguards",
+     300,
+     "?"
+    ],
+    [
+     "Wild Leather Armor Kit",
+     300,
+     "?"
+    ],
+    [
+     "Blue Dragonscale Leggings",
+     300,
+     "trainer"
+    ],
+    [
+     "Golden Mantle of the Dawn",
+     300,
+     "vendor"
+    ],
+    [
+     "Grimstitch Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Grimstitch Gloves",
+     300,
+     "vendor"
+    ],
+    [
+     "Grimstitch Pants",
+     300,
+     "vendor"
+    ],
+    [
+     "Grimstitch Spaulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Gauntlets",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Grips",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Handguards",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Kilt",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Legguards",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Mantle",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Mitts",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Pauldrons",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Sandals",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Shoulderpads",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Spaulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Stompers",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Treads",
+     300,
+     "vendor"
+    ],
+    [
+     "Grovekeeper Trousers",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Epaulets",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Gauntlets",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Gloves",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Greaves",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Grips",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Kilt",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Mantle",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Pants",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Spaulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Spiritcaller Treads",
+     300,
+     "vendor"
+    ],
+    [
+     "Wildstalker's Gauntlets",
+     300,
+     "vendor"
+    ],
+    [
+     "Wildstalker's Greaves",
+     300,
+     "vendor"
+    ],
+    [
+     "Wildstalker's Legguards",
+     300,
+     "vendor"
+    ],
+    [
+     "Wildstalker's Spaulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Black Dragonscale Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Black Dragonscale Helm",
+     300,
+     "?"
+    ],
+    [
+     "Blood Tiger Breastplate",
+     300,
+     "vendor"
+    ],
+    [
+     "Blood Tiger Shoulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Blue Dragonscale Helm",
+     300,
+     "?"
+    ],
+    [
+     "Brilliant Chromatic Cloak",
+     300,
+     "Drop"
+    ],
+    [
+     "Chromatic Cloak",
+     300,
+     "Drop"
+    ],
+    [
+     "Chromatic Gauntlets",
+     300,
+     "vendor"
+    ],
+    [
+     "Core Armor Kit",
+     300,
+     "Drop"
+    ],
+    [
+     "Corehound Belt",
+     300,
+     "vendor"
+    ],
+    [
+     "Dawn Armor",
+     300,
+     "?"
+    ],
+    [
+     "Devilcore Leggings",
+     300,
+     "Drop"
+    ],
+    [
+     "Girdle of Arcane Insight",
+     300,
+     "Drop"
+    ],
+    [
+     "Hardened Black Dragonscale Leggings",
+     300,
+     "Drop"
+    ],
+    [
+     "Hardened Black Dragonscale Shoulders",
+     300,
+     "Drop"
+    ],
+    [
+     "Hide of the Wild",
+     300,
+     "Drop"
+    ],
+    [
+     "Ironfeather Leggings",
+     300,
+     "?"
+    ],
+    [
+     "Lava Belt",
+     300,
+     "vendor"
+    ],
+    [
+     "Living Crown",
+     300,
+     "?"
+    ],
+    [
+     "Mastercrafted Shifting Cloak",
+     300,
+     "Drop"
+    ],
+    [
+     "Masterwork Volcanic Shoulders",
+     300,
+     "Drop"
+    ],
+    [
+     "Molten Belt",
+     300,
+     "vendor"
+    ],
+    [
+     "Molten Helm",
+     300,
+     "vendor"
+    ],
+    [
+     "Primal Batskin Bracers",
+     300,
+     "vendor"
+    ],
+    [
+     "Primal Batskin Gloves",
+     300,
+     "vendor"
+    ],
+    [
+     "Primal Batskin Jerkin",
+     300,
+     "vendor"
+    ],
+    [
+     "Pristine Scorpid Leggings",
+     300,
+     "?"
+    ],
+    [
+     "Red Dragonscale Leggings",
+     300,
+     "?"
+    ],
+    [
+     "Shifting Cloak",
+     300,
+     "Drop"
+    ],
+    [
+     "Swift Flight Vambraces",
+     300,
+     "Drop"
+    ],
+    [
+     "Timbermaw Tunic",
+     300,
+     "?"
+    ],
+    [
+     "Warbear Helm",
+     300,
+     "?"
+    ],
+    [
+     "Spitfire Gauntlets",
+     305,
+     "?"
+    ],
+    [
+     "Sandstalker Bracers",
+     310,
+     "?"
+    ],
+    [
+     "Sandstalker Breastplate",
+     310,
+     "?"
+    ],
+    [
+     "Sandstalker Gauntlets",
+     310,
+     "?"
+    ],
+    [
+     "Spitfire Bracers",
+     310,
+     "?"
+    ],
+    [
+     "Spitfire Breastplate",
+     310,
+     "?"
+    ],
+    [
+     "Bramblewood Belt",
+     320,
+     "?"
+    ],
+    [
+     "Bramblewood Belt",
+     320,
+     "?"
+    ],
+    [
+     "Bramblewood Boots",
+     320,
+     "?"
+    ],
+    [
+     "Bramblewood Boots",
+     320,
+     "?"
+    ],
+    [
+     "Bramblewood Helm",
+     320,
+     "?"
+    ],
+    [
+     "Bramblewood Helm",
+     320,
+     "?"
+    ],
+    [
+     "Dreamscale Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Dreamscale Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Dreamscale Kilt",
+     320,
+     "?"
+    ],
+    [
+     "Glowing Chitin Armor Kit",
+     320,
+     "?"
+    ],
+    [
+     "Honed Blue Dragonscale Leggings",
+     320,
+     "?"
+    ],
+    [
+     "Icy Scale Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Icy Scale Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Icy Scale Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Icy Scale Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Icy Scale Gauntlets",
+     320,
+     "?"
+    ],
+    [
+     "Icy Scale Gauntlets",
+     320,
+     "?"
+    ],
+    [
+     "Onyxia Scale Cloak",
+     320,
+     "?"
+    ],
+    [
+     "Polar Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Polar Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Polar Gloves",
+     320,
+     "?"
+    ],
+    [
+     "Polar Gloves",
+     320,
+     "?"
+    ],
+    [
+     "Polar Tunic",
+     320,
+     "?"
+    ],
+    [
+     "Polar Tunic",
+     320,
+     "?"
+    ],
+    [
+     "Razorbramble Cowl",
+     320,
+     "?"
+    ],
+    [
+     "Razorbramble Leathers",
+     320,
+     "?"
+    ],
+    [
+     "Razorbramble Shoulderpads",
+     320,
+     "?"
+    ],
+    [
+     "Sandstalker Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Sandstalker Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Sandstalker Gauntlets",
+     320,
+     "?"
+    ],
+    [
+     "Sharpened Chitin Armor Kit",
+     320,
+     "?"
+    ],
+    [
+     "Spitfire Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Spitfire Breastplate",
+     320,
+     "?"
+    ],
+    [
+     "Spitfire Gauntlets",
+     320,
+     "?"
+    ]
+   ]
+  },
+  "171": {
+   "title": "Forever alchemy recipes",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_alchemy_recipes",
+   "revised": "2026-11-14",
+   "rows": [
+    [
+     "Minor Arcane Elixir",
+     1,
+     "start"
+    ],
+    [
+     "Elixir of Minor Force",
+     1,
+     "start"
+    ],
+    [
+     "Elixir of Minor Defense",
+     1,
+     "start"
+    ],
+    [
+     "Elixir of Minor Spirit",
+     15,
+     "Drop"
+    ],
+    [
+     "Elixir of Lion's Strength",
+     15,
+     "trainer"
+    ],
+    [
+     "Weak Troll's Blood Elixir",
+     15,
+     "trainer"
+    ],
+    [
+     "Mana Well",
+     20,
+     "trainer"
+    ],
+    [
+     "Minor Mageblood Elixir",
+     25,
+     "Drop"
+    ],
+    [
+     "Minor Mana Potion",
+     25,
+     "trainer"
+    ],
+    [
+     "Minor Mender's Potion",
+     30,
+     "Drop"
+    ],
+    [
+     "Minor Spellblasting Potion",
+     35,
+     "Drop"
+    ],
+    [
+     "Minor Frenzy Potion",
+     40,
+     "Drop"
+    ],
+    [
+     "Cerulean Dye",
+     40,
+     "trainer"
+    ],
+    [
+     "Sulfuric Acid",
+     40,
+     "trainer"
+    ],
+    [
+     "Minor Rejuvenation Potion",
+     40,
+     "trainer"
+    ],
+    [
+     "Minor Cleric's Elixir",
+     45,
+     "Drop"
+    ],
+    [
+     "Minor Discolored Healing Potion",
+     50,
+     "Quest"
+    ],
+    [
+     "Elixir of Minor Fortitude",
+     50,
+     "trainer"
+    ],
+    [
+     "Elixir of Minor Agility",
+     50,
+     "Drop"
+    ],
+    [
+     "Swiftness Potion",
+     60,
+     "Drop"
+    ],
+    [
+     "Rage Potion",
+     60,
+     "vendor"
+    ],
+    [
+     "Elixir of Lesser Spirit",
+     65,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Lesser Mageblood Elixir",
+     75,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Blackmouth Oil",
+     80,
+     "trainer"
+    ],
+    [
+     "Lesser Mender's Potion",
+     80,
+     "Drop"
+    ],
+    [
+     "Lesser Discolored Healing Potion",
+     85,
+     "Special trainer"
+    ],
+    [
+     "Lesser Spellblasting Potion",
+     85,
+     "Drop"
+    ],
+    [
+     "Elixir of Coalesced Regret",
+     90,
+     "vendor"
+    ],
+    [
+     "Lesser Frenzy Potion",
+     90,
+     "Drop"
+    ],
+    [
+     "Elixir of Wisdom",
+     90,
+     "trainer"
+    ],
+    [
+     "Elixir of Giant Growth",
+     90,
+     "Drop"
+    ],
+    [
+     "Elixir of Water Breathing",
+     90,
+     "trainer"
+    ],
+    [
+     "Lesser Cleric's Elixir",
+     95,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Elixir of Lesser Intellect",
+     95,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Swim Speed Potion",
+     100,
+     "trainer"
+    ],
+    [
+     "Holy Protection Potion",
+     100,
+     "vendor"
+    ],
+    [
+     "Minor Magic Resistance Potion",
+     110,
+     "Drop"
+    ],
+    [
+     "Elixir of Spirit",
+     115,
+     "Drop"
+    ],
+    [
+     "Lesser Arcane Elixir",
+     120,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Magenta Dye",
+     120,
+     "trainer"
+    ],
+    [
+     "Lesser Mana Potion",
+     120,
+     "trainer"
+    ],
+    [
+     "Potion of Curing",
+     120,
+     "Drop"
+    ],
+    [
+     "Strong Troll's Blood Elixir",
+     125,
+     "trainer"
+    ],
+    [
+     "Mender's Potion",
+     130,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Fire Oil",
+     130,
+     "trainer"
+    ],
+    [
+     "Elixir of Defense",
+     130,
+     "trainer"
+    ],
+    [
+     "Discolored Healing Potion",
+     135,
+     "Special trainer"
+    ],
+    [
+     "Spellblasting Potion",
+     135,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Elixir of Intellect",
+     135,
+     "Drop"
+    ],
+    [
+     "Shadow Protection Potion",
+     135,
+     "vendor"
+    ],
+    [
+     "Fermenter",
+     140,
+     "Drop; Rath'mael"
+    ],
+    [
+     "Frenzy Potion",
+     140,
+     "{{cost|mfvr=45}}"
+    ],
+    [
+     "Elixir of Firepower",
+     140,
+     "trainer"
+    ],
+    [
+     "Elixir of Lesser Agility",
+     140,
+     "Drop"
+    ],
+    [
+     "Cleric's Elixir",
+     145,
+     "Drop"
+    ],
+    [
+     "Elixir of Strength",
+     150,
+     "Drop"
+    ],
+    [
+     "Elixir of Fortitude",
+     150,
+     "Drop"
+    ],
+    [
+     "Free Action Potion",
+     150,
+     "vendor"
+    ],
+    [
+     "Elixir of Ogre's Strength",
+     150,
+     "Drop"
+    ],
+    [
+     "Mana Potion",
+     160,
+     "trainer"
+    ],
+    [
+     "Elixir of Greater Spirit",
+     165,
+     "{{text|friendly|Friendly}}; {{cost|mfvr=120}}"
+    ],
+    [
+     "Lesser Invisibility Potion",
+     165,
+     "trainer"
+    ],
+    [
+     "Shadow Oil",
+     165,
+     "vendor"
+    ],
+    [
+     "Fire Protection Potion",
+     165,
+     "vendor"
+    ],
+    [
+     "Greater Discolored Healing Potion",
+     175,
+     "Special trainer"
+    ],
+    [
+     "Greater Mageblood Elixir",
+     175,
+     "{{text|friendly|Friendly}}; {{cost|mfvr=120}}"
+    ],
+    [
+     "Great Rage Potion",
+     175,
+     "vendor"
+    ],
+    [
+     "Elixir of Fortitude",
+     165,
+     "trainer"
+    ],
+    [
+     "Greater Mender's Potion",
+     180,
+     "trainer"
+    ],
+    [
+     "Major Troll's Blood Elixir",
+     180,
+     "Drop"
+    ],
+    [
+     "Greater Spellblasting Potion",
+     185,
+     "Quest"
+    ],
+    [
+     "Elixir of Agility",
+     185,
+     "trainer"
+    ],
+    [
+     "Greater Frenzy Potion",
+     190,
+     "Quest"
+    ],
+    [
+     "Frost Protection Potion",
+     190,
+     "vendor"
+    ],
+    [
+     "Lesser Arcane Elixir",
+     190,
+     "vendor"
+    ],
+    [
+     "Nature Protection Potion",
+     190,
+     "vendor"
+    ],
+    [
+     "Elixir of Frost Power",
+     190,
+     "Drop"
+    ],
+    [
+     "Potion of Predatory Senses",
+     195,
+     "?"
+    ],
+    [
+     "Greater Cleric's Elixir",
+     195,
+     "{{text|friendly|Friendly}}; {{cost|mfvr=120}}"
+    ],
+    [
+     "Elixir of Greater Defense",
+     195,
+     "trainer"
+    ],
+    [
+     "Elixir of Detect Lesser Invisibility",
+     195,
+     "Drop"
+    ],
+    [
+     "Insulating Gniodine",
+     200,
+     "vendor"
+    ],
+    [
+     "Elixir of Greater Fortitude",
+     200,
+     "{{text|friendly|Friendly}}; {{cost|mfvr=120}}"
+    ],
+    [
+     "Frost Oil",
+     200,
+     "vendor"
+    ],
+    [
+     "Catseye Elixir",
+     200,
+     "trainer"
+    ],
+    [
+     "Revealing Draught",
+     205,
+     "?"
+    ],
+    [
+     "Oil of Immolation",
+     205,
+     "trainer"
+    ],
+    [
+     "Greater Mana Potion",
+     205,
+     "trainer"
+    ],
+    [
+     "Goblin Rocket Fuel",
+     210,
+     "Crafted"
+    ],
+    [
+     "Magic Resistance Potion",
+     210,
+     "Drop"
+    ],
+    [
+     "Viridian Dye",
+     215,
+     "trainer"
+    ],
+    [
+     "Elixir of Greater Water Breathing",
+     215,
+     "trainer"
+    ],
+    [
+     "Lesser Stoneshield Potion",
+     215,
+     "Quest"
+    ],
+    [
+     "Restorative Potion",
+     225,
+     "?"
+    ],
+    [
+     "Mildly Irradiated Rejuvenation Potion",
+     225,
+     "vendor"
+    ],
+    [
+     "Wildvine Potion",
+     225,
+     "Drop"
+    ],
+    [
+     "Philosopher's Stone",
+     225,
+     "vendor"
+    ],
+    [
+     "Transmute: Iron to Gold",
+     225,
+     "vendor"
+    ],
+    [
+     "Transmute: Mithril to Truesilver",
+     225,
+     "vendor"
+    ],
+    [
+     "Superior Discolored Healing Potion",
+     230,
+     "Special trainer"
+    ],
+    [
+     "Superior Mender's Potion",
+     230,
+     "?"
+    ],
+    [
+     "Elixir of Detect Undead",
+     230,
+     "trainer"
+    ],
+    [
+     "Dreamless Sleep Potion",
+     230,
+     "trainer"
+    ],
+    [
+     "Superior Spellblasting Potion",
+     235,
+     "?"
+    ],
+    [
+     "Arcane Elixir",
+     235,
+     "trainer"
+    ],
+    [
+     "Invisibility Potion",
+     235,
+     "Drop"
+    ],
+    [
+     "Elixir of Greater Intellect",
+     235,
+     "trainer"
+    ],
+    [
+     "Superior Frenzy Potion",
+     240,
+     "?"
+    ],
+    [
+     "Gift of Arthas",
+     240,
+     "Drop"
+    ],
+    [
+     "Elixir of Dream Vision",
+     240,
+     "Drop"
+    ],
+    [
+     "Elixir of Greater Agility",
+     240,
+     "trainer"
+    ],
+    [
+     "Dragonfire Potion",
+     245,
+     "{{text|friendly|Friendly}}; {{cost|mfvr=120}}"
+    ],
+    [
+     "Ghost Dye",
+     245,
+     "vendor"
+    ],
+    [
+     "Elixir of Giants",
+     245,
+     "Drop"
+    ],
+    [
+     "Jar of Nightmarish Mojo",
+     250,
+     "?"
+    ],
+    [
+     "Flask of Restless Dreams",
+     250,
+     "?"
+    ],
+    [
+     "Flask of Everlasting Nightmares",
+     250,
+     "?"
+    ],
+    [
+     "Stonescale Oil",
+     250,
+     "trainer"
+    ],
+    [
+     "Elixir of the Phalanx",
+     250,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Distilled Firewater",
+     250,
+     "?"
+    ],
+    [
+     "Elixir of Shadow Power",
+     250,
+     "vendor"
+    ],
+    [
+     "Elixir of Holy Power",
+     250,
+     "Drop"
+    ],
+    [
+     "Elixir of Demonslaying",
+     250,
+     "vendor"
+    ],
+    [
+     "Elixir of Detect Demon",
+     250,
+     "trainer"
+    ],
+    [
+     "Limited Invulnerability Potion",
+     250,
+     "Drop"
+    ],
+    [
+     "Major Discolored Healing Potion",
+     250,
+     "Special trainer"
+    ],
+    [
+     "Mighty Rage Potion",
+     255,
+     "Drop"
+    ],
+    [
+     "Superior Mana Potion",
+     260,
+     "vendor"
+    ],
+    [
+     "Caustic Smog Potion",
+     265,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of Greater Defense",
+     265,
+     "vendor"
+    ],
+    [
+     "Elixir of the Sages",
+     270,
+     "vendor"
+    ],
+    [
+     "Transmute: Legionite",
+     275,
+     "Drop"
+    ],
+    [
+     "Transmute: Arcanite",
+     275,
+     "vendor"
+    ],
+    [
+     "Transmute: Undeath to Water",
+     275,
+     "Drop"
+    ],
+    [
+     "Transmute: Earth to Water",
+     275,
+     "vendor"
+    ],
+    [
+     "Transmute: Air to Fire",
+     275,
+     "vendor"
+    ],
+    [
+     "Transmute: Water to Undeath",
+     275,
+     "Drop"
+    ],
+    [
+     "Transmute: Earth to Life",
+     275,
+     "Drop"
+    ],
+    [
+     "Transmute: Water to Air",
+     275,
+     "vendor"
+    ],
+    [
+     "Transmute: Fire to Earth",
+     275,
+     "vendor"
+    ],
+    [
+     "Transmute: Life to Earth",
+     275,
+     "Drop"
+    ],
+    [
+     "Potion of Venomous Blood",
+     275,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of the Whale",
+     275,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of Sages",
+     275,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of Ferocity",
+     275,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of Cunning",
+     275,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Mageblood Elixir",
+     275,
+     "vendor"
+    ],
+    [
+     "Greater Dreamless Sleep Potion",
+     275,
+     "vendor"
+    ],
+    [
+     "Elixir of Brute Force",
+     275,
+     "Drop"
+    ],
+    [
+     "Elixir of the Owl",
+     280,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Potion of Elemental Purging",
+     280,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Potion of Beast Slaying",
+     280,
+     "?"
+    ],
+    [
+     "Major Mender's Potion",
+     280,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of the Mongoose",
+     280,
+     "Drop"
+    ],
+    [
+     "Greater Stoneshield Potion",
+     280,
+     "Drop"
+    ],
+    [
+     "Major Spellblasting Potion",
+     285,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of Wicked Regeneration",
+     285,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Elixir of Nature Power",
+     285,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Greater Arcane Elixir",
+     285,
+     "Drop"
+    ],
+    [
+     "Living Action Potion",
+     285,
+     "vendor"
+    ],
+    [
+     "Purification Potion",
+     285,
+     "Drop"
+    ],
+    [
+     "Major Frenzy Potion",
+     290,
+     "{{text|honored|Honored}}; {{cost|mfvr=180}}"
+    ],
+    [
+     "Greater Fire Protection Potion",
+     290,
+     "Drop"
+    ],
+    [
+     "Major Troll's Blood Elixir",
+     290,
+     "vendor"
+    ],
+    [
+     "Greater Shadow Protection Potion",
+     290,
+     "Drop"
+    ],
+    [
+     "Greater Frost Protection Potion",
+     290,
+     "Drop"
+    ],
+    [
+     "Greater Nature Protection Potion",
+     290,
+     "Drop"
+    ],
+    [
+     "Greater Arcane Protection Potion",
+     290,
+     "Drop"
+    ],
+    [
+     "Major Mana Potion",
+     295,
+     "Drop"
+    ],
+    [
+     "Alchemy Laboratory",
+     300,
+     "?"
+    ],
+    [
+     "Transmute: Elemental Fire",
+     300,
+     "vendor"
+    ],
+    [
+     "Elixir of the Grizzly",
+     300,
+     "{{text|honored|Honored}}; {{cost|mfvr=240}}"
+    ],
+    [
+     "Major Rejuvenation Potion",
+     300,
+     "Drop"
+    ],
+    [
+     "Alchemist's Stone",
+     300,
+     "vendor"
+    ],
+    [
+     "Flask of the Titans",
+     300,
+     "Drop"
+    ],
+    [
+     "Flask of Supreme Power",
+     300,
+     "Drop"
+    ],
+    [
+     "Flask of Distilled Wisdom",
+     300,
+     "Drop"
+    ],
+    [
+     "Flask of Chromatic Resistance",
+     300,
+     "Drop"
+    ],
+    [
+     "Flask of Petrification",
+     300,
+     "Drop"
+    ],
+    [
+     "Flask of Natural Accuracy",
+     300,
+     "?"
+    ],
+    [
+     "Flask of Natural Aggression",
+     300,
+     "?"
+    ],
+    [
+     "Flask of Natural Precision",
+     300,
+     "?"
+    ],
+    [
+     "Flask of Natural Swiftness",
+     300,
+     "?"
+    ],
+    [
+     "Gurubashi Mojo Madness",
+     315,
+     "?"
+    ],
+    [
+     "Elixir of Alacrity",
+     315,
+     "?"
+    ],
+    [
+     "Elixir of the Honey Badger",
+     315,
+     "?"
+    ],
+    [
+     "Elixir of Ancient Knowledge",
+     315,
+     "?"
+    ],
+    [
+     "Elixir of the Ironside",
+     315,
+     "?"
+    ],
+    [
+     "Elixir of the Mage-Lord",
+     315,
+     "?"
+    ],
+    [
+     "Flask of Unyielding Sorrow",
+     315,
+     "?"
+    ],
+    [
+     "Flask of Madness",
+     315,
+     "?"
+    ]
+   ]
+  },
+  "185": {
+   "title": "Forever cooking recipes",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_cooking_recipes",
+   "revised": "2026-11-05",
+   "rows": [
+    [
+     "Basic Campfire Kit",
+     1,
+     "start"
+    ],
+    [
+     "Charred Wolf Meat",
+     1,
+     "start"
+    ],
+    [
+     "Roasted Boar Meat",
+     1,
+     "start"
+    ],
+    [
+     "Herb Baked Egg",
+     1,
+     "start"
+    ],
+    [
+     "Brilliant Smallfish",
+     1,
+     "vendor"
+    ],
+    [
+     "Slitherskin Mackerel",
+     1,
+     "vendor"
+    ],
+    [
+     "Crispy Bat Wing",
+     1,
+     "vendor"
+    ],
+    [
+     "Gingerbread Cookie",
+     1,
+     "vendor"
+    ],
+    [
+     "Spiced Wolf Meat",
+     10,
+     "trainer"
+    ],
+    [
+     "Kaldorei Spider Kabob",
+     10,
+     "Quest"
+    ],
+    [
+     "Scorpid Surprise",
+     20,
+     "vendor"
+    ],
+    [
+     "Cooking Fire",
+     25,
+     "trainer"
+    ],
+    [
+     "Venomous Smoothie",
+     25,
+     "{{cost|mfvr=30}}"
+    ],
+    [
+     "Skywall Souffle",
+     25,
+     "Quest"
+    ],
+    [
+     "Peace Tea",
+     25,
+     "Drop"
+    ],
+    [
+     "Tasty Raptor Bites",
+     25,
+     "Drop"
+    ],
+    [
+     "Beer Basted Boar Ribs",
+     25,
+     "Quest"
+    ],
+    [
+     "Pincer Bites",
+     35,
+     "vendor"
+    ],
+    [
+     "Roasted Kodo Meat",
+     25,
+     "vendor"
+    ],
+    [
+     "Winter Veil Egg Nog",
+     35,
+     "vendor"
+    ],
+    [
+     "Smoked Bear Meat",
+     40,
+     "vendor"
+    ],
+    [
+     "Longjaw Mud Snapper",
+     50,
+     "vendor"
+    ],
+    [
+     "Rainbow Fin Albacore",
+     50,
+     "vendor"
+    ],
+    [
+     "Boiled Clams",
+     50,
+     "trainer"
+    ],
+    [
+     "Strider Stew",
+     50,
+     "Quest"
+    ],
+    [
+     "Coyote Steak",
+     50,
+     "trainer"
+    ],
+    [
+     "Fillet of Frenzy",
+     50,
+     "vendor"
+    ],
+    [
+     "Loch Frenzy Delight",
+     50,
+     "vendor"
+    ],
+    [
+     "Goretusk Liver Pie",
+     50,
+     "Quest"
+    ],
+    [
+     "Thistle Tea",
+     60,
+     "Quest"
+    ],
+    [
+     "Blood Sausage",
+     60,
+     "Quest"
+    ],
+    [
+     "Breakfast Omelette",
+     75,
+     "Drop"
+    ],
+    [
+     "Twice-Spiced Raptor Slice",
+     75,
+     "Quest"
+    ],
+    [
+     "Crab Cake",
+     75,
+     "trainer"
+    ],
+    [
+     "Westfall Stew",
+     75,
+     "Quest"
+    ],
+    [
+     "Critter Cookie",
+     80,
+     "?"
+    ],
+    [
+     "Smoked Sagefish",
+     80,
+     "vendor"
+    ],
+    [
+     "Dry Pork Ribs",
+     80,
+     "trainer"
+    ],
+    [
+     "Crocolisk Steak",
+     80,
+     "Quest"
+    ],
+    [
+     "Savory Whimsyfin Delight",
+     85,
+     "Drop"
+    ],
+    [
+     "Savory Deviate Delight",
+     85,
+     "Drop"
+    ],
+    [
+     "Cooked Crab Claw",
+     85,
+     "vendor"
+    ],
+    [
+     "Journeyman Campfire Kit",
+     90,
+     "Drop"
+    ],
+    [
+     "Clam Chowder",
+     90,
+     "vendor"
+    ],
+    [
+     "Murloc Fin Soup",
+     90,
+     "Quest"
+    ],
+    [
+     "Dig Rat Stew",
+     90,
+     "Quest"
+    ],
+    [
+     "Slimy Smoothie",
+     100,
+     "{{cost|mfvr=30}}"
+    ],
+    [
+     "Royal Tea",
+     100,
+     "Drop"
+    ],
+    [
+     "Redridge Goulash",
+     100,
+     "Quest"
+    ],
+    [
+     "Bristle Whisker Catfish",
+     100,
+     "vendor"
+    ],
+    [
+     "Seasoned Wolf Kabob",
+     100,
+     "Quest"
+    ],
+    [
+     "Crispy Lizard Tail",
+     100,
+     "vendor"
+    ],
+    [
+     "Succulent Pork Ribs",
+     110,
+     "Drop"
+    ],
+    [
+     "Gooey Spider Cake",
+     110,
+     "Quest"
+    ],
+    [
+     "Lean Venison",
+     110,
+     "vendor"
+    ],
+    [
+     "Big Bear Steak",
+     110,
+     "Quest"
+    ],
+    [
+     "Crocolisk Gumbo",
+     120,
+     "Quest"
+    ],
+    [
+     "Mrrggl Smrrthle",
+     125,
+     "{{cost|mfvr=30}}"
+    ],
+    [
+     "Root Tea",
+     125,
+     "Drop"
+    ],
+    [
+     "Goblin Deviled Clams",
+     150,
+     "trainer"
+    ],
+    [
+     "Lean Wolf Steak",
+     125,
+     "vendor"
+    ],
+    [
+     "Hot Lion Chops",
+     125,
+     "Quest"
+    ],
+    [
+     "Curiously Tasty Omelet",
+     130,
+     "Quest"
+    ],
+    [
+     "Cookie's Feast",
+     140,
+     "Drop"
+    ],
+    [
+     "Heavy Crocolisk Stew",
+     150,
+     "vendor"
+    ],
+    [
+     "Tasty Lion Steak",
+     150,
+     "Quest"
+    ],
+    [
+     "Rockscale Cod",
+     175,
+     "vendor"
+    ],
+    [
+     "Giant Scrambled Eggs",
+     175,
+     "?"
+    ],
+    [
+     "Bear Brisket",
+     175,
+     "Drop"
+    ],
+    [
+     "Mithril Headed Trout",
+     175,
+     "vendor"
+    ],
+    [
+     "Jungle Stew",
+     175,
+     "vendor"
+    ],
+    [
+     "Sagefish Delight",
+     175,
+     "vendor"
+    ],
+    [
+     "Hot Wolf Ribs",
+     175,
+     "vendor"
+    ],
+    [
+     "Carrion Surprise",
+     175,
+     "vendor"
+    ],
+    [
+     "Barbecued Buzzard Wing",
+     175,
+     "Quest"
+    ],
+    [
+     "Roast Raptor",
+     175,
+     "vendor"
+    ],
+    [
+     "Soothing Turtle Bisque",
+     175,
+     "Quest"
+    ],
+    [
+     "Giant Clam Scorcho",
+     175,
+     "vendor"
+    ],
+    [
+     "Mystery Stew",
+     175,
+     "vendor"
+    ],
+    [
+     "Calcified Smoothie",
+     180,
+     "{{cost|mfvr=60}}"
+    ],
+    [
+     "Triage Tea",
+     180,
+     "?"
+    ],
+    [
+     "Raging Raptor Ribs",
+     180,
+     "?"
+    ],
+    [
+     "Plain Ol' Paletusk",
+     185,
+     "vendor"
+    ],
+    [
+     "Expert Campfire Kit",
+     200,
+     "?"
+    ],
+    [
+     "Spicy Smoothie",
+     200,
+     "{{cost|mfvr=60}}"
+    ],
+    [
+     "Briny Seafood Stew",
+     200,
+     "?"
+    ],
+    [
+     "Sunny Tea",
+     200,
+     "?"
+    ],
+    [
+     "Dragonbreath Chili",
+     200,
+     "vendor"
+    ],
+    [
+     "Spider Sausage",
+     200,
+     "trainer"
+    ],
+    [
+     "Heavy Kodo Stew",
+     200,
+     "vendor"
+    ],
+    [
+     "Spinefin Halibut",
+     210,
+     "?"
+    ],
+    [
+     "Goldthorn Tea",
+     215,
+     "?"
+    ],
+    [
+     "Savory Stag Sliders",
+     225,
+     "?"
+    ],
+    [
+     "Raptor Rouladen",
+     225,
+     "?"
+    ],
+    [
+     "Plated Armorfish",
+     225,
+     "?"
+    ],
+    [
+     "Spotted Yellowtail",
+     225,
+     "vendor"
+    ],
+    [
+     "Filet of Redgill",
+     225,
+     "vendor"
+    ],
+    [
+     "Cooked Glossy Mightfish",
+     225,
+     "vendor"
+    ],
+    [
+     "Spiced Chili Crab",
+     225,
+     "vendor"
+    ],
+    [
+     "Tender Wolf Steak",
+     225,
+     "vendor"
+    ],
+    [
+     "Undermine Clam Chowder",
+     225,
+     "vendor"
+    ],
+    [
+     "Monster Omelet",
+     225,
+     "vendor"
+    ],
+    [
+     "Grilled Squid",
+     240,
+     "vendor"
+    ],
+    [
+     "Hot Smoked Bass",
+     240,
+     "vendor"
+    ],
+    [
+     "Wicked Smoothie",
+     250,
+     "{{cost|mfvr=90}}"
+    ],
+    [
+     "Filet o' Flank",
+     250,
+     "?"
+    ],
+    [
+     "Prowler Steak",
+     250,
+     "?"
+    ],
+    [
+     "Sunrise Omelette",
+     250,
+     "?"
+    ],
+    [
+     "Sage's Tea",
+     250,
+     "?"
+    ],
+    [
+     "Poached Sunscale Salmon",
+     250,
+     "vendor"
+    ],
+    [
+     "Nightfin Soup",
+     250,
+     "vendor"
+    ],
+    [
+     "Sweetpaw Jam",
+     275,
+     "vendor"
+    ],
+    [
+     "Steaming Stag Steak",
+     275,
+     "?"
+    ],
+    [
+     "Bear Bruscitti",
+     275,
+     "?"
+    ],
+    [
+     "Bat Hachee",
+     275,
+     "?"
+    ],
+    [
+     "Prehistoric Pulled Raptor",
+     275,
+     "?"
+    ],
+    [
+     "Savory Turtle Stew",
+     275,
+     "?"
+    ],
+    [
+     "Swiftstrike Steak",
+     275,
+     "?"
+    ],
+    [
+     "Soaring Pamplona",
+     275,
+     "?"
+    ],
+    [
+     "Clam Linguine",
+     275,
+     "?"
+    ],
+    [
+     "Flank au Poivre",
+     275,
+     "?"
+    ],
+    [
+     "Baked Salmon",
+     275,
+     "vendor"
+    ],
+    [
+     "Mightfish Steak",
+     275,
+     "vendor"
+    ],
+    [
+     "Lobster Stew",
+     275,
+     "vendor"
+    ],
+    [
+     "Runn Tum Tuber Surprise",
+     275,
+     "Drop"
+    ],
+    [
+     "Grand Lobster Banquet",
+     280,
+     "?"
+    ],
+    [
+     "Specklefin Feast",
+     280,
+     "?"
+    ],
+    [
+     "Iron Oven",
+     300,
+     "?"
+    ],
+    [
+     "Dirge's Kickin' Chimaerok Chops",
+     300,
+     "Quest"
+    ],
+    [
+     "Darkclaw Bisque",
+     300,
+     "vendor"
+    ],
+    [
+     "Smoked Redgill",
+     300,
+     "vendor"
+    ],
+    [
+     "Smoked Desert Dumplings",
+     325,
+     "?"
+    ]
+   ]
+  },
+  "197": {
+   "title": "Forever tailoring patterns",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_tailoring_patterns",
+   "revised": "2026-10-28",
+   "rows": [
+    [
+     "White Linen Shirt",
+     1,
+     "trainer"
+    ],
+    [
+     "Linen Bag",
+     5,
+     "trainer"
+    ],
+    [
+     "Linen Reagent Bag",
+     5,
+     "vendor"
+    ],
+    [
+     "Brown Linen Vest",
+     10,
+     "trainer"
+    ],
+    [
+     "Linen Belt",
+     15,
+     "trainer"
+    ],
+    [
+     "Faction Banner",
+     20,
+     "Quest"
+    ],
+    [
+     "Simple Linen Boots",
+     20,
+     "trainer"
+    ],
+    [
+     "Bolt of Linen Cloth",
+     25,
+     "?"
+    ],
+    [
+     "Blue Linen Shirt",
+     25,
+     "trainer"
+    ],
+    [
+     "Brown Linen Pants",
+     25,
+     "trainer"
+    ],
+    [
+     "Brown Linen Robe",
+     25,
+     "trainer"
+    ],
+    [
+     "Heavy Linen Gloves",
+     25,
+     "trainer"
+    ],
+    [
+     "Red Linen Robe",
+     25,
+     "Drop"
+    ],
+    [
+     "Red Linen Shirt",
+     25,
+     "trainer"
+    ],
+    [
+     "Simple Dress",
+     25,
+     "trainer"
+    ],
+    [
+     "White Linen Robe",
+     25,
+     "trainer"
+    ],
+    [
+     "Brown Linen Shirt",
+     35,
+     "?"
+    ],
+    [
+     "Linen Cloak",
+     35,
+     "?"
+    ],
+    [
+     "Novice Arcanist's Sash",
+     35,
+     "trainer"
+    ],
+    [
+     "Novice Ardent's Sash",
+     35,
+     "trainer"
+    ],
+    [
+     "Blue Linen Vest",
+     35,
+     "vendor"
+    ],
+    [
+     "Green Linen Bracers",
+     35,
+     "trainer"
+    ],
+    [
+     "Red Linen Vest",
+     35,
+     "Drop"
+    ],
+    [
+     "Reinforced Linen Cape",
+     35,
+     "trainer"
+    ],
+    [
+     "Simple Linen Pants",
+     40,
+     "?"
+    ],
+    [
+     "Barbaric Linen Vest",
+     40,
+     "trainer"
+    ],
+    [
+     "Green Linen Shirt",
+     40,
+     "trainer"
+    ],
+    [
+     "Linen Boots",
+     40,
+     "trainer"
+    ],
+    [
+     "Blue Linen Robe",
+     45,
+     "vendor"
+    ],
+    [
+     "Handstitched Linen Britches",
+     45,
+     "trainer"
+    ],
+    [
+     "Azure Stormsewn Cord",
+     50,
+     "vendor"
+    ],
+    [
+     "Azure Stormsewn Cuffs",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Cord",
+     50,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Cuffs",
+     50,
+     "vendor"
+    ],
+    [
+     "Red Linen Bag",
+     50,
+     "Drop"
+    ],
+    [
+     "Simple Kilt",
+     50,
+     "trainer"
+    ],
+    [
+     "Woolen Bag",
+     50,
+     "trainer"
+    ],
+    [
+     "Azure Stormsewn Handwraps",
+     55,
+     "vendor"
+    ],
+    [
+     "Azure Stormsewn Shoes",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Handwraps",
+     55,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Shoes",
+     55,
+     "vendor"
+    ],
+    [
+     "Bolt of Woolen Cloth",
+     55,
+     "trainer"
+    ],
+    [
+     "Soft-soled Linen Boots",
+     55,
+     "trainer"
+    ],
+    [
+     "Woolen Cape",
+     55,
+     "trainer"
+    ],
+    [
+     "Azure Stormsewn Leggings",
+     60,
+     "vendor"
+    ],
+    [
+     "Azure Stormsewn Vest",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Leggings",
+     60,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Vest",
+     60,
+     "vendor"
+    ],
+    [
+     "Flame Boots",
+     60,
+     "vendor"
+    ],
+    [
+     "Green Woolen Vest",
+     60,
+     "trainer"
+    ],
+    [
+     "Heavy Woolen Gloves",
+     60,
+     "trainer"
+    ],
+    [
+     "Pearly Boots",
+     60,
+     "vendor"
+    ],
+    [
+     "Pristine Boots",
+     60,
+     "vendor"
+    ],
+    [
+     "Shadow Boots",
+     60,
+     "vendor"
+    ],
+    [
+     "Shining Boots",
+     60,
+     "vendor"
+    ],
+    [
+     "Silky Boots",
+     60,
+     "vendor"
+    ],
+    [
+     "Woolen Reagent Bag",
+     70,
+     "vendor"
+    ],
+    [
+     "Colorful Kilt",
+     70,
+     "Drop"
+    ],
+    [
+     "Pearl-clasped Cloak",
+     70,
+     "trainer"
+    ],
+    [
+     "Woolen Boots",
+     70,
+     "trainer"
+    ],
+    [
+     "Filigreed Flame Gown",
+     75,
+     "Drop"
+    ],
+    [
+     "Filigreed Pearly Gown",
+     75,
+     "Drop"
+    ],
+    [
+     "Filigreed Pristine Gown",
+     75,
+     "Drop"
+    ],
+    [
+     "Filigreed Shadow Gown",
+     75,
+     "Drop"
+    ],
+    [
+     "Filigreed Shining Gown",
+     75,
+     "Drop"
+    ],
+    [
+     "Filigreed Silky Gown",
+     75,
+     "Drop"
+    ],
+    [
+     "Red Woolen Boots",
+     75,
+     "Drop"
+    ],
+    [
+     "Blue Overalls",
+     75,
+     "vendor"
+    ],
+    [
+     "Flame Gloves",
+     75,
+     "vendor"
+    ],
+    [
+     "Green Woolen Bag",
+     75,
+     "Drop"
+    ],
+    [
+     "Pearly Gloves",
+     75,
+     "vendor"
+    ],
+    [
+     "Pristine Gloves",
+     75,
+     "vendor"
+    ],
+    [
+     "Shadow Gloves",
+     75,
+     "vendor"
+    ],
+    [
+     "Shining Gloves",
+     75,
+     "vendor"
+    ],
+    [
+     "Silky Gloves",
+     75,
+     "vendor"
+    ],
+    [
+     "Gray Woolen Shirt",
+     80,
+     "trainer"
+    ],
+    [
+     "Gray Woolen Robe",
+     80,
+     "Drop"
+    ],
+    [
+     "Heavy Woolen Cloak",
+     80,
+     "Drop"
+    ],
+    [
+     "Double-stitched Woolen Shoulders",
+     85,
+     "trainer"
+    ],
+    [
+     "Flame Sash",
+     85,
+     "vendor"
+    ],
+    [
+     "Heavy Woolen Pants",
+     85,
+     "trainer"
+    ],
+    [
+     "Pearly Sash",
+     85,
+     "vendor"
+    ],
+    [
+     "Pristine Sash",
+     85,
+     "vendor"
+    ],
+    [
+     "Shadow Sash",
+     85,
+     "vendor"
+    ],
+    [
+     "Shining Sash",
+     85,
+     "vendor"
+    ],
+    [
+     "Silky Sash",
+     85,
+     "vendor"
+    ],
+    [
+     "Stylish Red Shirt",
+     85,
+     "trainer"
+    ],
+    [
+     "White Woolen Dress",
+     85,
+     "trainer"
+    ],
+    [
+     "Greater Adept's Robe",
+     90,
+     "vendor"
+    ],
+    [
+     "Red Woolen Bag",
+     90,
+     "Drop"
+    ],
+    [
+     "Reinforced Woolen Shoulders",
+     95,
+     "Drop"
+    ],
+    [
+     "Stylish Blue Shirt",
+     95,
+     "Drop"
+    ],
+    [
+     "Stylish Green Shirt",
+     95,
+     "Drop"
+    ],
+    [
+     "Filigreed Flame Leggings",
+     100,
+     "Drop"
+    ],
+    [
+     "Filigreed Pearly Leggings",
+     100,
+     "Drop"
+    ],
+    [
+     "Filigreed Pristine Leggings",
+     100,
+     "Drop"
+    ],
+    [
+     "Filigreed Shadow Leggings",
+     100,
+     "Drop"
+    ],
+    [
+     "Filigreed Shining Leggings",
+     100,
+     "Drop"
+    ],
+    [
+     "Filigreed Silky Leggings",
+     100,
+     "Drop"
+    ],
+    [
+     "Bolt of Silk Cloth",
+     100,
+     "trainer"
+    ],
+    [
+     "Flame Circlet",
+     100,
+     "vendor"
+    ],
+    [
+     "Pearly Circlet",
+     100,
+     "vendor"
+    ],
+    [
+     "Phoenix Gloves",
+     100,
+     "Drop"
+    ],
+    [
+     "Phoenix Pants",
+     100,
+     "Drop"
+    ],
+    [
+     "Pristine Circlet",
+     100,
+     "vendor"
+    ],
+    [
+     "Shadow Circlet",
+     100,
+     "vendor"
+    ],
+    [
+     "Shining Circlet",
+     100,
+     "vendor"
+    ],
+    [
+     "Silky Circlet",
+     100,
+     "vendor"
+    ],
+    [
+     "Spidersilk Boots",
+     100,
+     "trainer"
+    ],
+    [
+     "Gloves of Meditation",
+     105,
+     "trainer"
+    ],
+    [
+     "Bright Yellow Shirt",
+     110,
+     "vendor"
+    ],
+    [
+     "Flame Gown",
+     110,
+     "vendor"
+    ],
+    [
+     "Lesser Wizard's Robe",
+     110,
+     "trainer"
+    ],
+    [
+     "Pearly Gown",
+     110,
+     "vendor"
+    ],
+    [
+     "Pristine Gown",
+     110,
+     "vendor"
+    ],
+    [
+     "Shadow Gown",
+     110,
+     "vendor"
+    ],
+    [
+     "Shining Gown",
+     110,
+     "vendor"
+    ],
+    [
+     "Silky Gown",
+     110,
+     "vendor"
+    ],
+    [
+     "Spider Silk Slippers",
+     115,
+     "Drop"
+    ],
+    [
+     "Azure Silk Pants",
+     115,
+     "trainer"
+    ],
+    [
+     "Azure Silk Hood",
+     120,
+     "trainer"
+    ],
+    [
+     "Dark Silk Shirt",
+     120,
+     "vendor"
+    ],
+    [
+     "Azure Silk Gloves",
+     120,
+     "vendor"
+    ],
+    [
+     "Hands of Darkness",
+     120,
+     "Drop"
+    ],
+    [
+     "Phoenix Bindings",
+     125,
+     "vendor"
+    ],
+    [
+     "Filigreed Flame Circlet",
+     125,
+     "Drop"
+    ],
+    [
+     "Filigreed Pearly Circlet",
+     125,
+     "Drop"
+    ],
+    [
+     "Filigreed Pristine Circlet",
+     125,
+     "Drop"
+    ],
+    [
+     "Filigreed Shadow Circlet",
+     125,
+     "Drop"
+    ],
+    [
+     "Filigreed Shining Circlet",
+     125,
+     "Drop"
+    ],
+    [
+     "Filigreed Silky Circlet",
+     125,
+     "Drop"
+    ],
+    [
+     "Silk Reagent Bag",
+     125,
+     "Quest"
+    ],
+    [
+     "Silk Headband",
+     125,
+     "trainer"
+    ],
+    [
+     "White Swashbuckler's Shirt",
+     125,
+     "trainer"
+    ],
+    [
+     "Azure Silk Vest",
+     125,
+     "trainer"
+    ],
+    [
+     "Flame Leggings",
+     125,
+     "vendor"
+    ],
+    [
+     "Pearly Leggings",
+     125,
+     "vendor"
+    ],
+    [
+     "Pristine Leggings",
+     125,
+     "vendor"
+    ],
+    [
+     "Robes of Arcana",
+     125,
+     "Drop"
+    ],
+    [
+     "Shadow Leggings",
+     125,
+     "vendor"
+    ],
+    [
+     "Shining Leggings",
+     125,
+     "vendor"
+    ],
+    [
+     "Silky Leggings",
+     125,
+     "vendor"
+    ],
+    [
+     "Small Silk Pack",
+     125,
+     "trainer"
+    ],
+    [
+     "Truefaith Gloves",
+     125,
+     "Drop"
+    ],
+    [
+     "Enchanter's Cowl",
+     130,
+     "vendor"
+    ],
+    [
+     "Green Silk Armor",
+     130,
+     "Drop"
+    ],
+    [
+     "Formal White Shirt",
+     135,
+     "trainer"
+    ],
+    [
+     "Earthen Vest",
+     135,
+     "trainer"
+    ],
+    [
+     "Shadow Hood",
+     135,
+     "Drop"
+    ],
+    [
+     "Spinning Wheel",
+     140,
+     "Drop"
+    ],
+    [
+     "Bolt of Mageweave",
+     140,
+     "trainer"
+    ],
+    [
+     "White Wedding Dress",
+     140,
+     "vendor"
+    ],
+    [
+     "Red Swashbuckler's Shirt",
+     140,
+     "trainer"
+    ],
+    [
+     "Tuxedo Jacket",
+     140,
+     "vendor"
+    ],
+    [
+     "Azure Silk Belt",
+     140,
+     "trainer"
+    ],
+    [
+     "Azure Silk Cloak",
+     140,
+     "vendor"
+    ],
+    [
+     "Boots of the Enchanter",
+     140,
+     "Drop"
+    ],
+    [
+     "Crimson Silk Belt",
+     140,
+     "trainer"
+    ],
+    [
+     "Earthen Leggings",
+     140,
+     "?"
+    ],
+    [
+     "Green Silk Pack",
+     140,
+     "Drop"
+    ],
+    [
+     "Tuxedo Pants",
+     140,
+     "vendor"
+    ],
+    [
+     "Crimson Silk Cloak",
+     145,
+     "vendor"
+    ],
+    [
+     "Earthen Silk Slippers",
+     145,
+     "?"
+    ],
+    [
+     "Green Silken Shoulders",
+     145,
+     "trainer"
+    ],
+    [
+     "Spider Belt",
+     145,
+     "Drop"
+    ],
+    [
+     "Black Slippers",
+     150,
+     "trainer"
+    ],
+    [
+     "Fiery Slippers",
+     150,
+     "trainer"
+    ],
+    [
+     "Frothing Slippers",
+     150,
+     "trainer"
+    ],
+    [
+     "Gilded Slippers",
+     150,
+     "trainer"
+    ],
+    [
+     "Golden Slippers",
+     150,
+     "trainer"
+    ],
+    [
+     "Radiant Slippers",
+     150,
+     "trainer"
+    ],
+    [
+     "Extraplanar Spidersilk Boots",
+     150,
+     "?"
+    ],
+    [
+     "Rich Purple Silk Shirt",
+     150,
+     "Drop"
+    ],
+    [
+     "Crimson Silk Vest",
+     150,
+     "trainer"
+    ],
+    [
+     "Black Silk Pack",
+     150,
+     "Drop"
+    ],
+    [
+     "Earthen Silk Hood",
+     150,
+     "?"
+    ],
+    [
+     "Invoker's Cord",
+     150,
+     "Drop"
+    ],
+    [
+     "Invoker's Mantle",
+     150,
+     "Drop"
+    ],
+    [
+     "Long Silken Cloak",
+     150,
+     "trainer"
+    ],
+    [
+     "Green Holiday Shirt",
+     155,
+     "Drop"
+    ],
+    [
+     "Azure Shoulders",
+     155,
+     "Drop"
+    ],
+    [
+     "Crimson Silk Shoulders",
+     155,
+     "Drop"
+    ],
+    [
+     "Robe of Power",
+     155,
+     "trainer"
+    ],
+    [
+     "Crimson Silk Pantaloons",
+     160,
+     "trainer"
+    ],
+    [
+     "Earthen Silk Belt",
+     160,
+     "Drop"
+    ],
+    [
+     "Earthen Silk Gloves",
+     160,
+     "?"
+    ],
+    [
+     "Black Swashbuckler's Shirt",
+     165,
+     "vendor"
+    ],
+    [
+     "Black Handwraps",
+     165,
+     "vendor"
+    ],
+    [
+     "Earthen Silk Cuffs",
+     165,
+     "Drop"
+    ],
+    [
+     "Enchanter's Cowl",
+     165,
+     "vendor"
+    ],
+    [
+     "Fiery Handwraps",
+     165,
+     "vendor"
+    ],
+    [
+     "Frothing Handwraps",
+     165,
+     "vendor"
+    ],
+    [
+     "Gilded Handwraps",
+     165,
+     "?"
+    ],
+    [
+     "Golden Handwraps",
+     165,
+     "vendor"
+    ],
+    [
+     "Icy Cloak",
+     165,
+     "vendor"
+    ],
+    [
+     "Radiant Handwraps",
+     165,
+     "vendor"
+    ],
+    [
+     "Star Belt",
+     165,
+     "Drop"
+    ],
+    [
+     "Black Mageweave Leggings",
+     170,
+     "trainer"
+    ],
+    [
+     "Black Mageweave Vest",
+     170,
+     "trainer"
+    ],
+    [
+     "Crimson Silk Robe",
+     170,
+     "vendor"
+    ],
+    [
+     "Earthen Silk Shoulders",
+     170,
+     "Drop"
+    ],
+    [
+     "Earthen Vest",
+     170,
+     "trainer"
+    ],
+    [
+     "Azure Stormsewn Cowl",
+     175,
+     "vendor"
+    ],
+    [
+     "Azure Stormsewn Epaulets",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Cowl",
+     175,
+     "vendor"
+    ],
+    [
+     "Cloudy Stormsewn Epaulets",
+     175,
+     "vendor"
+    ],
+    [
+     "Black Mageweave Robe",
+     175,
+     "trainer"
+    ],
+    [
+     "Crimson Silk Gloves",
+     175,
+     "trainer"
+    ],
+    [
+     "Shadoweave Pants",
+     175,
+     "trainer"
+    ],
+    [
+     "Boots of the Enchanter",
+     175,
+     "Drop"
+    ],
+    [
+     "Crimson Silk Belt",
+     175,
+     "trainer"
+    ],
+    [
+     "Orange Mageweave Shirt",
+     180,
+     "trainer"
+    ],
+    [
+     "White Bandit Mask",
+     180,
+     "Drop"
+    ],
+    [
+     "Black Mageweave Gloves",
+     180,
+     "trainer"
+    ],
+    [
+     "Red Mageweave Pants",
+     180,
+     "Drop"
+    ],
+    [
+     "Red Mageweave Vest",
+     180,
+     "Drop"
+    ],
+    [
+     "Shadoweave Robe",
+     180,
+     "trainer"
+    ],
+    [
+     "Orange Martial Shirt",
+     185,
+     "vendor"
+    ],
+    [
+     "Long Silken Cloak",
+     185,
+     "trainer"
+    ],
+    [
+     "Black Cord",
+     190,
+     "?"
+    ],
+    [
+     "Fiery Cord",
+     190,
+     "?"
+    ],
+    [
+     "Frothing Cord",
+     190,
+     "?"
+    ],
+    [
+     "Gilded Cord",
+     190,
+     "?"
+    ],
+    [
+     "Golden Cord",
+     190,
+     "?"
+    ],
+    [
+     "Radiant Cord",
+     190,
+     "?"
+    ],
+    [
+     "Lavender Mageweave Shirt",
+     190,
+     "vendor"
+    ],
+    [
+     "Mageweave Reagent Bag",
+     190,
+     "vendor"
+    ],
+    [
+     "Black Mageweave Boots",
+     190,
+     "trainer"
+    ],
+    [
+     "Black Mageweave Headband",
+     190,
+     "trainer"
+    ],
+    [
+     "Black Mageweave Shoulders",
+     190,
+     "trainer"
+    ],
+    [
+     "Cindercloth Robe",
+     190,
+     "trainer"
+    ],
+    [
+     "Dreamweave Gloves",
+     190,
+     "trainer"
+    ],
+    [
+     "Dreamweave Vest",
+     190,
+     "trainer"
+    ],
+    [
+     "Enchanted Mageweave Pouch",
+     190,
+     "vendor"
+    ],
+    [
+     "Mageweave Bag",
+     190,
+     "trainer"
+    ],
+    [
+     "Red Mageweave Gloves",
+     190,
+     "Drop"
+    ],
+    [
+     "Shadoweave Gloves",
+     190,
+     "trainer"
+    ],
+    [
+     "Crimson Silk Shoulders",
+     190,
+     "Drop"
+    ],
+    [
+     "Pink Mageweave Shirt",
+     195,
+     "vendor"
+    ],
+    [
+     "Simple Black Dress",
+     195,
+     "trainer"
+    ],
+    [
+     "Netherflame Shoulders",
+     195,
+     "vendor"
+    ],
+    [
+     "Netherfroth Shoulders",
+     195,
+     "vendor"
+    ],
+    [
+     "Nethergeld Shoulders",
+     195,
+     "vendor"
+    ],
+    [
+     "Netherlight Shoulders",
+     195,
+     "vendor"
+    ],
+    [
+     "Netherpearl Shoulders",
+     195,
+     "vendor"
+    ],
+    [
+     "Nethershine Shoulders",
+     195,
+     "vendor"
+    ],
+    [
+     "Red Mageweave Bag",
+     195,
+     "trainer"
+    ],
+    [
+     "Red Mageweave Shoulders",
+     195,
+     "Drop"
+    ],
+    [
+     "Shadoweave Shoulders",
+     195,
+     "trainer"
+    ],
+    [
+     "Earthen Silk Belt",
+     195,
+     "Drop"
+    ],
+    [
+     "Hyperconductive Arcano-Filament",
+     200,
+     "vendor"
+    ],
+    [
+     "Tuxedo Shirt",
+     200,
+     "vendor"
+    ],
+    [
+     "Cindercloth Boots",
+     200,
+     "trainer"
+    ],
+    [
+     "Red Mageweave Headband",
+     200,
+     "Drop"
+    ],
+    [
+     "Shadoweave Boots",
+     200,
+     "trainer"
+    ],
+    [
+     "Bolt of Runecloth",
+     205,
+     "trainer"
+    ],
+    [
+     "Black Mageweave Leggings",
+     205,
+     "trainer"
+    ],
+    [
+     "Black Mageweave Vest",
+     205,
+     "trainer"
+    ],
+    [
+     "Crimson Silk Robe",
+     205,
+     "vendor"
+    ],
+    [
+     "Dreamweave Circlet",
+     205,
+     "trainer"
+    ],
+    [
+     "Netherflame Cuffs",
+     205,
+     "vendor"
+    ],
+    [
+     "Netherfroth Cuffs",
+     205,
+     "vendor"
+    ],
+    [
+     "Nethergeld Cuffs",
+     205,
+     "vendor"
+    ],
+    [
+     "Netherlight Cuffs",
+     205,
+     "vendor"
+    ],
+    [
+     "Netherpearl Cuffs",
+     205,
+     "vendor"
+    ],
+    [
+     "Nethershine Cuffs",
+     205,
+     "vendor"
+    ],
+    [
+     "Frostweave Robe",
+     210,
+     "Drop"
+    ],
+    [
+     "Frostweave Tunic",
+     210,
+     "Drop"
+    ],
+    [
+     "Runecloth Belt",
+     210,
+     "trainer"
+    ],
+    [
+     "Black Waistcord",
+     215,
+     "vendor"
+    ],
+    [
+     "Cindercloth Vest",
+     215,
+     "Drop"
+    ],
+    [
+     "Earthenweave Cord",
+     215,
+     "?"
+    ],
+    [
+     "Earthenweave Gloves",
+     215,
+     "?"
+    ],
+    [
+     "Fiery Waistcord",
+     215,
+     "vendor"
+    ],
+    [
+     "Frostweave Gloves",
+     215,
+     "Drop"
+    ],
+    [
+     "Frothing Waistcord",
+     215,
+     "vendor"
+    ],
+    [
+     "Ghostweave Cord",
+     215,
+     "?"
+    ],
+    [
+     "Gilded Waistcord",
+     215,
+     "vendor"
+    ],
+    [
+     "Golden Waistcord",
+     215,
+     "vendor"
+    ],
+    [
+     "Radiant Waistcord",
+     215,
+     "vendor"
+    ],
+    [
+     "Runecloth Bag",
+     215,
+     "vendor"
+    ],
+    [
+     "Runecloth Reagent Bag",
+     215,
+     "vendor"
+    ],
+    [
+     "Runecloth Robe",
+     215,
+     "vendor"
+    ],
+    [
+     "Runecloth Tunic",
+     215,
+     "Drop"
+    ],
+    [
+     "Soul Pouch",
+     215,
+     "vendor"
+    ],
+    [
+     "Ghostweave Belt",
+     220,
+     "Drop"
+    ],
+    [
+     "Runecloth Cloak",
+     220,
+     "vendor"
+    ],
+    [
+     "Gneuro-Linked Arcano-Filament Monocle",
+     225,
+     "vendor"
+    ],
+    [
+     "Brightcloth Gloves",
+     225,
+     "Drop"
+    ],
+    [
+     "Brightcloth Robe",
+     225,
+     "Drop"
+    ],
+    [
+     "Cindercloth Gloves",
+     225,
+     "Drop"
+    ],
+    [
+     "Earthenweave Boots",
+     225,
+     "?"
+    ],
+    [
+     "Ghostweave Gloves",
+     225,
+     "Drop"
+    ],
+    [
+     "Ghostweave Vest",
+     225,
+     "Drop"
+    ],
+    [
+     "Brightcloth Cloak",
+     230,
+     "Drop"
+    ],
+    [
+     "Cenarion Herb Bag",
+     230,
+     "vendor"
+    ],
+    [
+     "Cindercloth Cloak",
+     230,
+     "Drop"
+    ],
+    [
+     "Enchanted Runecloth Bag",
+     230,
+     "vendor"
+    ],
+    [
+     "Felcloth Pants",
+     230,
+     "vendor"
+    ],
+    [
+     "Runecloth Gloves",
+     230,
+     "vendor"
+    ],
+    [
+     "Wizardweave Leggings",
+     230,
+     "Drop"
+    ],
+    [
+     "Mooncloth",
+     230,
+     "vendor"
+    ],
+    [
+     "Black Gloves",
+     235,
+     "?"
+    ],
+    [
+     "Fiery Gloves",
+     235,
+     "?"
+    ],
+    [
+     "Frothing Gloves",
+     235,
+     "?"
+    ],
+    [
+     "Gilded Gloves",
+     235,
+     "?"
+    ],
+    [
+     "Golden Gloves",
+     235,
+     "?"
+    ],
+    [
+     "Radiant Gloves",
+     235,
+     "?"
+    ],
+    [
+     "Black Sandals",
+     235,
+     "vendor"
+    ],
+    [
+     "Cindercloth Pants",
+     235,
+     "Drop"
+    ],
+    [
+     "Fiery Sandals",
+     235,
+     "vendor"
+    ],
+    [
+     "Frostweave Pants",
+     235,
+     "Drop"
+    ],
+    [
+     "Frothing Sandals",
+     235,
+     "vendor"
+    ],
+    [
+     "Gilded Sandals",
+     235,
+     "vendor"
+    ],
+    [
+     "Golden Sandals",
+     235,
+     "vendor"
+    ],
+    [
+     "Radiant Sandals",
+     235,
+     "vendor"
+    ],
+    [
+     "Runecloth Boots",
+     235,
+     "vendor"
+    ],
+    [
+     "Admiral's Hat",
+     240,
+     "vendor"
+    ],
+    [
+     "Earthenweave Mantle",
+     240,
+     "?"
+    ],
+    [
+     "Felcloth Boots",
+     240,
+     "Drop"
+    ],
+    [
+     "Runecloth Pants",
+     240,
+     "Drop"
+    ],
+    [
+     "Shadoweave Mask",
+     245,
+     "Quest"
+    ],
+    [
+     "Brightcloth Pants",
+     245,
+     "Drop"
+    ],
+    [
+     "Earthenweave Leggings",
+     245,
+     "?"
+    ],
+    [
+     "Felcloth Hood",
+     245,
+     "Drop"
+    ],
+    [
+     "Ghostweave Pants",
+     245,
+     "Drop"
+    ],
+    [
+     "Robe of Winter Night",
+     245,
+     "Drop"
+    ],
+    [
+     "Mooncloth Leggings",
+     245,
+     "Drop"
+    ],
+    [
+     "Festival Dress",
+     250,
+     "Quest"
+    ],
+    [
+     "Festival Suit",
+     250,
+     "Quest"
+    ],
+    [
+     "Fractured Mind Pauldrons",
+     250,
+     "?"
+    ],
+    [
+     "Mantle of Insanity",
+     250,
+     "?"
+    ],
+    [
+     "Shoulderpads of the Deranged",
+     250,
+     "?"
+    ],
+    [
+     "Green Winter Clothes",
+     250,
+     "?"
+    ],
+    [
+     "Red Winter Clothes",
+     250,
+     "?"
+    ],
+    [
+     "Crusader's Knapsack",
+     250,
+     "?"
+    ],
+    [
+     "Scarlet Augur's Cuffs",
+     250,
+     "Drop"
+    ],
+    [
+     "Scarlet Augur's Strap",
+     250,
+     "Drop"
+    ],
+    [
+     "Earthenweave Vest",
+     250,
+     "?"
+    ],
+    [
+     "Ghostweave Mantle",
+     250,
+     "?"
+    ],
+    [
+     "Runecloth Cuffs",
+     250,
+     "vendor"
+    ],
+    [
+     "Runecloth Headband",
+     250,
+     "Drop"
+    ],
+    [
+     "Ghostweave Boots",
+     255,
+     "?"
+    ],
+    [
+     "Big Bag of Enchantment",
+     255,
+     "Drop"
+    ],
+    [
+     "Earthenweave Cuffs",
+     255,
+     "?"
+    ],
+    [
+     "Mooncloth Bag",
+     255,
+     "Drop"
+    ],
+    [
+     "Mooncloth Reagent Bag",
+     255,
+     "vendor"
+    ],
+    [
+     "Satchel of Cenarius",
+     255,
+     "vendor"
+    ],
+    [
+     "Wisdom of the Timbermaw",
+     255,
+     "vendor"
+    ],
+    [
+     "Wizardweave Robe",
+     255,
+     "Drop"
+    ],
+    [
+     "Scarlet Augur's Mitts",
+     260,
+     "Drop"
+    ],
+    [
+     "Scarlet Augur's Soles",
+     260,
+     "Drop"
+    ],
+    [
+     "Earthenweave Crown",
+     260,
+     "?"
+    ],
+    [
+     "Felcloth Robe",
+     260,
+     "Drop"
+    ],
+    [
+     "Ghostweave Hood",
+     260,
+     "?"
+    ],
+    [
+     "Runecloth Shoulders",
+     260,
+     "Drop"
+    ],
+    [
+     "Wizardweave Turban",
+     260,
+     "Drop"
+    ],
+    [
+     "Felcloth Shoulders",
+     265,
+     "Drop"
+    ],
+    [
+     "Scarlet Augur's Leggings",
+     270,
+     "Drop"
+    ],
+    [
+     "Mooncloth Vest",
+     270,
+     "Drop"
+    ],
+    [
+     "Cloak of Fire",
+     275,
+     "Drop"
+    ],
+    [
+     "Mooncloth Robe",
+     275,
+     "vendor"
+    ],
+    [
+     "Mooncloth Shoulders",
+     275,
+     "Drop"
+    ],
+    [
+     "Scarlet Augur's Hood",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Augur's Mantle",
+     280,
+     "Drop"
+    ],
+    [
+     "Scarlet Augur's Vestments",
+     280,
+     "Drop"
+    ],
+    [
+     "Cloak of Warding",
+     280,
+     "Drop"
+    ],
+    [
+     "Felcloth Gloves",
+     280,
+     "Drop"
+    ],
+    [
+     "Inferno Gloves",
+     280,
+     "Drop"
+    ],
+    [
+     "Mooncloth Circlet",
+     280,
+     "Drop"
+    ],
+    [
+     "Mooncloth Gloves",
+     280,
+     "Drop"
+    ],
+    [
+     "Felcloth Bag",
+     285,
+     "?"
+    ],
+    [
+     "Gordok Ogre Suit",
+     285,
+     "?"
+    ],
+    [
+     "Synthetic Gordok Ogre Suit",
+     285,
+     "?"
+    ],
+    [
+     "Mooncloth Boots",
+     285,
+     "Quest"
+    ],
+    [
+     "Swarmtender's Gloves",
+     285,
+     "vendor"
+    ],
+    [
+     "Venomspew Gloves",
+     285,
+     "vendor"
+    ],
+    [
+     "Runed Stygian Belt",
+     285,
+     "Drop"
+    ],
+    [
+     "Runed Stygian Boots",
+     285,
+     "Drop"
+    ],
+    [
+     "Runed Stygian Leggings",
+     285,
+     "Drop"
+    ],
+    [
+     "Argent Boots",
+     290,
+     "vendor"
+    ],
+    [
+     "Swarmtender's Cord",
+     290,
+     "vendor"
+    ],
+    [
+     "Venomspew Cord",
+     290,
+     "vendor"
+    ],
+    [
+     "Crimson Dawnwoven Bag",
+     290,
+     "?"
+    ],
+    [
+     "Mantle of the Timbermaw",
+     290,
+     "vendor"
+    ],
+    [
+     "Incandescent Mooncloth Leggings",
+     290,
+     "Drop"
+    ],
+    [
+     "Swarmtender's Footpads",
+     295,
+     "vendor"
+    ],
+    [
+     "Venomspew Footpads",
+     295,
+     "vendor"
+    ],
+    [
+     "Belt of the Archmage",
+     295,
+     "Drop"
+    ],
+    [
+     "Gloves of Spell Mastery",
+     295,
+     "Drop"
+    ],
+    [
+     "Robe of the Archmage",
+     295,
+     "Drop"
+    ],
+    [
+     "Robe of the Void",
+     295,
+     "Drop"
+    ],
+    [
+     "Truefaith Vestments",
+     295,
+     "Drop"
+    ],
+    [
+     "Loom",
+     300,
+     "?"
+    ],
+    [
+     "Argent Shoulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Cloak of Earth and Sky",
+     300,
+     "?"
+    ],
+    [
+     "Fel Cape",
+     300,
+     "?"
+    ],
+    [
+     "Felblood Soul Bag",
+     300,
+     "?"
+    ],
+    [
+     "Mana-infused Cord",
+     300,
+     "?"
+    ],
+    [
+     "Rime-encrusted Boots",
+     300,
+     "?"
+    ],
+    [
+     "Robes of Fiery Devastation",
+     300,
+     "?"
+    ],
+    [
+     "Bloodvine Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Bloodvine Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Bloodvine Vest",
+     300,
+     "vendor"
+    ],
+    [
+     "Bottomless Bag",
+     300,
+     "Drop"
+    ],
+    [
+     "Bottomless Bag",
+     300,
+     "Drop"
+    ],
+    [
+     "Bottomless Reagent Bag",
+     300,
+     "?"
+    ],
+    [
+     "Core Felcloth Bag",
+     300,
+     "Drop"
+    ],
+    [
+     "Embroidered Belt of the Archmage",
+     300,
+     "Drop"
+    ],
+    [
+     "Flarecore Gloves",
+     300,
+     "vendor"
+    ],
+    [
+     "Flarecore Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Flarecore Mantle",
+     300,
+     "vendor"
+    ],
+    [
+     "Flarecore Robe",
+     300,
+     "vendor"
+    ],
+    [
+     "Gaea's Embrace",
+     300,
+     "vendor"
+    ],
+    [
+     "Glacial Cloak",
+     300,
+     "?"
+    ],
+    [
+     "Glacial Gloves",
+     300,
+     "?"
+    ],
+    [
+     "Glacial Vest",
+     300,
+     "?"
+    ],
+    [
+     "Glacial Wrists",
+     300,
+     "?"
+    ],
+    [
+     "Incandescent Mooncloth Circlet",
+     300,
+     "Drop"
+    ],
+    [
+     "Incandescent Mooncloth Robe",
+     300,
+     "vendor"
+    ],
+    [
+     "Incandescent Mooncloth Vest",
+     300,
+     "Drop"
+    ],
+    [
+     "Leather-Reinforced Runecloth Bag",
+     300,
+     "vendor"
+    ],
+    [
+     "Sylvan Crown",
+     300,
+     "vendor"
+    ],
+    [
+     "Sylvan Shoulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Sylvan Vest",
+     300,
+     "vendor"
+    ],
+    [
+     "Boots of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Demonheart Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Demonheart Gloves",
+     300,
+     "vendor"
+    ],
+    [
+     "Demonheart Leggings",
+     300,
+     "vendor"
+    ],
+    [
+     "Demonheart Spaulders",
+     300,
+     "vendor"
+    ],
+    [
+     "Gloves of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Handguards of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Leggings of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Manaflare Boots",
+     300,
+     "vendor"
+    ],
+    [
+     "Manaflare Gloves",
+     300,
+     "vendor"
+    ],
+    [
+     "Manaflare Mantle",
+     300,
+     "vendor"
+    ],
+    [
+     "Manaflare Pants",
+     300,
+     "vendor"
+    ],
+    [
+     "Mantle of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Pants of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Pauldrons of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Treads of Conviction",
+     300,
+     "vendor"
+    ],
+    [
+     "Flarecore Wraps",
+     300,
+     "Drop"
+    ],
+    [
+     "Bolt of Qiraji Silk",
+     315,
+     "?"
+    ],
+    [
+     "Frosty Gloves",
+     315,
+     "?"
+    ],
+    [
+     "Frosty Vest",
+     315,
+     "?"
+    ],
+    [
+     "Frosty Wrists",
+     315,
+     "?"
+    ],
+    [
+     "Glacial Cloak",
+     315,
+     "?"
+    ],
+    [
+     "Glacial Gloves",
+     315,
+     "?"
+    ],
+    [
+     "Glacial Vest",
+     315,
+     "?"
+    ],
+    [
+     "Glacial Wrists",
+     315,
+     "?"
+    ],
+    [
+     "Sylvan Crown",
+     315,
+     "?"
+    ],
+    [
+     "Sylvan Shoulders",
+     315,
+     "?"
+    ],
+    [
+     "Sylvan Vest",
+     315,
+     "?"
+    ],
+    [
+     "Vampiric Cowl",
+     315,
+     "?"
+    ],
+    [
+     "Vampiric Robe",
+     315,
+     "?"
+    ],
+    [
+     "Vampiric Shawl",
+     315,
+     "?"
+    ],
+    [
+     "Dreamscale Bracers",
+     320,
+     "?"
+    ],
+    [
+     "Dreamscale Mitts",
+     320,
+     "?"
+    ],
+    [
+     "Qiraji Silk Cape",
+     320,
+     "?"
+    ],
+    [
+     "Qiraji Silk Cloak",
+     320,
+     "?"
+    ],
+    [
+     "Qiraji Silk Drape",
+     320,
+     "?"
+    ],
+    [
+     "Qiraji Silk Scarf",
+     320,
+     "?"
+    ]
+   ]
+  },
+  "202": {
+   "title": "Forever engineering schematics",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_engineering_schematics",
+   "revised": "2026-10-28",
+   "rows": [
+    [
+     "Rough Blasting Powder",
+     1,
+     "?"
+    ],
+    [
+     "Reagent Bot",
+     20,
+     "Quest"
+    ],
+    [
+     "SAF-T Tabs",
+     25,
+     "vendor"
+    ],
+    [
+     "SAF-T Dynamite",
+     25,
+     "vendor"
+    ],
+    [
+     "Crafted Light Shot",
+     30,
+     "?"
+    ],
+    [
+     "Rough Dynamite",
+     30,
+     "?"
+    ],
+    [
+     "Handful of Copper Bolts",
+     30,
+     "trainer"
+    ],
+    [
+     "Rough Copper Bomb",
+     30,
+     "trainer"
+    ],
+    [
+     "Arclight Spanner",
+     50,
+     "trainer"
+    ],
+    [
+     "Copper Tube",
+     50,
+     "trainer"
+    ],
+    [
+     "Rough Boomstick",
+     50,
+     "trainer"
+    ],
+    [
+     "SAF-T Copper Bomb",
+     55,
+     "vendor"
+    ],
+    [
+     "Crude Scope",
+     60,
+     "trainer"
+    ],
+    [
+     "Harvester Override Signalcaster",
+     65,
+     "Drop"
+    ],
+    [
+     "Copper Modulator",
+     65,
+     "trainer"
+    ],
+    [
+     "Coarse Blasting Powder",
+     75,
+     "trainer"
+    ],
+    [
+     "Crafted Heavy Shot",
+     75,
+     "trainer"
+    ],
+    [
+     "Coarse Dynamite",
+     75,
+     "trainer"
+    ],
+    [
+     "Mechanical Squirrel",
+     75,
+     "Drop"
+    ],
+    [
+     "Satchel of Copper Bombs",
+     85,
+     "vendor"
+    ],
+    [
+     "Target Dummy",
+     85,
+     "trainer"
+    ],
+    [
+     "Silver Contact",
+     90,
+     "trainer"
+    ],
+    [
+     "EZ-Thro Wrap",
+     100,
+     "vendor"
+    ],
+    [
+     "EZ-Thro Dynamite",
+     100,
+     "Drop"
+    ],
+    [
+     "Practice Lock",
+     100,
+     "trainer"
+    ],
+    [
+     "Flying Tiger Goggles",
+     100,
+     "trainer"
+    ],
+    [
+     "Small Seaforium Charge",
+     100,
+     "Drop"
+    ],
+    [
+     "Bronze Tube",
+     105,
+     "trainer"
+    ],
+    [
+     "Large Copper Bomb",
+     105,
+     "trainer"
+    ],
+    [
+     "Deadly Blunderbuss",
+     105,
+     "trainer"
+    ],
+    [
+     "Standard Scope",
+     110,
+     "trainer"
+    ],
+    [
+     "Small Bronze Bomb",
+     120,
+     "trainer"
+    ],
+    [
+     "Sandpaper",
+     120,
+     "trainer"
+    ],
+    [
+     "Lovingly Crafted Boomstick",
+     120,
+     "vendor"
+    ],
+    [
+     "Shadow Goggles",
+     120,
+     "Drop"
+    ],
+    [
+     "9-60 Battery Pack",
+     125,
+     "Drop"
+    ],
+    [
+     "Crafted Solid Shot",
+     125,
+     "trainer"
+    ],
+    [
+     "Heavy Blasting Powder",
+     125,
+     "trainer"
+    ],
+    [
+     "Heavy Dynamite",
+     125,
+     "trainer"
+    ],
+    [
+     "Small Blue Rocket",
+     125,
+     "?"
+    ],
+    [
+     "Small Green Rocket",
+     125,
+     "?"
+    ],
+    [
+     "Small Purple Rocket",
+     125,
+     "?"
+    ],
+    [
+     "Small Red Rocket",
+     125,
+     "?"
+    ],
+    [
+     "Small White Rocket",
+     125,
+     "?"
+    ],
+    [
+     "Small Yellow Rocket",
+     125,
+     "?"
+    ],
+    [
+     "Flame Deflector",
+     125,
+     "Drop"
+    ],
+    [
+     "Whirring Bronze Gizmo",
+     125,
+     "trainer"
+    ],
+    [
+     "Gnomish Universal Remote",
+     125,
+     "Drop"
+    ],
+    [
+     "EZ-Thro Copper Bomb XL",
+     130,
+     "vendor"
+    ],
+    [
+     "Silver-plated Shotgun",
+     130,
+     "trainer"
+    ],
+    [
+     "Shredder Autosalvage Unit",
+     135,
+     "Drop"
+    ],
+    [
+     "Ornate Spyglass",
+     135,
+     "trainer"
+    ],
+    [
+     "Repair Bot",
+     140,
+     "Drop"
+    ],
+    [
+     "Big Bronze Bomb",
+     140,
+     "trainer"
+    ],
+    [
+     "Hoof-Shaped Foot Pedal",
+     140,
+     "Quest"
+    ],
+    [
+     "Minor Recombobulator",
+     140,
+     "Drop"
+    ],
+    [
+     "No Slip SAF-T Padding",
+     145,
+     "vendor"
+    ],
+    [
+     "Bronze Framework",
+     145,
+     "trainer"
+    ],
+    [
+     "SAF-T Bronze Bomb",
+     145,
+     "Drop"
+    ],
+    [
+     "Moonsight Rifle",
+     145,
+     "Drop"
+    ],
+    [
+     "Aquadynamic Fish Attractor",
+     150,
+     "trainer"
+    ],
+    [
+     "SAF-T Jumbo Dynamite",
+     150,
+     "?"
+    ],
+    [
+     "Blue Firework",
+     150,
+     "vendor"
+    ],
+    [
+     "Green Firework",
+     150,
+     "vendor"
+    ],
+    [
+     "Red Firework",
+     150,
+     "vendor"
+    ],
+    [
+     "Gold Power Core",
+     150,
+     "trainer"
+    ],
+    [
+     "Explosive Sheep",
+     150,
+     "trainer"
+    ],
+    [
+     "Green Tinted Goggles",
+     150,
+     "trainer"
+    ],
+    [
+     "Ice Deflector",
+     155,
+     "vendor"
+    ],
+    [
+     "Iron Strut",
+     160,
+     "trainer"
+    ],
+    [
+     "Discombobulator Ray",
+     160,
+     "Drop"
+    ],
+    [
+     "Goblin Jumper Cables",
+     165,
+     "Drop"
+    ],
+    [
+     "Satchel of Bronze Bombs",
+     165,
+     "vendor"
+    ],
+    [
+     "Portable Bronze Mortar",
+     165,
+     "Drop"
+    ],
+    [
+     "Gyrochronatom",
+     170,
+     "trainer"
+    ],
+    [
+     "SAF-T Bell",
+     175,
+     "vendor"
+    ],
+    [
+     "Solid Blasting Powder",
+     175,
+     "trainer"
+    ],
+    [
+     "Solid Dynamite",
+     175,
+     "trainer"
+    ],
+    [
+     "Large Blue Rocket",
+     175,
+     "?"
+    ],
+    [
+     "Large Green Rocket",
+     175,
+     "?"
+    ],
+    [
+     "Large Purple Rocket",
+     175,
+     "?"
+    ],
+    [
+     "Large Red Rocket",
+     175,
+     "?"
+    ],
+    [
+     "Large White Rocket",
+     175,
+     "?"
+    ],
+    [
+     "Large Yellow Rocket",
+     175,
+     "?"
+    ],
+    [
+     "Compact Harvest Reaper Kit",
+     175,
+     "trainer"
+    ],
+    [
+     "Gyromatic Micro-Adjustor",
+     175,
+     "trainer"
+    ],
+    [
+     "Iron Grenade",
+     175,
+     "trainer"
+    ],
+    [
+     "Clanking Cord",
+     175,
+     "vendor"
+    ],
+    [
+     "Gizmo Girdle",
+     175,
+     "vendor"
+    ],
+    [
+     "Serrated Strap",
+     175,
+     "?"
+    ],
+    [
+     "Whimsical Waistwrap",
+     175,
+     "vendor"
+    ],
+    [
+     "Bright-Eye Goggles",
+     175,
+     "Drop"
+    ],
+    [
+     "Shafety Sheep",
+     175,
+     "?"
+    ],
+    [
+     "Accurate Scope",
+     180,
+     "vendor"
+    ],
+    [
+     "Advanced Target Dummy",
+     185,
+     "trainer"
+    ],
+    [
+     "Flash Bomb",
+     185,
+     "Drop"
+    ],
+    [
+     "Craftsman's Monocle",
+     185,
+     "Drop"
+    ],
+    [
+     "EZ-Thro Fireproof Fuse",
+     190,
+     "vendor"
+    ],
+    [
+     "Centaur Banner Deployment Device",
+     190,
+     "Quest"
+    ],
+    [
+     "Big Iron Bomb",
+     190,
+     "trainer"
+    ],
+    [
+     "Snowmaster 9000",
+     190,
+     "Drop"
+    ],
+    [
+     "EZ-Thro Bronze Mortar",
+     190,
+     "?"
+    ],
+    [
+     "Mithril Tube",
+     195,
+     "trainer"
+    ],
+    [
+     "Goblin Land Mine",
+     195,
+     "Drop"
+    ],
+    [
+     "EZ-Thro Dynamite II",
+     200,
+     "vendor"
+    ],
+    [
+     "Polished Truesilver Gears",
+     200,
+     "vendor"
+    ],
+    [
+     "EZ-Thro Grenade",
+     200,
+     "?"
+    ],
+    [
+     "Large Seaforium Charge",
+     200,
+     "Drop"
+    ],
+    [
+     "Mechanical Repair Kit",
+     200,
+     "trainer"
+    ],
+    [
+     "Unstable Trigger",
+     200,
+     "trainer"
+    ],
+    [
+     "Bent Goggles",
+     200,
+     "vendor"
+    ],
+    [
+     "Dented Goggles",
+     200,
+     "vendor"
+    ],
+    [
+     "Floppy Goggles",
+     200,
+     "vendor"
+    ],
+    [
+     "Stuckbutton Goggles",
+     200,
+     "vendor"
+    ],
+    [
+     "Gnomish Cloaking Device",
+     200,
+     "Drop"
+    ],
+    [
+     "Mechanical Dragonling",
+     200,
+     "vendor"
+    ],
+    [
+     "Goblin Rocket Fuel Recipe",
+     205,
+     "trainer"
+    ],
+    [
+     "Inlaid Mithril Cylinder Plans",
+     205,
+     "trainer"
+    ],
+    [
+     "Lil' Smoky",
+     205,
+     "?"
+    ],
+    [
+     "Pet Bombling",
+     205,
+     "?"
+    ],
+    [
+     "Soul Vessel",
+     205,
+     "vendor"
+    ],
+    [
+     "Goblin Sapper Charge",
+     205,
+     "trainer"
+    ],
+    [
+     "Fire Goggles",
+     205,
+     "trainer"
+    ],
+    [
+     "Gnomish Shrink Ray",
+     205,
+     "trainer"
+    ],
+    [
+     "Goblin Construction Helmet",
+     205,
+     "trainer"
+    ],
+    [
+     "Goblin Mining Helmet",
+     205,
+     "vendor"
+    ],
+    [
+     "Mithril Blunderbuss",
+     205,
+     "trainer"
+    ],
+    [
+     "The Mortar: Reloaded",
+     205,
+     "?"
+    ],
+    [
+     "Hi-Impact Mithril Slugs",
+     210,
+     "trainer"
+    ],
+    [
+     "Deadly Scope",
+     210,
+     "vendor"
+    ],
+    [
+     "Gnomish Goggles",
+     210,
+     "trainer"
+    ],
+    [
+     "Gnomish Net-o-Matic Projector",
+     210,
+     "trainer"
+    ],
+    [
+     "SAF-T Casing",
+     215,
+     "?"
+    ],
+    [
+     "SAF-T Bomb",
+     215,
+     "?"
+    ],
+    [
+     "Mithril Casing",
+     215,
+     "trainer"
+    ],
+    [
+     "Mithril Frag Bomb",
+     215,
+     "trainer"
+    ],
+    [
+     "Gnomish Harm Prevention Belt",
+     215,
+     "trainer"
+    ],
+    [
+     "Catseye Ultra Goggles",
+     220,
+     "Drop"
+    ],
+    [
+     "Mithril Heavy-bore Rifle",
+     220,
+     "Drop"
+    ],
+    [
+     "Goblin Mortar",
+     225,
+     "?"
+    ],
+    [
+     "Ez-Thro Radiation Bomb",
+     225,
+     "vendor"
+    ],
+    [
+     "High-Yield Radiation Bomb",
+     225,
+     "vendor"
+    ],
+    [
+     "Hyperconductive Goldwap",
+     225,
+     "vendor"
+    ],
+    [
+     "Whirling Truesilver Gearwall",
+     225,
+     "vendor"
+    ],
+    [
+     "Blue Rocket Cluster",
+     225,
+     "?"
+    ],
+    [
+     "Green Rocket Cluster",
+     225,
+     "?"
+    ],
+    [
+     "Purple Rocket Cluster",
+     225,
+     "?"
+    ],
+    [
+     "Red Rocket Cluster",
+     225,
+     "?"
+    ],
+    [
+     "White Rocket Cluster",
+     225,
+     "?"
+    ],
+    [
+     "Yellow Rocket Cluster",
+     225,
+     "?"
+    ],
+    [
+     "Compact Critter Carrier",
+     225,
+     "vendor"
+    ],
+    [
+     "Emergency Field Cloak",
+     225,
+     "vendor"
+    ],
+    [
+     "Firework Launcher",
+     225,
+     "Quest"
+    ],
+    [
+     "Gnomish Rocket Boots",
+     225,
+     "trainer"
+    ],
+    [
+     "Goblin Rocket Boots",
+     225,
+     "Drop"
+    ],
+    [
+     "Parachute Cloak",
+     225,
+     "Drop"
+    ],
+    [
+     "Spellpower Goggles Xtreme",
+     225,
+     "Drop"
+    ],
+    [
+     "Goblin Bomb Dispenser",
+     230,
+     "trainer"
+    ],
+    [
+     "Satchel of Iron Bombs",
+     230,
+     "vendor"
+    ],
+    [
+     "Deepdive Helmet",
+     230,
+     "vendor"
+    ],
+    [
+     "Gnomish Battle Chicken",
+     230,
+     "trainer"
+    ],
+    [
+     "Rose Colored Goggles",
+     230,
+     "trainer"
+    ],
+    [
+     "Hi-Explosive Bomb",
+     235,
+     "trainer"
+    ],
+    [
+     "The Big One",
+     235,
+     "trainer"
+    ],
+    [
+     "Gnomish Mind Control Cap",
+     235,
+     "trainer"
+    ],
+    [
+     "EZ-Thro Tru-Trigger",
+     240,
+     "?"
+    ],
+    [
+     "Tru-Trigger Frag Bomb",
+     240,
+     "?"
+    ],
+    [
+     "Gnomish Death Ray",
+     240,
+     "trainer"
+    ],
+    [
+     "Goblin Dragon Gun",
+     240,
+     "trainer"
+    ],
+    [
+     "Sniper Scope",
+     240,
+     "Drop"
+    ],
+    [
+     "Mithril Gyro-Shot",
+     245,
+     "trainer"
+    ],
+    [
+     "Goblin Rocket Helmet",
+     245,
+     "trainer"
+    ],
+    [
+     "Green Lens",
+     245,
+     "trainer"
+    ],
+    [
+     "Void-Powered Invoker's Vambraces",
+     250,
+     "?"
+    ],
+    [
+     "Void-Powered Protector's Vambraces",
+     250,
+     "?"
+    ],
+    [
+     "Void-Powered Slayer's Vambraces",
+     250,
+     "?"
+    ],
+    [
+     "Gnomish Army Knife",
+     250,
+     "vendor"
+    ],
+    [
+     "Dense Blasting Powder",
+     250,
+     "trainer"
+    ],
+    [
+     "Dense Dynamite",
+     250,
+     "trainer"
+    ],
+    [
+     "Snake Burst Firework",
+     250,
+     "vendor"
+    ],
+    [
+     "Pop-Up Shrub",
+     250,
+     "?"
+    ],
+    [
+     "Tinkerbox",
+     250,
+     "?"
+    ],
+    [
+     "Mithril Mechanical Dragonling",
+     250,
+     "vendor"
+    ],
+    [
+     "SAF-T Disposable Parachute",
+     250,
+     "vendor"
+    ],
+    [
+     "Salt Shaker",
+     250,
+     "trainer"
+    ],
+    [
+     "Creepy Censor Sensors",
+     250,
+     "?"
+    ],
+    [
+     "World Enlarger",
+     260,
+     "Drop"
+    ],
+    [
+     "Truesilver Transformer",
+     260,
+     "vendor"
+    ],
+    [
+     "Tinkerbox: Magnetic Displacement",
+     260,
+     "?"
+    ],
+    [
+     "Tinkerbox: Nitro Boosts",
+     260,
+     "?"
+    ],
+    [
+     "Tinkerbox: Teleport",
+     260,
+     "?"
+    ],
+    [
+     "Gyrofreeze Ice Reflector",
+     260,
+     "vendor"
+    ],
+    [
+     "Thorium Grenade",
+     260,
+     "vendor"
+    ],
+    [
+     "Thorium Rifle",
+     260,
+     "Drop"
+    ],
+    [
+     "Thorium Widget",
+     260,
+     "vendor"
+    ],
+    [
+     "Unsanctified Grenade",
+     260,
+     "?"
+    ],
+    [
+     "Alarm-O-Bot",
+     265,
+     "Drop"
+    ],
+    [
+     "Goblin Jumper Cables XL",
+     265,
+     "Drop"
+    ],
+    [
+     "Lifelike Mechanical Toad",
+     265,
+     "Drop"
+    ],
+    [
+     "Spellpower Goggles Xtreme Plus",
+     270,
+     "Drop"
+    ],
+    [
+     "Loot-A-Rang",
+     275,
+     "vendor"
+    ],
+    [
+     "SAF-T Tube",
+     275,
+     "?"
+    ],
+    [
+     "Large Blue Rocket Cluster",
+     275,
+     "?"
+    ],
+    [
+     "Large Green Rocket Cluster",
+     275,
+     "?"
+    ],
+    [
+     "Large Purple Rocket Cluster",
+     275,
+     "?"
+    ],
+    [
+     "Large Red Rocket Cluster",
+     275,
+     "?"
+    ],
+    [
+     "Large White Rocket Cluster",
+     275,
+     "?"
+    ],
+    [
+     "Large Yellow Rocket Cluster",
+     275,
+     "?"
+    ],
+    [
+     "Powerful Seaforium Charge",
+     275,
+     "vendor"
+    ],
+    [
+     "SAF-T Clever Dynamite",
+     275,
+     "?"
+    ],
+    [
+     "Major Recombobulator",
+     275,
+     "Drop"
+    ],
+    [
+     "Dark Iron Rifle",
+     275,
+     "Drop"
+    ],
+    [
+     "Firework Cluster Launcher",
+     275,
+     "Quest"
+    ],
+    [
+     "Masterwork Target Dummy",
+     275,
+     "vendor"
+    ],
+    [
+     "Steam Tonk Controller",
+     275,
+     "Quest"
+    ],
+    [
+     "Thorium Tube",
+     275,
+     "vendor"
+    ],
+    [
+     "Tinker: Magnetic Displacement",
+     280,
+     "?"
+    ],
+    [
+     "Tinker: Nitro Boosts",
+     280,
+     "?"
+    ],
+    [
+     "Tinker: Teleport",
+     280,
+     "?"
+    ],
+    [
+     "Dimensional Ripper - Everlook",
+     285,
+     "?"
+    ],
+    [
+     "Ultrasafe Transporter - Gadgetzan",
+     285,
+     "?"
+    ],
+    [
+     "EZ-Thro Shell",
+     285,
+     "?"
+    ],
+    [
+     "EZ-Thro Thorium Grenade",
+     285,
+     "?"
+    ],
+    [
+     "Satchel of Dark Iron Bombs",
+     285,
+     "vendor"
+    ],
+    [
+     "Dark Iron Bomb",
+     285,
+     "Drop"
+    ],
+    [
+     "Delicate Arcanite Converter",
+     285,
+     "vendor"
+    ],
+    [
+     "Thorium Shells",
+     285,
+     "Drop"
+    ],
+    [
+     "Hyper-Radiant Flame Reflector",
+     290,
+     "Drop"
+    ],
+    [
+     "Master Engineer's Goggles",
+     290,
+     "Drop"
+    ],
+    [
+     "Voice Amplification Modulator",
+     290,
+     "Drop"
+    ],
+    [
+     "Anarchist's Workbench",
+     300,
+     "?"
+    ],
+    [
+     "Semisafe Transporter: New Avalon",
+     300,
+     "?"
+    ],
+    [
+     "Swiftfeather Arrow",
+     300,
+     "?"
+    ],
+    [
+     "Swiftstrike Shot",
+     300,
+     "?"
+    ],
+    [
+     "Hyper Deluxe Sniper Rifle Mk XVII",
+     300,
+     "?"
+    ],
+    [
+     "SAF-T Ultra Precision Scope",
+     300,
+     "?"
+    ],
+    [
+     "Arcane Bomb",
+     300,
+     "Drop"
+    ],
+    [
+     "Arcanite Dragonling",
+     300,
+     "Drop"
+    ],
+    [
+     "Biznicks 247x128 Accurascope",
+     300,
+     "Drop"
+    ],
+    [
+     "Bloodvine Goggles",
+     300,
+     "vendor"
+    ],
+    [
+     "Bloodvine Lens",
+     300,
+     "vendor"
+    ],
+    [
+     "Core Marksman Rifle",
+     300,
+     "Drop"
+    ],
+    [
+     "Dimensional Transporter - Mt. Hyjal",
+     300,
+     "vendor"
+    ],
+    [
+     "EZ and SAF Field Transporter: Mt. Hyjal",
+     300,
+     "?"
+    ],
+    [
+     "EZ-Thro Dark Bomb",
+     300,
+     "?"
+    ],
+    [
+     "EZ-Thro Field Transporter: Gadgetzan",
+     300,
+     "?"
+    ],
+    [
+     "EZ-Thro Magnetic Displacer",
+     300,
+     "?"
+    ],
+    [
+     "EZ-Thro Mana Bomb",
+     300,
+     "?"
+    ],
+    [
+     "Field Repair Bot 74A",
+     300,
+     "?"
+    ],
+    [
+     "Flawless Arcanite Rifle",
+     300,
+     "Drop"
+    ],
+    [
+     "Force Reactive Disk",
+     300,
+     "Drop"
+    ],
+    [
+     "Gnomish Poultryizer",
+     300,
+     "vendor"
+    ],
+    [
+     "Gnomish Weather Machine",
+     300,
+     "?"
+    ],
+    [
+     "SAF-T Emergency Ripper: Everlook",
+     300,
+     "?"
+    ],
+    [
+     "SAF-T Nitro Boosts",
+     300,
+     "?"
+    ],
+    [
+     "SAF-T Teleport",
+     300,
+     "?"
+    ],
+    [
+     "Stealthman 52",
+     300,
+     "vendor"
+    ],
+    [
+     "Ultra-Flash Shadow Reflector",
+     300,
+     "Drop"
+    ],
+    [
+     "Ultralight Goblin Glider",
+     300,
+     "vendor"
+    ],
+    [
+     "Ultrasafe Rechargeable Battery",
+     300,
+     "vendor"
+    ],
+    [
+     "Arcane Megabomb",
+     315,
+     "?"
+    ],
+    [
+     "G00 DV-1B3 Generator",
+     315,
+     "?"
+    ],
+    [
+     "Obsidian Blasting Powder",
+     315,
+     "?"
+    ],
+    [
+     "Obsidian Bomb",
+     315,
+     "?"
+    ],
+    [
+     "The Fumigator",
+     315,
+     "?"
+    ],
+    [
+     "Tuned Force Reactive Disk",
+     315,
+     "?"
+    ],
+    [
+     "Fiery Core Sharpshooter Rifle",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Scope",
+     320,
+     "?"
+    ],
+    [
+     "Obsidian Shotgun",
+     320,
+     "?"
+    ],
+    [
+     "Tranquil Mechanical Yeti",
+     320,
+     "?"
+    ]
+   ]
+  },
+  "333": {
+   "title": "Forever enchanting formulas",
+   "url": "https://warcraft.wiki.gg/wiki/Forever_enchanting_formulas",
+   "revised": "2026-10-28",
+   "rows": [
+    [
+     "Runed Copper Rod",
+     1,
+     "trainer"
+    ],
+    [
+     "Dust to Motes",
+     1,
+     "trainer"
+    ],
+    [
+     "Novice's Practice Wand",
+     1,
+     "trainer"
+    ],
+    [
+     "Lesser Magic Wand",
+     10,
+     "trainer"
+    ],
+    [
+     "Enchant Chest - Inferior Stamina",
+     15,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Inferior Stamina",
+     20,
+     "?"
+    ],
+    [
+     "Enchanted Lute",
+     20,
+     "Quest"
+    ],
+    [
+     "Enchant Chest - Minor Intellect",
+     20,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Minor Absorption",
+     40,
+     "trainer"
+    ],
+    [
+     "Minor Wizard Oil",
+     45,
+     "vendor"
+    ],
+    [
+     "Enchant Cloak - Minor Resistance",
+     45,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Minor Stamina",
+     50,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Minor Spirit",
+     60,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Lesser Stamina",
+     60,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Minor Intellect",
+     70,
+     "Drop"
+    ],
+    [
+     "Enchant Cloak - Minor Protection",
+     70,
+     "trainer"
+    ],
+    [
+     "Greater Magic Wand",
+     70,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Minor Deflect",
+     80,
+     "?"
+    ],
+    [
+     "Enchant Bracer - Minor Agility",
+     80,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Minor Strength",
+     80,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Lesser Intellect",
+     80,
+     "Drop"
+    ],
+    [
+     "Enchant Bracer - Minor Healing Power",
+     90,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Minor Beastslayer",
+     90,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Minor Striking",
+     90,
+     "trainer"
+    ],
+    [
+     "Blackfathom Mana Oil",
+     100,
+     "?"
+    ],
+    [
+     "Enchant 2H Weapon - Lesser Intellect",
+     100,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Minor Impact",
+     100,
+     "trainer"
+    ],
+    [
+     "Runed Silver Rod",
+     100,
+     "trainer"
+    ],
+    [
+     "Enchant Shield - Minor Stamina",
+     105,
+     "trainer"
+    ],
+    [
+     "Enchant 2H Weapon - Lesser Spirit",
+     110,
+     "Drop"
+    ],
+    [
+     "Enchant Cloak - Minor Agility",
+     110,
+     "Drop"
+    ],
+    [
+     "Enchant Cloak - Lesser Protection",
+     115,
+     "trainer"
+    ],
+    [
+     "Enchant Shield - Lesser Protection",
+     115,
+     "Drop"
+    ],
+    [
+     "Scroll of Spatial Mending",
+     120,
+     "Drop"
+    ],
+    [
+     "Enchant Bracer - Lesser Spirit",
+     120,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Stamina",
+     120,
+     "trainer"
+    ],
+    [
+     "Enchant Boots - Minor Agility",
+     125,
+     "vendor"
+    ],
+    [
+     "Enchant Boots - Minor Stamina",
+     125,
+     "trainer"
+    ],
+    [
+     "Enchant Cloak - Lesser Fire Resistance",
+     125,
+     "trainer"
+    ],
+    [
+     "Magic Mushroom",
+     130,
+     "vendor"
+    ],
+    [
+     "Polished Driftwood Icon",
+     130,
+     "vendor"
+    ],
+    [
+     "Tenets of the Silver Hand",
+     130,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Lesser Stamina",
+     130,
+     "trainer"
+    ],
+    [
+     "Enchant Shield - Lesser Spirit",
+     130,
+     "trainer"
+    ],
+    [
+     "Enchant Cloak - Lesser Shadow Resistance",
+     135,
+     "Drop"
+    ],
+    [
+     "Arcane Salvager",
+     140,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Insight",
+     140,
+     "vendor"
+    ],
+    [
+     "Enchant Weapon - Recovery",
+     140,
+     "vendor"
+    ],
+    [
+     "Enchant Weapon - Revelation",
+     140,
+     "vendor"
+    ],
+    [
+     "Glimmering Staff",
+     140,
+     "vendor"
+    ],
+    [
+     "Orb of Mystic Insight",
+     140,
+     "vendor"
+    ],
+    [
+     "Orb of Souls",
+     140,
+     "vendor"
+    ],
+    [
+     "Soulstaff",
+     140,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Lesser Agility",
+     140,
+     "Quest"
+    ],
+    [
+     "Enchant Bracer - Lesser Strength",
+     140,
+     "vendor"
+    ],
+    [
+     "Enchant Chest - Lesser Absorption",
+     140,
+     "trainer"
+    ],
+    [
+     "Enchant Weapon - Lesser Striking",
+     140,
+     "trainer"
+    ],
+    [
+     "Enchant 2H Weapon - Lesser Impact",
+     145,
+     "trainer"
+    ],
+    [
+     "Enchant Chest - Intellect",
+     145,
+     "trainer"
+    ],
+    [
+     "Enchant Gloves - Fishing",
+     145,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Herbalism",
+     145,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Mining",
+     145,
+     "Drop"
+    ],
+    [
+     "Minor Mana Oil",
+     150,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Lesser Intellect",
+     150,
+     "trainer"
+    ],
+    [
+     "Enchant Chest - Minor Stats",
+     150,
+     "trainer"
+    ],
+    [
+     "Runed Golden Rod",
+     150,
+     "trainer"
+    ],
+    [
+     "Enchant Cloak - Defense",
+     155,
+     "trainer"
+    ],
+    [
+     "Enchant Shield - Lesser Stamina",
+     155,
+     "trainer"
+    ],
+    [
+     "Lesser Mystic Wand",
+     155,
+     "trainer"
+    ],
+    [
+     "Enchant Boots - Lesser Agility",
+     160,
+     "trainer"
+    ],
+    [
+     "Enchant Chest - Greater Stamina",
+     160,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Spirit",
+     165,
+     "trainer"
+    ],
+    [
+     "Enchant Boots - Lesser Stamina",
+     170,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Lesser Deflection",
+     170,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Stamina",
+     170,
+     "trainer"
+    ],
+    [
+     "Enchant Cloak - Fire Resistance",
+     175,
+     "trainer"
+    ],
+    [
+     "Enchant Weapon - Lesser Beastslayer",
+     175,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Lesser Elemental Slayer",
+     175,
+     "Drop"
+    ],
+    [
+     "Greater Mystic Wand",
+     175,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Strength",
+     180,
+     "trainer"
+    ],
+    [
+     "Enchant Shield - Spirit",
+     180,
+     "trainer"
+    ],
+    [
+     "Enchant Chest - Greater Intellect",
+     185,
+     "trainer"
+    ],
+    [
+     "Twisted Nether Wand",
+     185,
+     "?"
+    ],
+    [
+     "Enchant Boots - Lesser Spirit",
+     190,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Winter's Might",
+     190,
+     "Drop"
+    ],
+    [
+     "Enchant Bracer - Agility",
+     190,
+     "?"
+    ],
+    [
+     "Enchant Shield - Lesser Block",
+     195,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Striking",
+     195,
+     "trainer"
+    ],
+    [
+     "Lesser Wizard Oil",
+     200,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Impact",
+     200,
+     "trainer"
+    ],
+    [
+     "Enchant Chest - Lesser Stats",
+     200,
+     "trainer"
+    ],
+    [
+     "Enchant Gloves - Skinning",
+     200,
+     "Drop"
+    ],
+    [
+     "Runed Truesilver Rod",
+     200,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Lesser Healing Power",
+     205,
+     "Quest"
+    ],
+    [
+     "Enchant Cloak - Greater Defense",
+     205,
+     "trainer"
+    ],
+    [
+     "Enchant Cloak - Resistance",
+     205,
+     "trainer"
+    ],
+    [
+     "Enchant Necklace - Agility",
+     210,
+     "vendor"
+    ],
+    [
+     "Enchant Necklace - Deflection",
+     210,
+     "vendor"
+    ],
+    [
+     "Enchant Necklace - Healing Power",
+     210,
+     "vendor"
+    ],
+    [
+     "Enchant Necklace - Spell Power",
+     210,
+     "vendor"
+    ],
+    [
+     "Enchant Necklace - Strength",
+     210,
+     "vendor"
+    ],
+    [
+     "Talons of Wrath",
+     210,
+     "vendor"
+    ],
+    [
+     "Totem of Ancestral Protection",
+     210,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Lesser Agility",
+     210,
+     "?"
+    ],
+    [
+     "Enchant Bracer - Intellect",
+     210,
+     "trainer"
+    ],
+    [
+     "Enchant Gloves - Agility",
+     210,
+     "trainer"
+    ],
+    [
+     "Enchant Shield - Stamina",
+     210,
+     "Drop"
+    ],
+    [
+     "Dreambough Wand",
+     215,
+     "?"
+    ],
+    [
+     "Enchant Boots - Stamina",
+     215,
+     "trainer"
+    ],
+    [
+     "Enchant Gloves - Advanced Mining",
+     215,
+     "Drop"
+    ],
+    [
+     "Dreamstaff",
+     220,
+     "vendor"
+    ],
+    [
+     "Enchant Chest - Absorption",
+     220,
+     "vendor"
+    ],
+    [
+     "Radiant Staff",
+     220,
+     "vendor"
+    ],
+    [
+     "Truesilver Conduit",
+     220,
+     "vendor"
+    ],
+    [
+     "Twisting Essence Jar",
+     220,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Lesser Strength",
+     220,
+     "?"
+    ],
+    [
+     "Enchant Bracer - Greater Spirit",
+     220,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Superior Stamina",
+     220,
+     "trainer"
+    ],
+    [
+     "Enchant Weapon - Dismantle",
+     225,
+     "vendor"
+    ],
+    [
+     "Enchant Chest - Retricutioner",
+     225,
+     "vendor"
+    ],
+    [
+     "Sigil of Innovation",
+     225,
+     "vendor"
+    ],
+    [
+     "Enchant Boots - Minor Speed",
+     225,
+     "trainer"
+    ],
+    [
+     "Enchant Gloves - Advanced Herbalism",
+     225,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Strength",
+     225,
+     "trainer"
+    ],
+    [
+     "Enchant Chest - Superior Intellect",
+     230,
+     "trainer"
+    ],
+    [
+     "Enchant Shield - Greater Spirit",
+     230,
+     "trainer"
+    ],
+    [
+     "Enchant Weapon - Demonslaying",
+     230,
+     "Drop"
+    ],
+    [
+     "Enchant Boots - Agility",
+     235,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Deflection",
+     235,
+     "vendor"
+    ],
+    [
+     "Enchant Shield - Frost Resistance",
+     235,
+     "Drop"
+    ],
+    [
+     "Enchant 2H Weapon - Greater Impact",
+     240,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Greater Agility",
+     240,
+     "?"
+    ],
+    [
+     "Enchant Bracer - Greater Strength",
+     240,
+     "trainer"
+    ],
+    [
+     "Enchant Bracer - Greater Stamina",
+     245,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Stats",
+     245,
+     "trainer"
+    ],
+    [
+     "Enchant Weapon - Greater Striking",
+     245,
+     "trainer"
+    ],
+    [
+     "Lesser Eternal Wand",
+     245,
+     "?"
+    ],
+    [
+     "Sigil of Living Dreams",
+     250,
+     "?"
+    ],
+    [
+     "Enchanted Leather",
+     250,
+     "trainer"
+    ],
+    [
+     "Enchanted Thorium",
+     250,
+     "trainer"
+    ],
+    [
+     "Lesser Mana Oil",
+     250,
+     "vendor"
+    ],
+    [
+     "Enchant Gloves - Advanced Skinning",
+     250,
+     "?"
+    ],
+    [
+     "Enchant Gloves - Minor Haste",
+     250,
+     "trainer"
+    ],
+    [
+     "Enchant Gloves - Riding Skill",
+     250,
+     "Drop"
+    ],
+    [
+     "Enchant Bracer - Greater Intellect",
+     255,
+     "Drop"
+    ],
+    [
+     "Enchant Boots - Greater Stamina",
+     260,
+     "Drop"
+    ],
+    [
+     "Enchant Cloak - Greater Resistance",
+     265,
+     "Drop"
+    ],
+    [
+     "Enchant Shield - Greater Stamina",
+     265,
+     "vendor"
+    ],
+    [
+     "Enchant Weapon - Fiery Weapon",
+     265,
+     "Drop"
+    ],
+    [
+     "Smoking Heart of the Mountain",
+     265,
+     "Drop"
+    ],
+    [
+     "Enchant Bracer - Superior Spirit",
+     270,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Greater Agility",
+     270,
+     "Drop"
+    ],
+    [
+     "Conductive Shield Coating",
+     275,
+     "vendor"
+    ],
+    [
+     "Greater Eternal Wand",
+     275,
+     "?"
+    ],
+    [
+     "Wizard Oil",
+     275,
+     "vendor"
+    ],
+    [
+     "Enchant Boots - Spirit",
+     275,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Major Stamina",
+     275,
+     "vendor"
+    ],
+    [
+     "Brilliant Wand",
+     275,
+     "vendor"
+    ],
+    [
+     "Enchant Shield - Superior Spirit",
+     280,
+     "Drop"
+    ],
+    [
+     "Enchant 2H Weapon - Grand Arcanist",
+     280,
+     "?"
+    ],
+    [
+     "Enchant 2H Weapon - Grand Inquisitor",
+     280,
+     "?"
+    ],
+    [
+     "Enchant 2H Weapon - Grand Crusader",
+     280,
+     "?"
+    ],
+    [
+     "Enchant 2H Weapon - Grand Sorcerer",
+     280,
+     "?"
+    ],
+    [
+     "Dormant Heart of the Mountain",
+     285,
+     "?"
+    ],
+    [
+     "Frozen Heart of the Mountain",
+     285,
+     "?"
+    ],
+    [
+     "Molten Heart of the Mountain",
+     285,
+     "?"
+    ],
+    [
+     "Enchant Cloak - Superior Defense",
+     285,
+     "vendor"
+    ],
+    [
+     "Enchant Weapon - Icy Chill",
+     285,
+     "Drop"
+    ],
+    [
+     "Enchant 2H Weapon - Strength",
+     290,
+     "?"
+    ],
+    [
+     "Sigil of Flowing Waters",
+     290,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Agility",
+     290,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Mana Regeneration",
+     290,
+     "vendor"
+    ],
+    [
+     "Enchant Chest - Major Intellect",
+     290,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Agility",
+     290,
+     "vendor"
+    ],
+    [
+     "Enchant Weapon - Strength",
+     290,
+     "vendor"
+    ],
+    [
+     "Runed Arcanite Rod",
+     290,
+     "vendor"
+    ],
+    [
+     "Enchant Gloves - Lotus Claw",
+     290,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Superior Impact",
+     295,
+     "Drop"
+    ],
+    [
+     "Enchant Boots - Greater Agility",
+     295,
+     "Drop"
+    ],
+    [
+     "Enchant Bracer - Superior Agility",
+     295,
+     ""
+    ],
+    [
+     "Enchant Bracer - Superior Strength",
+     295,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves- Greater Strength",
+     295,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Unholy Weapon",
+     295,
+     "Drop"
+    ],
+    [
+     "Arcane Forge",
+     300,
+     ""
+    ],
+    [
+     "Idol of Swiftness",
+     300,
+     ""
+    ],
+    [
+     "Idol of the Ursine Twins",
+     300,
+     ""
+    ],
+    [
+     "Libram of Infusion",
+     300,
+     ""
+    ],
+    [
+     "Steadfast Libram",
+     300,
+     ""
+    ],
+    [
+     "Torch of Light",
+     300,
+     ""
+    ],
+    [
+     "Totem of Urgency",
+     300,
+     ""
+    ],
+    [
+     "Brilliant Mana Oil",
+     300,
+     "vendor"
+    ],
+    [
+     "Brilliant Wizard Oil",
+     300,
+     "vendor"
+    ],
+    [
+     "Magnificant Trollshine",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Major Intellect",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant 2H Weapon - Major Spirit",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant 2H Weapon - Mighty Healing Power",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Might Spell Power",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant 2H Weapon - Spellblasting",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Greater Spellpower",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Healing Power",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Superior Deflection",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Superior Intellect",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Superior Stamina",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Chest - Greater Stats",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Cloak - Agility",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Cloak - Dodge",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Cloak - Greater Fire Resistance",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Cloak - Greater Nature Resistance",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Cloak - Subtlety",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Arcane Power",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Gloves - Fire Power",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Frost Power",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Holy Power",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Gloves - Natural Power",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Gloves - Shadow Power",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Superior Agility",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Gloves - Superior Strength",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Gloves - Threat",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Off-Hand - Excellent Spirit",
+     300,
+     "?"
+    ],
+    [
+     "Enchant Off-Hand - Superior Intellect",
+     300,
+     "?"
+    ],
+    [
+     "Enchant Off-Hand - Wisdom",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Shield - Critical Strike",
+     300,
+     "?"
+    ],
+    [
+     "Enchant Shield - Excellent Stamina",
+     300,
+     "?"
+    ],
+    [
+     "Enchant Shield - Law of Nature",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Weapon - Crusader",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Lifestealing",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Mighty Intellect",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Weapon - Mighty Spirit",
+     300,
+     "?"
+    ],
+    [
+     "Enchant Weapon - Spell Power",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchant Weapon - Superior Striking",
+     300,
+     "Drop"
+    ],
+    [
+     "Enchanted Repellent",
+     300,
+     "vendor"
+    ],
+    [
+     "Idol of the Dream",
+     300,
+     "vendor"
+    ],
+    [
+     "Libram of Holy Alacrity",
+     300,
+     "vendor"
+    ],
+    [
+     "Scroll: Wrath of the Swarm",
+     300,
+     "Drop"
+    ],
+    [
+     "Totem of Thunder",
+     300,
+     "vendor"
+    ],
+    [
+     "Enchant Bracer - Agility",
+     320,
+     "?"
+    ],
+    [
+     "Enchant Bracer - Spell Power",
+     320,
+     "?"
+    ],
+    [
+     "Enchant Chest - Living Stats",
+     320,
+     "?"
+    ],
+    [
+     "Enchanted Mushroom",
+     320,
+     "?"
+    ],
+    [
+     "Enchanted Prayer Tome",
+     320,
+     "?"
+    ],
+    [
+     "Enchanted Stopwatch",
+     320,
+     "?"
+    ],
+    [
+     "Enchanted Totem",
+     320,
+     "?"
+    ],
+    [
+     "Idol of Feline Ferocity",
+     320,
+     "?"
+    ],
+    [
+     "Idol of Sidereal Wrath",
+     320,
+     "?"
+    ],
+    [
+     "Idol of Ursin Power",
+     320,
+     "?"
+    ],
+    [
+     "Libram of Righteousness",
+     320,
+     "?"
+    ],
+    [
+     "Libram of Sanctity",
+     320,
+     "?"
+    ],
+    [
+     "Libram of the Exorcist",
+     320,
+     "?"
+    ],
+    [
+     "Lodestone of Retaliation",
+     320,
+     "?"
+    ],
+    [
+     "Ruby-Encrusted Broach",
+     320,
+     "?"
+    ],
+    [
+     "Speedstone",
+     320,
+     "?"
+    ],
+    [
+     "Tear of the Dreamer",
+     320,
+     "?"
+    ],
+    [
+     "Totem of Flowing Magma",
+     320,
+     "?"
+    ],
+    [
+     "Totem of Pyroclastic Thunder",
+     320,
+     "?"
+    ],
+    [
+     "Totem of Thunderous Strikes",
+     320,
+     "?"
+    ]
+   ]
+  }
+ },
+ "items": {
+  "159": {
+   "n": "Refreshing Spring Water"
+  },
+  "1179": {
+   "n": "Ice Cold Milk"
+  },
+  "2320": {
+   "n": "Coarse Thread"
+  },
+  "2321": {
+   "n": "Fine Thread"
+  },
+  "2324": {
+   "n": "Bleach"
+  },
+  "2325": {
+   "n": "Black Dye"
+  },
+  "2604": {
+   "n": "Red Dye"
+  },
+  "2605": {
+   "n": "Green Dye"
+  },
+  "2678": {
+   "n": "Mild Spices"
+  },
+  "2692": {
+   "n": "Hot Spices"
+  },
+  "2880": {
+   "n": "Weak Flux"
+  },
+  "3371": {
+   "n": "Empty Vial"
+  },
+  "3372": {
+   "n": "Leaded Vial"
+  },
+  "3466": {
+   "n": "Strong Flux"
+  },
+  "3713": {
+   "n": "Soothing Spices"
+  },
+  "4291": {
+   "n": "Silken Thread"
+  },
+  "4340": {
+   "n": "Gray Dye"
+  },
+  "4341": {
+   "n": "Yellow Dye"
+  },
+  "4342": {
+   "n": "Purple Dye"
+  },
+  "4399": {
+   "n": "Wooden Stock"
+  },
+  "4400": {
+   "n": "Heavy Stock"
+  },
+  "4470": {
+   "n": "Simple Wood"
+  },
+  "6260": {
+   "n": "Blue Dye"
+  },
+  "6261": {
+   "n": "Orange Dye"
+  },
+  "6530": {
+   "n": "Nightcrawlers"
+  },
+  "7191": {
+   "n": "Fused Wiring"
+  },
+  "8343": {
+   "n": "Heavy Silken Thread"
+  },
+  "8925": {
+   "n": "Crystal Vial"
+  },
+  "10284": {
+   "n": "Simple Flour"
+  },
+  "10290": {
+   "n": "Pink Dye"
+  },
+  "10647": {
+   "n": "Engineer's Ink"
+  },
+  "10648": {
+   "n": "Blank Parchment"
+  },
+  "11291": {
+   "n": "Star Wood"
+  },
+  "14341": {
+   "n": "Rune Thread"
+  },
+  "16583": {
+   "n": "Demonic Figurine"
+  },
+  "17034": {
+   "n": "Maple Seed",
+   "limited": true
+  },
+  "17035": {
+   "n": "Stranglethorn Seed",
+   "limited": true
+  }
+ },
+ "itemsAsked": 141
+}

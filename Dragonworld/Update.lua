@@ -215,24 +215,70 @@ local shownFor -- the version the window was last shown for in this session
 -- says to type /reload afterwards.
 --
 -- The main window's notice about a new guild (MainWindow.lua) reloads the
--- same way, with a secure button of its own.
+-- same way, with a secure button of its own, and so does each line of the
+-- list under "Switch" there.
+--
+-- The game does not let a secure frame be anchored to a text or a texture,
+-- nor to a frame whose own place follows one: SetAllPoints then throws
+-- "Cannot anchor protected frames to regions" (seen in the game for the lines
+-- under "Switch", which hang under a button that follows the subtitle). The
+-- secure button is then put where the button under it is by the numbers,
+-- counted from the corner of the screen. It does not follow that button
+-- afterwards, so such a button must stay where it is while it is covered.
 local reloadCovers = {} -- one per secure button: { Place = function, Release = function }
+
+local function PlainNumber(value)
+    return type(value) == "number" and not DW.IsSecret(value)
+end
+
+-- Puts the secure button over `gold` by the numbers. True if it could.
+local function PlaceByNumbers(secure, gold)
+    local left, bottom, width, height = gold:GetLeft(), gold:GetBottom(), gold:GetWidth(), gold:GetHeight()
+    local scale, own = gold:GetEffectiveScale(), secure:GetEffectiveScale()
+    if not (PlainNumber(left) and PlainNumber(bottom) and PlainNumber(width) and PlainNumber(height)
+        and PlainNumber(scale) and PlainNumber(own)) or own <= 0 or width <= 0 or height <= 0 then
+        return false
+    end
+    -- From the button's own scale to the secure button's (the screen's).
+    local factor = scale / own
+    secure:ClearAllPoints()
+    secure:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * factor, bottom * factor)
+    secure:SetSize(width * factor, height * factor)
+    return true
+end
 
 -- Makes a secure "/reload" button with the global name `name`, for a gold
 -- button (DW.CreateButton) in a window of the given strata. target() gives
 -- the gold button it should lie over right now, or nil when it should be
 -- away. Returns the function that puts it there or takes it away: call it
 -- every time target() may answer something else. It does nothing in combat.
-function DW.CreateReloadCover(name, strata, target)
+-- before(button), when given, runs first on a click, with the button the
+-- secure one lies over: for what must be saved before the reload (the place
+-- chosen under "Switch"). It runs for the press and for the release, since
+-- the game acts on one of them, so it must not matter that it runs twice,
+-- and it must leave the screen alone: the click is still under way.
+-- after(button) runs when the game is done with the press or the release: it
+-- is reached only when the reload did not happen there.
+-- Both run from two of the button's scripts each (the press and release of
+-- the mouse, and before and after the click), so that it does not matter
+-- which of them the game runs first, or leaves out.
+-- note(what), when given, is told what happens to the secure button
+-- ("enter", "down", "pre-down", "post-down", "up", "pre-up", "post-up"): a
+-- record for finding out what a click did.
+function DW.CreateReloadCover(name, strata, target, before, after, note)
     local cover = {}
     local secure -- made the first time it is needed
     local gold   -- the button it lies over
+    local placed -- the button it has been put over, while it is there
+    local tries = 0 -- times in a row it could not be placed by the numbers
 
     function cover.Release()
         if secure then
             secure:Hide()
             secure:ClearAllPoints()
         end
+        placed = nil
+        tries = 0
     end
 
     function cover.Place()
@@ -244,6 +290,9 @@ function DW.CreateReloadCover(name, strata, target)
             cover.Release()
             return
         end
+        if placed == gold then
+            return -- it is there already; a click on it may be under way
+        end
         if not secure then
             secure = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
             -- Both down and up: the game acts on one of them, depending on the
@@ -251,8 +300,40 @@ function DW.CreateReloadCover(name, strata, target)
             secure:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
             secure:SetAttribute("type", "macro")
             secure:SetAttribute("macrotext", "/reload")
+            local function Note(what)
+                if note then
+                    pcall(note, what)
+                end
+            end
+            local function Run(what)
+                local ok, problem = pcall(what, gold)
+                if not ok then
+                    DW.PrintError(L.ERROR, problem)
+                end
+            end
+            if before then
+                secure:SetScript("PreClick", function(_, _, down)
+                    Note(down and "pre-down" or "pre-up")
+                    Run(before)
+                end)
+                secure:HookScript("OnMouseDown", function()
+                    Note("down")
+                    Run(before)
+                end)
+            end
+            if after then
+                secure:SetScript("PostClick", function(_, _, down)
+                    Note(down and "post-down" or "post-up")
+                    Run(after)
+                end)
+                secure:HookScript("OnMouseUp", function()
+                    Note("up")
+                    Run(after)
+                end)
+            end
             -- The gold button underneath lights up as usual.
             secure:SetScript("OnEnter", function()
+                Note("enter")
                 if gold then
                     gold:SetHovered(true)
                 end
@@ -266,8 +347,31 @@ function DW.CreateReloadCover(name, strata, target)
         secure:SetFrameStrata(strata)
         secure:SetFrameLevel(gold:GetFrameLevel() + 5)
         secure:ClearAllPoints()
-        secure:SetAllPoints(gold)
+        -- Anchored to the button, so it follows it; or, where the game will
+        -- not have that (see the top of this part), by the numbers.
+        if not pcall(secure.SetAllPoints, secure, gold) then
+            local ok, done = pcall(PlaceByNumbers, secure, gold)
+            if note then
+                pcall(note, ok and done and "numbers" or "unplaced")
+            end
+            if not (ok and done) then
+                -- No place for it: away, and the click reaches the button itself.
+                secure:Hide()
+                secure:ClearAllPoints()
+                placed = nil
+                -- A button that was shown this very moment has no place on
+                -- the screen yet (seen in the game: GetLeft gave nothing the
+                -- first time a list was opened). A little later it has.
+                tries = tries + 1
+                if tries <= 3 and C_Timer and C_Timer.After then
+                    C_Timer.After(0.05, cover.Place)
+                end
+                return
+            end
+        end
         secure:Show()
+        placed = gold
+        tries = 0
     end
 
     reloadCovers[#reloadCovers + 1] = cover

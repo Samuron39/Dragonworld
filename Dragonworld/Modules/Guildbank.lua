@@ -16,6 +16,9 @@
 --   * None of this happens for a character that is not a member (DW.IsMember:
 --     no guild, or a guild whose data waits for a /reload). What is kept
 --     belongs to the guild it was read in (Core.lua, "Membership and places").
+--   * Nor for a character that represents a community (the module is
+--     guildOnly): a community has no bank, and the bank of a real guild the
+--     character is also in must not end up in the community's data.
 --
 -- Who gets to see which tabs (guild rank):
 --   * A tab is only shown to ranks that can see it in the game. The game only
@@ -166,6 +169,11 @@ end
 
 -- The rank of the character you are playing: 0 is guild master, higher numbers are lower rank.
 local function MyRank()
+    -- A community has no bank: the rank in a real guild the character is
+    -- also in says nothing here.
+    if DW.IsCommunity() then
+        return nil
+    end
     if GetGuildInfo then
         local _, _, rankIndex = GetGuildInfo("player")
         rankIndex = Plain(rankIndex)
@@ -283,7 +291,14 @@ local QueueRefresh
 
 -- Sharing -----------------------------------------------------------------------
 
-local Send = DW.CreateSender(PREFIX)
+local SendToGuild = DW.CreateSender(PREFIX)
+
+-- Nothing about a bank goes out where the module is not in use (a community).
+local function Send(message)
+    if DW.CanUseModule(MODULE_ID) then
+        SendToGuild(message)
+    end
+end
 
 local function SendTab(tab)
     local data = db.tabs[tab]
@@ -509,6 +524,9 @@ local function Complete(key, entry)
 end
 
 local function OnMessage(text, sender)
+    if not DW.CanUseModule(MODULE_ID) then
+        return
+    end
     local fields = {}
     for field in (text .. SEP):gmatch("(.-)" .. SEP) do
         fields[#fields + 1] = field
@@ -757,7 +775,7 @@ end
 
 -- Reads all the tabs we trust, and the money, and shares what is new.
 local function Scan()
-    if not visit or not DW.IsMember() or not (GetGuildBankItemLink and GetGuildBankItemInfo) then
+    if not visit or not DW.CanUseModule(MODULE_ID) or not (GetGuildBankItemLink and GetGuildBankItemInfo) then
         return
     end
     local now, me = Now(), MyName()
@@ -1315,7 +1333,7 @@ local function PlanHello()
         return
     end
     C_Timer.After(HELLO_DELAY, function()
-        if not helloSent and DW.IsMember() then
+        if not helloSent and DW.CanUseModule(MODULE_ID) then
             helloSent = true
             SendVersions()
         end
@@ -1327,7 +1345,9 @@ local GUILD_BANKER = (Enum and Enum.PlayerInteractionType and Enum.PlayerInterac
 local frame = CreateFrame("Frame")
 
 frame:SetScript("OnEvent", function(self, event, arg)
-    if not DW.IsMember() then
+    -- Not for a non-member, and not in a community: the bank the character
+    -- stands at is then a real guild's, which is not the place in use.
+    if not DW.CanUseModule(MODULE_ID) then
         return
     end
     if event == "GUILDBANKFRAME_OPENED" then
@@ -1438,6 +1458,8 @@ DW.RegisterModule({
     titleKey = "GB_TITLE",
     notesKey = "GB_NOTES",
     icon = "Interface\\Icons\\INV_Misc_Coin_02",
+    guildOnly = true, -- a community has no bank
+    under = "bank", -- in the menu its chip lies under that tab's (MainWindow.lua)
 
     OnLoad = function(self, saved)
         if type(saved.tabs) ~= "table" then
@@ -1489,6 +1511,9 @@ DW.RegisterHomeSection({
         return type(money) == "table" and money.amount or nil
     end,
     Lines = function(ctx)
+        if not DW.CanUseModule(MODULE_ID) then
+            return {}
+        end
         local money = db.money
         if not ctx.since or type(money) ~= "table" or type(money.amount) ~= "number" or (money.time or 0) <= ctx.since then
             return {}

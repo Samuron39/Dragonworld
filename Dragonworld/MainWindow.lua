@@ -117,13 +117,17 @@ function DW.CreateChip(parent, width, height, icon)
     chip.label:SetJustifyH("LEFT")
     chip.label:SetWordWrap(false)
 
-    chip:SetScript("OnEnter", function(self)
-        self.hovered = true
+    -- Lit as under the mouse: also for what lies over the chip and takes the
+    -- mouse (the secure reload button, Update.lua).
+    function chip:SetHovered(isHovered)
+        self.hovered = isHovered and true or false
         PaintChip(self)
+    end
+    chip:SetScript("OnEnter", function(self)
+        self:SetHovered(true)
     end)
     chip:SetScript("OnLeave", function(self)
-        self.hovered = false
-        PaintChip(self)
+        self:SetHovered(false)
     end)
 
     function chip:SetSelected(isSelected)
@@ -290,13 +294,16 @@ end
 
 -- The order before the player has chosen (chosen by the guild leader).
 local DEFAULT_TAB_ORDER = {
-    "home", "roster", "guildchat", "dungeons", "tactics", "quest", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag",
+    "home", "roster", "guildchat", "dungeons", "tactics", "quest", "bank", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag",
 }
 
 -- The modules that have a tab, in the chosen order (or the default order).
 -- A module that is missing from the player's saved order (e.g. because it is
 -- new) gets its place from the default order: right after the one that comes
 -- before it there. Modules that are not in the default order come last.
+-- A new tab that a tab from the saved order now lies under (Bank, with Guild
+-- Bank under it) takes that tab's place, so the two stay where the player
+-- had put the one.
 local function OrderedModuleIDs()
     local list, used = {}, {}
     local saved = type(DragonworldDB) == "table" and DragonworldDB.tabOrder
@@ -313,11 +320,17 @@ local function OrderedModuleIDs()
     for index, id in ipairs(DEFAULT_TAB_ORDER) do
         local module = DW.modules[id]
         if module and module.CreatePanel and not used[id] then
-            -- After the nearest one before it in the default order that is included.
-            local at = 1
+            -- Where the first tab that lies under it is, if one is included.
+            local at
+            for position, listed in ipairs(list) do
+                if not at and DW.TabParent(listed) == id then
+                    at = position
+                end
+            end
+            -- Otherwise after the nearest one before it in the default order that is included.
             for back = index - 1, 1, -1 do
                 local before = DEFAULT_TAB_ORDER[back]
-                if used[before] then
+                if not at and used[before] then
                     for position, listed in ipairs(list) do
                         if listed == before then
                             at = position + 1
@@ -326,7 +339,7 @@ local function OrderedModuleIDs()
                     break
                 end
             end
-            table.insert(list, at, id)
+            table.insert(list, at or 1, id)
             used[id] = true
         end
     end
@@ -339,15 +352,97 @@ local function OrderedModuleIDs()
     return list
 end
 
--- Lays out the tabs on the left edge in the chosen order. If there are too many
--- to fit above Settings, they move a little closer together.
+-- The folder -------------------------------------------------------------------
+
+-- The small tools (bags, keybinds) lie in a folder in the menu, "Extras", so
+-- the list of tabs is shorter: one chip that opens and closes, with its tabs
+-- under it, a little to the right. Which tabs lie in it is the player's
+-- choice (a box per tab in the list under Settings).
+--
+-- Saved (for the account, like the order of the tabs):
+--   DragonworldDB.folder[id]   true or false: what the player put in or took out
+--   DragonworldDB.folderOpen   true while the folder is open
+local FOLDER_DEFAULT = { ryddesekk = true, keybinds = true }
+local FOLDER_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
+local FOLDER_INDENT = 14
+local folderChip -- made with the window
+
+-- A tab may also lie under another tab (the module's "under": Materials lies
+-- under Professions, Guild Bank under Bank). Its chip is shown only while that tab or the tab
+-- itself is open, right below it and a little to the right, so the menu is
+-- one chip shorter the rest of the time; until then that tab's chip has a
+-- small "+". It follows that tab everywhere, into the folder and in the
+-- order, so it has no line of its own in the list under Settings.
+
+-- The tab this one lies under, or nothing.
+function DW.TabParent(id)
+    local module = DW.modules[id]
+    local parent = module and type(module.under) == "string" and module.under ~= id and DW.modules[module.under]
+    if parent and parent.CreatePanel and not parent.under then
+        return parent.id
+    end
+end
+
+-- The small "+" on a tab whose own tabs are not showing.
+local function MarkMore(chip, on)
+    if on and not chip.more then
+        chip.more = chip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        chip.more:SetPoint("RIGHT", -12, 0)
+        chip.more:SetText("+")
+    end
+    if chip.more then
+        chip.more:SetShown(on)
+        chip.label:SetPoint("RIGHT", on and -30 or -12, 0)
+    end
+end
+
+-- Does the tab lie in the folder?
+function DW.InFolder(id)
+    local chosen
+    if type(DragonworldDB) == "table" and type(DragonworldDB.folder) == "table" then
+        chosen = DragonworldDB.folder[id]
+    end
+    if chosen ~= nil then
+        return chosen == true
+    end
+    return FOLDER_DEFAULT[id] == true
+end
+
+function DW.IsFolderOpen()
+    return type(DragonworldDB) == "table" and DragonworldDB.folderOpen == true
+end
+
+-- The usable tabs that lie in the folder, in the chosen order, without those
+-- that lie under another tab (under: [chip] = that tab). With fewer than two
+-- there is no folder: one chip for one tab makes nothing shorter.
+local function FolderChips(under)
+    local inside = {}
+    for _, chip in ipairs(moduleChips) do
+        if DW.CanUseModule(chip.id) and DW.InFolder(chip.id) and not under[chip] then
+            inside[#inside + 1] = chip
+        end
+    end
+    if #inside < 2 then
+        return {}
+    end
+    return inside
+end
+
+-- Lays out the tabs on the left edge in the chosen order, the folder last,
+-- with its tabs under it while it is open. A tab that lies under another one
+-- comes right below it while one of the two is open. If there are too many
+-- chips to fit above Settings, they move a little closer together.
 -- A character that is not a member (no guild, or a guild whose data waits for
 -- a /reload) gets only the personal tabs (Core.lua).
 -- The compact view has no tabs at all.
 local function LayoutChips()
+    local folder = folderChip
     if compact then
         for _, chip in ipairs(moduleChips) do
             chip:Hide()
+        end
+        if folder then
+            folder:Hide()
         end
         return
     end
@@ -358,21 +453,83 @@ local function LayoutChips()
     table.sort(moduleChips, function(a, b)
         return (position[a.id] or 999) < (position[b.id] or 999)
     end)
-    local shown = {}
+    -- The tabs that lie under another one. Where this character may not use
+    -- that one, the tab is laid out like any other.
+    local under, childrenOf = {}, {}
     for _, chip in ipairs(moduleChips) do
-        local usable = DW.CanUseModule(chip.id)
-        chip:SetShown(usable)
-        if usable then
-            shown[#shown + 1] = chip
+        local parent = DW.CanUseModule(chip.id) and DW.TabParent(chip.id)
+        if parent and DW.CanUseModule(parent) then
+            under[chip] = parent
+            childrenOf[parent] = childrenOf[parent] or {}
+            table.insert(childrenOf[parent], chip)
         end
+    end
+    local inside = folder and FolderChips(under) or {}
+    local inFolder = {}
+    for _, chip in ipairs(inside) do
+        inFolder[chip] = true
+    end
+    local open = DW.IsFolderOpen()
+    local shown, depth = {}, {}
+    -- Is this tab, or one that lies under it, the one that is open?
+    local function HoldsSelected(chip)
+        local holds = chip.id == selected
+        for _, child in ipairs(childrenOf[chip.id] or {}) do
+            holds = holds or child.id == selected
+        end
+        return holds
+    end
+    -- A chip, and below it the tabs that lie under it while one of them is open.
+    local function Add(chip, level)
+        shown[#shown + 1] = chip
+        depth[chip] = level
+        local children = childrenOf[chip.id]
+        local expanded = children ~= nil and HoldsSelected(chip)
+        if expanded then
+            for _, child in ipairs(children) do
+                shown[#shown + 1] = child
+                depth[child] = level + 1
+            end
+        end
+        MarkMore(chip, children ~= nil and not expanded)
+    end
+    for _, chip in ipairs(moduleChips) do
+        if DW.CanUseModule(chip.id) and not inFolder[chip] and not under[chip] then
+            Add(chip, 0)
+        end
+    end
+    if folder then
+        folder:SetShown(#inside > 0)
+        if #inside > 0 then
+            shown[#shown + 1] = folder
+            folder.label:SetText(("%s (%d)"):format(L.FOLDER_TITLE, #inside))
+            folder.state:SetText(open and "-" or "+")
+            -- Closed, it stands for the tab that is open inside it.
+            local selectedInside = false
+            for _, chip in ipairs(inside) do
+                selectedInside = selectedInside or HoldsSelected(chip)
+                if open then
+                    Add(chip, 1)
+                end
+            end
+            folder:SetSelected(selectedInside and not open)
+        end
+    end
+    local visible = {}
+    for _, chip in ipairs(shown) do
+        visible[chip] = true
+    end
+    for _, chip in ipairs(moduleChips) do
+        chip:SetShown(visible[chip] == true)
     end
     local room = BODY_HEIGHT - CHIP_HEIGHT - CHIP_GAP
     local step = math.min(CHIP_HEIGHT + CHIP_GAP, math.floor(room / math.max(1, #shown)))
     local height = math.min(CHIP_HEIGHT, step - 2)
     for index, chip in ipairs(shown) do
+        local indent = (depth[chip] or 0) * FOLDER_INDENT
         chip:ClearAllPoints()
-        chip:SetPoint("TOPLEFT", 0, -(index - 1) * step)
-        chip:SetHeight(height)
+        chip:SetPoint("TOPLEFT", indent, -(index - 1) * step)
+        chip:SetSize(SIDEBAR_WIDTH - indent, height)
         -- The icon was sized for the full height: keep it inside the border.
         if chip.icon then
             local size = math.max(8, math.min(CHIP_HEIGHT - 14, height - 10))
@@ -381,28 +538,141 @@ local function LayoutChips()
     end
 end
 
--- Moves a module one step up (step = -1) or down (step = 1) and remembers it.
--- Returns true if it was moved.
-function DW.MoveModule(id, step)
-    local list = OrderedModuleIDs()
+-- Opens or closes the folder, and remembers it.
+function DW.ToggleFolder()
+    if type(DragonworldDB) ~= "table" then
+        return
+    end
+    DragonworldDB.folderOpen = (not DW.IsFolderOpen()) or nil
+    LayoutChips()
+end
+
+-- Puts a tab in the folder, or takes it out (the box under Settings).
+function DW.SetInFolder(id, on)
+    if type(DragonworldDB) ~= "table" or not DW.modules[id] then
+        return
+    end
+    if type(DragonworldDB.folder) ~= "table" then
+        DragonworldDB.folder = {}
+    end
+    DragonworldDB.folder[id] = on and true or false
+    LayoutChips()
+    if panels[SETTINGS] then
+        panels[SETTINGS]:Refresh()
+    end
+end
+
+-- The tabs that have a line in the list under Settings, in order: all but
+-- those that lie under another tab, which follow it.
+local function ListedModuleIDs()
+    local list = {}
+    for _, id in ipairs(OrderedModuleIDs()) do
+        if not DW.TabParent(id) then
+            list[#list + 1] = id
+        end
+    end
+    return list
+end
+
+-- Is there a folder in the menu? At least two tabs this character can use
+-- lie in it (see FolderChips).
+local function HasFolder()
+    local count = 0
+    for _, id in ipairs(ListedModuleIDs()) do
+        if DW.InFolder(id) and DW.CanUseModule(id) then
+            count = count + 1
+        end
+    end
+    return count >= 2
+end
+
+-- The lines of the list under Settings, top to bottom, as the menu has them:
+-- the tabs in their order, each with the tabs that lie under it right below
+-- it, and last the folder with the tabs that lie in it. Each line is
+-- { id, level (how far in it stands), child = true for a tab that lies under
+-- another one }; the folder's own line is { folder = true, level = 0 }.
+local function OrderLines()
+    local listed, all, folder = ListedModuleIDs(), OrderedModuleIDs(), HasFolder()
+    local lines = {}
+    local function Add(id, level)
+        lines[#lines + 1] = { id = id, level = level }
+        for _, child in ipairs(all) do
+            if DW.TabParent(child) == id then
+                lines[#lines + 1] = { id = child, level = level + 1, child = true }
+            end
+        end
+    end
+    for _, id in ipairs(listed) do
+        if not (folder and DW.InFolder(id)) then
+            Add(id, 0)
+        end
+    end
+    if folder then
+        lines[#lines + 1] = { folder = true, level = 0 }
+        for _, id in ipairs(listed) do
+            if DW.InFolder(id) then
+                Add(id, 1)
+            end
+        end
+    end
+    return lines
+end
+
+-- The tab a tab changes places with when it moves one step up (step = -1) or
+-- down (step = 1): the nearest one that way in the same part of the menu
+-- (the folder, or outside it), so every step is one that shows. Nothing when
+-- it is first or last there, or lies under another tab (it follows that one).
+-- Also returns the list it was found in, and the tab's place in it.
+local function MoveTarget(id, step)
+    local list, folder = ListedModuleIDs(), HasFolder()
+    local function InFolder(tab)
+        return folder and DW.InFolder(tab) or false
+    end
     for index, current in ipairs(list) do
         if current == id then
             local other = index + step
-            if other < 1 or other > #list then
-                return false
+            while list[other] and InFolder(list[other]) ~= InFolder(id) do
+                other = other + step
             end
-            list[index], list[other] = list[other], list[index]
-            if type(DragonworldDB) == "table" then
-                DragonworldDB.tabOrder = list
-            end
-            LayoutChips()
-            if panels[SETTINGS] then
-                panels[SETTINGS]:Refresh()
-            end
-            return true
+            return list[other], list, index
         end
     end
-    return false
+    return nil
+end
+
+-- Moves a module one step up (step = -1) or down (step = 1) and remembers it.
+-- Returns true if it was moved.
+function DW.MoveModule(id, step)
+    local neighbour, list, index = MoveTarget(id, step)
+    if not neighbour then
+        return false
+    end
+    -- Out of its place, and in again on the far side of the other one.
+    table.remove(list, index)
+    for position, listed in ipairs(list) do
+        if listed == neighbour then
+            table.insert(list, step > 0 and position + 1 or position, id)
+            break
+        end
+    end
+    -- A tab that lies under another one goes right after it.
+    local all, order = OrderedModuleIDs(), {}
+    for _, listed in ipairs(list) do
+        order[#order + 1] = listed
+        for _, child in ipairs(all) do
+            if DW.TabParent(child) == listed then
+                order[#order + 1] = child
+            end
+        end
+    end
+    if type(DragonworldDB) == "table" then
+        DragonworldDB.tabOrder = order
+    end
+    LayoutChips()
+    if panels[SETTINGS] then
+        panels[SETTINGS]:Refresh()
+    end
+    return true
 end
 
 -- A small arrow button (up or down) with the game's own arrow images.
@@ -421,6 +691,7 @@ end
 -- version on the left, the order of the tabs on the right.
 local RIGHT_COLUMN, RIGHT_WIDTH = 330, 266
 local ORDER_TOP, ORDER_ROW = -136, 24
+local ORDER_INDENT = 16 -- how far in a line stands for each step down in the menu
 local SETTINGS_SCROLL_TOP, SETTINGS_LEFT_WIDTH = -118, 296 -- the scrolling part of the left column
 
 -- The height of a line in the list of tabs: smaller when there are many
@@ -439,9 +710,11 @@ local function PlaceOrderRow(row, index, rowH)
     size = math.min(22, rowH - 2)
     row.up:SetSize(size, size)
     row.down:SetSize(size, size)
+    row.folder:SetSize(size, size)
 end
 
--- One line in the list of tabs: icon, name, and arrow up and down.
+-- One line in the list of tabs: icon, name, a box for "in the folder", and
+-- arrow up and down.
 local function GetOrderRow(panel, index, rowH)
     local row = panel.orderRows[index]
     if row then
@@ -465,9 +738,25 @@ local function GetOrderRow(panel, index, rowH)
         DW.MoveModule(row.id, -1)
     end)
 
+    -- Ticked: the tab lies in the folder in the menu.
+    row.folder = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+    row.folder:SetPoint("RIGHT", row.up, "LEFT", -6, 0)
+    row.folder:SetScript("OnClick", function(self)
+        DW.SetInFolder(row.id, self:GetChecked() and true or false)
+    end)
+    row.folder:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:AddLine(L.FOLDER_TITLE)
+        GameTooltip:AddLine(L.FOLDER_CHECK_TIP:format(L.FOLDER_TITLE), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row.folder:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-    row.name:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
+    row.name:SetPoint("RIGHT", row.folder, "LEFT", -6, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
 
@@ -493,10 +782,15 @@ end
 -- The flashing choices (Alerts.lua): one box for everything, and with withKinds
 -- one box per thing it can flash for, with the color as a small square. Used
 -- both under Settings and in the first-time setup.
+--
+-- A choice whose text is too long for the parent (in the narrow column under
+-- Settings: "Someone in your zone has the same quest") goes on two lines, and
+-- its row gets taller. group.extra is how much taller the choices then are
+-- than #group.kinds * KIND_ROW, so the caller can move what is below them.
 local KIND_ROW = 22 -- the distance between the choices for what it flashes for
 
 local function CreateBlinkChoices(parent, x, y, withKinds)
-    local group = { kinds = {} }
+    local group = { kinds = {}, extra = 0 }
 
     group.main = CreateCheck(parent, x, y, function(self)
         DW.SetBlinkOn(self:GetChecked() and true or false)
@@ -516,12 +810,13 @@ local function CreateBlinkChoices(parent, x, y, withKinds)
             check.swatch:SetColorTexture(color[1], color[2], color[3], 1)
             check.label:ClearAllPoints()
             check.label:SetPoint("LEFT", check.swatch, "RIGHT", 6, 0)
-            -- The label starts x + 64 in (box 24, gap 4, swatch 10, gap 6). In
-            -- the Settings scroll frame, which clips, a long label ends in "...".
+            -- The label starts x + 64 in (box 24, gap 4, swatch 10, gap 6), and
+            -- must end inside the parent: the Settings scroll frame clips. A
+            -- label longer than that wraps (group:Refresh makes room for it).
             local room = (parent:GetWidth() or 0) - (x + 64) - 6
             if room > 50 then
                 check.label:SetWidth(room)
-                check.label:SetWordWrap(false)
+                check.label:SetWordWrap(true)
             end
             group.kinds[index] = check
         end
@@ -531,7 +826,10 @@ local function CreateBlinkChoices(parent, x, y, withKinds)
         local on = DW.IsBlinkOn()
         self.main:SetChecked(on)
         self.main.label:SetText(L.BLINK_ON)
-        for _, check in ipairs(self.kinds) do
+        -- One line of text is as tall as the main label, which never wraps.
+        local line = self.main.label:GetStringHeight()
+        local extra = 0
+        for index, check in ipairs(self.kinds) do
             check:SetChecked(DW.IsAlertOn(check.alert.kind))
             check:SetEnabled(on)
             check.label:SetText(L[check.alert.labelKey or check.alert.kind])
@@ -540,7 +838,15 @@ local function CreateBlinkChoices(parent, x, y, withKinds)
             else
                 check.label:SetTextColor(0.50, 0.50, 0.50)
             end
+            -- A label on two lines makes its row taller by the line it adds,
+            -- with the box in the middle of the row; the rows after it move down.
+            local more = check.label:GetStringHeight() - line
+            more = more > line / 2 and math.ceil(more) or 0
+            check:ClearAllPoints()
+            check:SetPoint("TOPLEFT", x + 20, y - index * KIND_ROW - extra - math.floor(more / 2))
+            extra = extra + more
         end
+        self.extra = extra
     end
 
     return group
@@ -623,11 +929,19 @@ local function CreateSettingsPanel(parent)
     panel.blink = CreateBlinkChoices(left, 14, -122 - top, true)
     local y = -122 - top - #panel.blink.kinds * KIND_ROW - 32
 
+    -- What is placed below the blink choices, with where it sits when none of
+    -- them wraps. panel:Refresh moves it all down by panel.blink.extra.
+    local lowered = {}
+    local function Below(region, x, regionY)
+        lowered[#lowered + 1] = { region = region, x = x, y = regionY }
+        region:SetPoint("TOPLEFT", x, regionY)
+    end
+
     -- The action bar button.
     panel.actionLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    panel.actionLabel:SetPoint("TOPLEFT", 16, y)
+    Below(panel.actionLabel, 16, y)
     panel.actionSource = DW.CreateActionButtonSource(left, 32)
-    panel.actionSource:SetPoint("TOPLEFT", 16, y - 18)
+    Below(panel.actionSource, 16, y - 18)
     panel.actionHint = left:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     panel.actionHint:SetPoint("TOPLEFT", panel.actionSource, "TOPRIGHT", 10, -2)
     -- The scroll frame clips its child, so every text must end inside
@@ -647,12 +961,13 @@ local function CreateSettingsPanel(parent)
         return text
     end
     panel.versionLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    panel.versionLabel:SetPoint("TOPLEFT", 16, y)
+    Below(panel.versionLabel, 16, y)
     panel.versionText = left:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    panel.versionText:SetPoint("TOPLEFT", 16, y - 18)
+    Below(panel.versionText, 16, y - 18)
     panel.versionStatus = WrappedText("GameFontHighlightSmall")
-    panel.versionStatus:SetPoint("TOPLEFT", 16, y - 34)
-    panel.versionStatusY = y - 34
+    Below(panel.versionStatus, 16, y - 34)
+    local versionStatusTop = y - 34
+    panel.versionStatusY = versionStatusTop -- where it is now; Refresh keeps it right
     panel.link = CreateLinkBox(left, 270)
     panel.link:SetPoint("TOPLEFT", panel.versionStatus, "BOTTOMLEFT", 6, -4)
     panel.linkHint = WrappedText("GameFontDisableSmall")
@@ -677,6 +992,13 @@ local function CreateSettingsPanel(parent)
         end
         self.minimapCheck:SetChecked(DW.IsMinimapButtonShown and DW.IsMinimapButtonShown() or false)
         self.blink:Refresh()
+        -- A blink choice on two lines pushes everything below it down.
+        local extra = self.blink.extra
+        for _, item in ipairs(lowered) do
+            item.region:ClearAllPoints()
+            item.region:SetPoint("TOPLEFT", item.x, item.y - extra)
+        end
+        self.versionStatusY = versionStatusTop - extra
 
         self.actionLabel:SetText(L.AB_LABEL)
         self.actionHint:SetText(L.AB_HINT)
@@ -703,20 +1025,44 @@ local function CreateSettingsPanel(parent)
             + self.link:GetHeight() + 4 + self.linkHint:GetStringHeight() + 4
             + self.autoText:GetStringHeight() + 8))
 
+        -- The list of tabs, laid out as the menu: a tab that lies under
+        -- another one stands under it, a step in, and the folder comes last
+        -- with its tabs under it. Only a tab of its own has the box and the
+        -- arrows; the others follow the tab they lie under.
         self.orderLabel:SetText(L.TAB_ORDER)
-        local ids = OrderedModuleIDs()
-        local rowH = OrderRowHeight(#ids)
-        for index, id in ipairs(ids) do
+        local lines = OrderLines()
+        local rowH = OrderRowHeight(#lines)
+        for index, line in ipairs(lines) do
             local row = GetOrderRow(self, index, rowH)
-            local module = DW.modules[id]
-            row.id = id
-            row.icon:SetTexture(module.icon or DW.ICON)
-            row.name:SetText(DW.ModuleTitle(module))
-            row.up:SetEnabled(index > 1)
-            row.down:SetEnabled(index < #ids)
+            local module = line.id and DW.modules[line.id]
+            local own = module ~= nil and not line.child
+            row.id, row.child, row.heading = line.id, line.child or nil, line.folder or nil
+            row.icon:ClearAllPoints()
+            row.icon:SetPoint("LEFT", line.level * ORDER_INDENT, 0)
+            if line.folder then
+                row.icon:SetTexture(FOLDER_ICON)
+                row.name:SetText(L.FOLDER_TITLE)
+                row.name:SetTextColor(1, 0.82, 0)
+            else
+                row.icon:SetTexture(module.icon or DW.ICON)
+                row.name:SetText(DW.ModuleTitle(module))
+                if line.child then
+                    row.name:SetTextColor(0.75, 0.75, 0.75)
+                else
+                    row.name:SetTextColor(1, 1, 1)
+                end
+            end
+            row.folder:SetShown(own)
+            row.up:SetShown(own)
+            row.down:SetShown(own)
+            if own then
+                row.folder:SetChecked(DW.InFolder(line.id))
+                row.up:SetEnabled(MoveTarget(line.id, -1) ~= nil)
+                row.down:SetEnabled(MoveTarget(line.id, 1) ~= nil)
+            end
             row:Show()
         end
-        for index = #ids + 1, #self.orderRows do
+        for index = #lines + 1, #self.orderRows do
             self.orderRows[index]:Hide()
         end
     end
@@ -736,13 +1082,19 @@ end)
 
 -- Page selection ----------------------------------------------------------------
 
+-- The first tab in the menu (not one that lies under another tab, unless
+-- there is nothing else).
 local function FirstModuleID()
+    local under
     for _, chip in ipairs(moduleChips) do
         if DW.CanUseModule(chip.id) then
-            return chip.id
+            if not DW.TabParent(chip.id) then
+                return chip.id
+            end
+            under = under or chip.id
         end
     end
-    return SETTINGS
+    return under or SETTINGS
 end
 
 local function Select(id)
@@ -757,6 +1109,7 @@ local function Select(id)
         chip:SetSelected(chip.id == id)
     end
     window.settingsChip:SetSelected(id == SETTINGS)
+    LayoutChips() -- the folder, closed, is lit for a tab inside it
 
     for panelID, panel in pairs(panels) do
         if panelID ~= id then
@@ -985,6 +1338,7 @@ local function CreateSetupPrompt(parent)
     prompt.text:SetPoint("TOP", 0, -54)
     prompt.text:SetWidth(560)
 
+    -- Here every choice has room on one line, so nothing below has to move.
     prompt.blink = CreateBlinkChoices(prompt, LEFT, -96, true)
     local y = -96 - #prompt.blink.kinds * KIND_ROW - 30
     prompt.blinkHint = prompt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1262,11 +1616,13 @@ end
 
 -- The guild's look ---------------------------------------------------------------
 
--- The window carries the name and the emblem of the guild the character is
--- in, and the addon's own name and shield without a guild (DW.DisplayName).
--- When the character is in another guild than the one whose data is in use
--- (DW.NeedsReload), a notice in the header says so, with a button that
--- reloads. All of it is kept current with DW.OnGuildChanged, further down.
+-- The window carries the name and the picture of the place the character
+-- represents: its guild, or a community it chose (the "Switch" button by the
+-- subtitle, Look.OpenPlaceMenu). A character that represents nothing gets
+-- "Not in a guild" and the addon's shield. When the place is another than the
+-- one whose data is in use (DW.NeedsReload), a notice in the header says so,
+-- with a button that reloads. All of it is kept current with
+-- DW.OnGuildChanged, further down.
 local Look = {}
 
 local TITLE_SIZE, TITLE_MIN_SIZE = 32, 16
@@ -1283,6 +1639,43 @@ function Look.TitleText(name)
     return name:upper()
 end
 
+-- The name in the title: the place the character represents. A character
+-- that represents nothing gets "Not in a guild", not the addon's own name: in
+-- the guild the addon is named after, that would read as if it were in it.
+-- (While the game has not said yet, the addon's name stands in.)
+function Look.TitleName()
+    local name = DW.GuildName()
+    if name then
+        return Look.TitleText(name)
+    end
+    if DW.PlaceLoading() then
+        return Look.TitleText(DW.DisplayName())
+    end
+    return Look.Upper(L.TITLE_NO_GUILD)
+end
+
+-- Capitals for the addon's own texts: string.upper, plus the accented
+-- letters of the addon's languages, which it leaves alone.
+Look.UPPER = {
+    ["å"] = "Å", ["ä"] = "Ä", ["ö"] = "Ö", ["ø"] = "Ø", ["æ"] = "Æ", ["ü"] = "Ü", ["é"] = "É", ["è"] = "È", ["ê"] = "Ê",
+    ["ë"] = "Ë", ["à"] = "À", ["â"] = "Â", ["î"] = "Î", ["ï"] = "Ï", ["ô"] = "Ô", ["û"] = "Û", ["ç"] = "Ç",
+}
+
+function Look.Upper(text)
+    return (text:upper():gsub("\195[\128-\191]", Look.UPPER))
+end
+
+-- The line under the title says what the tabs are for.
+function Look.SubtitleText()
+    local kind = DW.PlaceKind()
+    if kind == "community" then
+        return L.SUBTITLE_COMMUNITY
+    elseif not kind and not DW.PlaceLoading() then
+        return L.SUBTITLE_PERSONAL
+    end
+    return L.SUBTITLE
+end
+
 -- Writes the title in a size that fits between the logo and the status
 -- buttons: a long guild name gets smaller letters, down to the size of the
 -- subtitle. A name that is still too long is cut off with "...".
@@ -1293,13 +1686,325 @@ function Look.RefreshTitle()
     local title = window.title
     title:SetWidth(0) -- as wide as the text, so its full width can be measured
     pcall(title.SetFont, title, TITLE_FONT, TITLE_SIZE, "")
-    title:SetText(Look.TitleText(DW.DisplayName()))
+    title:SetText(Look.TitleName())
     local ok, width = pcall(title.GetUnboundedStringWidth or title.GetStringWidth, title)
     if ok and type(width) == "number" and not DW.IsSecret(width) and width > TITLE_ROOM then
         local size = math.max(TITLE_MIN_SIZE, math.floor(TITLE_SIZE * TITLE_ROOM / width))
         pcall(title.SetFont, title, TITLE_FONT, size, "")
     end
     title:SetWidth(TITLE_ROOM)
+    window.subtitle:SetText(Look.Upper(Look.SubtitleText()))
+    Look.RefreshSwitch()
+end
+
+-- "Switch", by the subtitle: a button that opens the list of the places this
+-- character can represent (its guild and its communities). It is there only
+-- when there is something to choose: more than one place, or one that is not
+-- chosen (a character without a guild that is in a community).
+--
+-- A place's data comes into use at a reload (Core.lua, "Membership and
+-- places"), and an addon may not reload the interface itself. So each line
+-- in the list that leads somewhere else is covered by a secure "/reload"
+-- button (DW.CreateReloadCover, Update.lua) that first saves the choice, and
+-- nothing more: one click on a place switches to it, and nothing on the
+-- screen moves while the click is under way.
+--
+-- The list never stays open after a choice. Should the reload not have come
+-- a moment after the click (Look.SwitchFallback), the choice is taken the
+-- ordinary way: the window follows it, the list closes, and the notice in
+-- the header offers the reload with its own button. The same happens in
+-- combat, when the secure buttons are away and the click reaches the line
+-- itself.
+function Look.CanSwitch()
+    local choices = DW.PlaceChoices()
+    return #choices > 1 or (#choices == 1 and not choices[1].chosen), choices
+end
+
+function Look.PlaceRowText(choice)
+    return (choice.kind == "community" and L.PLACE_ROW_COMMUNITY or L.PLACE_ROW_GUILD):format(choice.name)
+end
+
+local PLACE_PANEL_WIDTH, PLACE_ROW_HEIGHT, PLACE_ROW_GAP = 320, 28, 4
+local MAX_PLACE_ROWS = 12
+local SWITCH_ICON = "Interface\\Buttons\\UI-RefreshButton"
+local SWITCH_WAIT = 1 -- seconds a click's reload gets before the choice is taken the ordinary way
+Look.placeCovers = {} -- [line number] = the function that puts its secure button there, or takes it away
+
+-- What the last clicks in the list did, in a few words each: what happened
+-- to a secure button (DW.CreateReloadCover's note), "row" when a click
+-- reached the line itself, "fallback" when a click's reload did not come.
+-- It is for finding out why a reload did not come: /dw debug prints it.
+Look.switchTrace = {}
+
+function Look.Trace(what)
+    local trace = Look.switchTrace
+    trace[#trace + 1] = what
+    while #trace > 16 do
+        table.remove(trace, 1)
+    end
+end
+
+-- The secure buttons that are made and shown, the record, and what went
+-- wrong with a button, if anything: "[2/2] enter down pre-down ... | -".
+function Look.SwitchReport()
+    local made, shown = 0, 0
+    for index = 1, #Look.placeCovers do
+        local secure = _G["DragonworldPlaceReloadButton" .. index]
+        if secure then
+            made = made + 1
+            if secure:IsShown() then
+                shown = shown + 1
+            end
+        end
+    end
+    return ("[%d/%d] %s | %s"):format(shown, made, table.concat(Look.switchTrace, " "), tostring(Look.switchProblem or "-"))
+end
+
+-- The secure reload button of each line: over the lines that lead somewhere
+-- else while the list is open, otherwise away. What goes wrong here must
+-- not stop the window from being drawn: it is kept for /dw debug.
+function Look.PlacePlaceCovers()
+    for _, place in ipairs(Look.placeCovers) do
+        local ok, problem = pcall(place)
+        if not ok then
+            Look.switchProblem = tostring(problem)
+        end
+    end
+end
+
+-- A click's reload did not come: the choice is taken the ordinary way, and
+-- the list closes.
+function Look.FinishSwitch()
+    Look.Trace("fallback")
+    DW.UpdateMembership()
+    Look.ShowPlacePanel(false)
+end
+
+-- After a click on a secure button: the reload should come at once. If the
+-- addon is still here a moment later, it did not.
+function Look.SwitchFallback()
+    if not (C_Timer and C_Timer.After) then
+        Look.FinishSwitch()
+        return
+    end
+    if Look.fallbackQueued then
+        return
+    end
+    Look.fallbackQueued = true
+    C_Timer.After(SWITCH_WAIT, function()
+        Look.fallbackQueued = false
+        Look.FinishSwitch()
+    end)
+end
+
+function Look.PlaceRow(panel, index)
+    local row = panel.rows[index]
+    if row then
+        return row
+    end
+    row = DW.CreateChip(panel, PLACE_PANEL_WIDTH - 24, PLACE_ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", 12, -32 - (index - 1) * (PLACE_ROW_HEIGHT + PLACE_ROW_GAP))
+    -- On the right of the place that is shown now: that it is.
+    row.now = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    row.now:SetPoint("RIGHT", -10, 0)
+    row.label:ClearAllPoints()
+    row.label:SetPoint("LEFT", 12, 0)
+    row.label:SetPoint("RIGHT", row.now, "LEFT", -8, 0)
+    -- Reached only when no secure button lies over the line: in combat, and
+    -- on the place that is shown now (where there is nothing to choose).
+    -- Either way the list closes.
+    row:SetScript("OnClick", function(self)
+        if self.choice and self.leads then
+            -- Outside combat a secure button should have been over the line.
+            local combat = InCombatLockdown and InCombatLockdown()
+            Look.Trace(combat and "row-combat" or "row")
+            DW.ChoosePlace(self.choice.clubId)
+        end
+        Look.ShowPlacePanel(false)
+    end)
+    panel.rows[index] = row
+    -- (In the strata above the window's own, so nothing in the window can lie over it.)
+    Look.placeCovers[index] = DW.CreateReloadCover("DragonworldPlaceReloadButton" .. index, "DIALOG", function()
+        if row:IsVisible() and row.leads then
+            return row
+        end
+        return nil
+    end, function(line)
+        -- First the choice, saved and nothing more: the reload follows in the same click.
+        if line and line.choice then
+            DW.ChoosePlace(line.choice.clubId, true)
+        end
+    end, Look.SwitchFallback, Look.Trace)
+    return row
+end
+
+-- The list itself, under the button, and a catcher behind it: a click
+-- anywhere else in the window closes the list.
+function Look.CreatePlacePanel(f, switch)
+    local catcher = CreateFrame("Button", nil, f)
+    catcher:SetAllPoints(f)
+    catcher:SetFrameLevel(f:GetFrameLevel() + 30)
+    catcher:SetScript("OnClick", function()
+        Look.ShowPlacePanel(false)
+    end)
+    catcher:Hide()
+
+    -- The list hangs on the window itself, never on the button it opens
+    -- from (see Look.PlacePlacePanel). Until it has been opened: under the
+    -- header, where the title begins.
+    local panel = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    panel:SetWidth(PLACE_PANEL_WIDTH)
+    panel:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + LOGO_SIZE + 12, -(HEADER_HEIGHT - 2))
+    panel:SetFrameLevel(f:GetFrameLevel() + 35)
+    panel:SetBackdrop(CHIP_BACKDROP)
+    panel:SetBackdropColor(0.05, 0.05, 0.08, 0.98)
+    panel:SetBackdropBorderColor(0.90, 0.72, 0.30, 1)
+    panel:EnableMouse(true)
+
+    panel.heading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.heading:SetPoint("TOPLEFT", 12, -10)
+
+    panel.note = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    panel.note:SetWidth(PLACE_PANEL_WIDTH - 24)
+    panel.note:SetJustifyH("LEFT")
+    panel.note:SetWordWrap(true)
+    panel.note:SetTextColor(0.75, 0.75, 0.75)
+
+    panel.rows = {}
+    panel.catcher = catcher
+    panel:Hide()
+    f.placePanel = panel
+end
+
+-- Writes the list: the places, with the one that is shown now marked.
+function Look.RefreshPlacePanel()
+    local panel = window and window.placePanel
+    if not panel then
+        return
+    end
+    local can, choices = Look.CanSwitch()
+    if panel:IsShown() and (compact or not can) then
+        panel:Hide()
+    end
+    panel.catcher:SetShown(panel:IsShown())
+    local count = 0
+    if panel:IsShown() then
+        panel.heading:SetText(L.PLACE_MENU_TITLE)
+        -- While a reload is waited for, no place is shown: every line leads somewhere.
+        local waiting = DW.NeedsReload()
+        count = math.min(#choices, MAX_PLACE_ROWS)
+        for index = 1, count do
+            local row, choice = Look.PlaceRow(panel, index), choices[index]
+            local now = choice.chosen and not waiting
+            row.choice = choice
+            row.leads = not now
+            row.label:SetText(Look.PlaceRowText(choice))
+            row.now:SetText(now and L.PLACE_NOW or "")
+            row:SetSelected(now and true or false)
+            row:Show()
+        end
+        for index = count + 1, #panel.rows do
+            panel.rows[index].choice, panel.rows[index].leads = nil, false
+            panel.rows[index]:Hide()
+        end
+    end
+    -- The secure buttons, over the lines that lead somewhere (or away).
+    Look.PlacePlaceCovers()
+    if panel:IsShown() then
+        -- The note under the lines.
+        panel.note:SetText(L.PLACE_PANEL_NOTE)
+        local rowsHeight = count * (PLACE_ROW_HEIGHT + PLACE_ROW_GAP)
+        panel.note:ClearAllPoints()
+        panel.note:SetPoint("TOPLEFT", 12, -32 - rowsHeight - 4)
+        local ok, noteHeight = pcall(panel.note.GetStringHeight, panel.note)
+        if not ok or type(noteHeight) ~= "number" or DW.IsSecret(noteHeight) then
+            noteHeight = 24
+        end
+        panel:SetHeight(32 + rowsHeight + 4 + noteHeight + 12)
+    end
+end
+
+-- Opens or closes the list.
+-- Puts the list right under the button, by the place the button has in the
+-- window. The list must hang on the window and not on the button: the
+-- button stands by the subtitle, a text, and the game will not anchor a
+-- secure frame to anything whose place follows a text. The lines' secure
+-- reload buttons are anchored to the lines, and so to the list.
+function Look.PlacePlacePanel()
+    local panel, switch = window.placePanel, window.placeSwitch
+    local ok, left, bottom, windowLeft, windowTop = pcall(function()
+        return switch:GetLeft(), switch:GetBottom(), window:GetLeft(), window:GetTop()
+    end)
+    if not ok then
+        return
+    end
+    for _, value in ipairs({ left or false, bottom or false, windowLeft or false, windowTop or false }) do
+        if type(value) ~= "number" or DW.IsSecret(value) then
+            return -- the game has not placed them yet: the list stays where it was
+        end
+    end
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", window, "TOPLEFT", left - windowLeft, bottom - windowTop - 4)
+end
+
+function Look.ShowPlacePanel(show)
+    local panel = window and window.placePanel
+    if not panel then
+        return
+    end
+    if show then
+        Look.PlacePlacePanel()
+    end
+    panel:SetShown(show and not compact and (Look.CanSwitch()) or false)
+    Look.RefreshSwitch() -- the button is lit while the list is open; the list is written
+end
+
+-- The button: a chip like the others in the header, with an arrow that says
+-- it opens something.
+function Look.CreateSwitch(f)
+    local switch = DW.CreateChip(f, 100, 22, SWITCH_ICON)
+    switch:SetPoint("LEFT", f.subtitle, "RIGHT", 12, 0)
+    switch.arrow = switch:CreateTexture(nil, "OVERLAY")
+    switch.arrow:SetSize(12, 12)
+    switch.arrow:SetPoint("RIGHT", -6, -1)
+    switch.arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+    switch.label:SetPoint("RIGHT", switch.arrow, "LEFT", -2, 0)
+    switch:SetScript("OnClick", function()
+        Look.ShowPlacePanel(not f.placePanel:IsShown())
+    end)
+    switch:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:AddLine(L.PLACE_SWITCH)
+        GameTooltip:AddLine(L.PLACE_TIP, 1, 1, 1, true)
+        GameTooltip:AddLine(L.PLACE_TIP_CHANNEL, 0.7, 0.7, 0.7, true)
+        GameTooltip:Show()
+    end)
+    switch:HookScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    switch:Hide()
+    f.placeSwitch = switch
+    Look.CreatePlacePanel(f, switch)
+end
+
+function Look.RefreshSwitch()
+    local switch = window and window.placeSwitch
+    if not switch then
+        return
+    end
+    switch.label:SetText(L.PLACE_SWITCH)
+    -- As wide as its text, between the icon and the arrow.
+    local ok, width = pcall(switch.label.GetUnboundedStringWidth or switch.label.GetStringWidth, switch.label)
+    if ok and type(width) == "number" and not DW.IsSecret(width) and width > 0 then
+        switch:SetWidth(math.max(70, math.min(150, math.ceil(width) + 50)))
+    end
+    switch:SetShown(not compact and (Look.CanSwitch()))
+    -- (The list must never keep the rest of the header from being drawn.)
+    local fine, problem = pcall(Look.RefreshPlacePanel)
+    if not fine then
+        Look.switchProblem = tostring(problem)
+    end
+    switch:SetSelected(window.placePanel:IsShown())
 end
 
 -- The logo: the emblem the guild has in the game (the one on its tabard),
@@ -1337,15 +2042,38 @@ function Look.CreateEmblem(parent, shield, size, small)
     emblem.border:SetTexture(EMBLEM_ART)
     emblem.border:SetTexCoord(0.63183594, 0.69238281, 0.74414063, 0.86523438)
 
+    -- A community has one picture instead (Look.DrawAvatar).
+    emblem.avatar = parent:CreateTexture(nil, "OVERLAY", nil, 1)
+    emblem.avatar:SetSize(size * 0.8, size * 0.8)
+    emblem.avatar:SetPoint("CENTER", shield, "CENTER", 0, 0)
+
     emblem.background:Hide()
     emblem.icon:Hide()
     emblem.border:Hide()
+    emblem.avatar:Hide()
     return emblem
 end
 
+-- Has the game draw the picture of the community the character represents,
+-- the way the Guild & Communities window does. True if it did; false for a
+-- guild, and when the game's function is missing, fails or draws nothing.
+function Look.DrawAvatar(emblem)
+    local avatarId, clubType = DW.CommunityAvatar()
+    if avatarId == nil or DW.IsSecret(avatarId) or not (C_Club and C_Club.SetAvatarTexture) then
+        return false
+    end
+    if not pcall(C_Club.SetAvatarTexture, emblem.avatar, avatarId, clubType) then
+        return false
+    end
+    local ok, picture = pcall(emblem.avatar.GetTexture, emblem.avatar)
+    return ok and not DW.IsSecret(picture) and picture ~= nil and picture ~= ""
+end
+
 -- True if the game says that the character's guild has an emblem of its own.
+-- (Not when the character represents a community: it may be in a guild too,
+-- and that guild's emblem is not the community's.)
 function Look.GuildHasEmblem()
-    if not DW.GuildName() or not (C_GuildInfo and C_GuildInfo.GetGuildTabardInfo) then
+    if DW.PlaceKind() ~= "guild" or not (C_GuildInfo and C_GuildInfo.GetGuildTabardInfo) then
         return false
     end
     local ok, info = pcall(C_GuildInfo.GetGuildTabardInfo, "player")
@@ -1377,11 +2105,13 @@ end
 -- Shows one logo: the emblem if the game drew it, else the shield. inView is
 -- false when the logo's place is not part of the window as it is laid out now.
 function Look.ShowLogo(emblem, inView)
-    local drawn = inView and Look.DrawEmblem(emblem) or false
+    local avatar = inView and Look.DrawAvatar(emblem) or false
+    local drawn = inView and not avatar and Look.DrawEmblem(emblem) or false
+    emblem.avatar:SetShown(avatar)
     emblem.background:SetShown(drawn)
     emblem.icon:SetShown(drawn)
     emblem.border:SetShown(drawn)
-    emblem.shield:SetShown(inView and not drawn)
+    emblem.shield:SetShown(inView and not drawn and not avatar)
 end
 
 -- The logo in the header of the full window, and the small one in the title
@@ -1470,9 +2200,11 @@ Look.events = CreateFrame("Frame")
 Look.events:SetScript("OnEvent", function()
     if window and window:IsShown() then
         Look.RefreshLogo()
+        Look.RefreshSwitch() -- a community joined or left: something to choose, or no longer
     end
 end)
-for _, event in ipairs({ "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE", "GUILDTABARD_UPDATE" }) do
+for _, event in ipairs({ "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE", "GUILDTABARD_UPDATE",
+    "INITIAL_CLUBS_LOADED", "CLUB_ADDED", "CLUB_REMOVED", "CLUB_UPDATED" }) do
     pcall(Look.events.RegisterEvent, Look.events, event)
 end
 
@@ -1495,6 +2227,12 @@ DW.AddDebug("emblem", function(add)
     end
     add("guilden har emblem: " .. text(Look.GuildHasEmblem()) .. " | emblemet vises: "
         .. text(window ~= nil and window.emblem ~= nil and window.emblem.icon:IsShown()))
+    -- The list under "Switch": its secure reload buttons (shown/made), what
+    -- the last clicks did, and what went wrong with a button, if anything.
+    add("switch: liste åpen: " .. text(window ~= nil and window.placePanel ~= nil and window.placePanel:IsShown())
+        .. " | i kamp: " .. text(InCombatLockdown ~= nil and InCombatLockdown())
+        .. " | ActionButtonUseKeyDown: " .. text(GetCVar ~= nil and GetCVar("ActionButtonUseKeyDown"))
+        .. " | " .. Look.SwitchReport())
 end)
 
 -- The compact view --------------------------------------------------------------
@@ -1551,17 +2289,22 @@ local function FireCompactChanged()
     end
 end
 
--- Writes the title bar's text: the guild's name (the addon's without a
--- guild) and which pane this is, in the chosen language. The text ends in
--- "..." if a long name does not fit before the button.
+-- Writes the title bar's text: the name of the guild or community and which
+-- pane this is, in the chosen language; only the pane for a character that
+-- represents nothing. The text ends in "..." if a long name does not fit
+-- before the button.
 local function RefreshCompactBar()
     local bar = window and window.compactBar
     if not bar then
         return
     end
     local module = selected and DW.modules[selected]
-    local name = DW.DisplayName()
-    bar.title:SetText(module and (name .. ": " .. DW.ModuleTitle(module)) or name)
+    local name = DW.GuildName()
+    if module then
+        bar.title:SetText(name and (name .. ": " .. DW.ModuleTitle(module)) or DW.ModuleTitle(module))
+    else
+        bar.title:SetText(name or DW.DisplayName())
+    end
     bar.full.label:SetText(L.COMPACT_FULL)
 end
 
@@ -1644,9 +2387,11 @@ local function SetCompact(on)
     LayoutChips()
     RefreshStatusPills()
     RefreshPinnedStrip()
-    -- The logo of the layout that is showing, and the notice only in the full window.
+    -- The logo of the layout that is showing; the notice and "Switch" only
+    -- in the full window.
     Look.RefreshLogo()
     Look.RefreshNotice()
+    Look.RefreshSwitch()
 end
 
 -- The full window again, if it was the compact view.
@@ -1696,20 +2441,22 @@ local function DockSide(gameWindow, sideRoom)
 end
 
 -- Places the compact view beside the game window, tops level (or over it, a
--- little down so its title bar stays free). Our window is anchored to the
--- game's, never the other way round, and it is clamped to the screen. Without
--- a game window, or when its place can't be read, the view goes in the middle
--- of the screen.
-local function PlaceCompact(gameWindow, sideRoom)
+-- little down so its title bar stays free). With low, the bottoms are level
+-- instead: for what stands at the bottom of the screen, like the bags. Our
+-- window is anchored to the game's, never the other way round, and it is
+-- clamped to the screen. Without a game window, or when its place can't be
+-- read, the view goes in the middle of the screen.
+local function PlaceCompact(gameWindow, sideRoom, low)
     local f = window
     local placed = false
     if gameWindow then
         local ok, side, x = pcall(DockSide, gameWindow, sideRoom)
+        local edge = low and "BOTTOM" or "TOP"
         f:ClearAllPoints()
         if ok and side == "RIGHT" then
-            placed = pcall(f.SetPoint, f, "TOPLEFT", gameWindow, "TOPRIGHT", x, 0)
+            placed = pcall(f.SetPoint, f, edge .. "LEFT", gameWindow, edge .. "RIGHT", x, 0)
         elseif ok and side == "LEFT" then
-            placed = pcall(f.SetPoint, f, "TOPRIGHT", gameWindow, "TOPLEFT", -DOCK_GAP, 0)
+            placed = pcall(f.SetPoint, f, edge .. "RIGHT", gameWindow, edge .. "LEFT", -DOCK_GAP, 0)
         elseif ok and side == "OVER" then
             placed = pcall(f.SetPoint, f, "TOPRIGHT", gameWindow, "TOPRIGHT", 0, -DOCK_DROP)
         elseif ok and side == "OVERLEFT" then
@@ -1742,6 +2489,10 @@ end
 -- The window ------------------------------------------------------------------
 
 local function CreateWindow()
+    -- (A test version of the list under "Switch" kept notes here.)
+    if type(DragonworldDB) == "table" then
+        DragonworldDB.switchDebug = nil
+    end
     local f = CreateFrame("Frame", WINDOW_NAME, UIParent, "BackdropTemplate")
     f:SetSize(WIDTH, HEIGHT)
     f:SetFrameStrata("HIGH")
@@ -1785,9 +2536,15 @@ local function CreateWindow()
     f:SetScript("OnHide", function(self)
         if not self:IsShown() then
             LeaveCompact()
+            -- The list under "Switch" is closed the next time the window opens.
+            if self.placePanel then
+                self.placePanel:Hide()
+            end
         end
-        -- The notice's secure reload button goes away with the window.
+        -- The secure reload buttons go away with the window: the notice's,
+        -- and those of the list under "Switch".
         Look.PlaceReload()
+        Look.RefreshSwitch()
     end)
     -- Every time it opens: the guild's name, emblem and notice as they are now.
     f:SetScript("OnShow", function()
@@ -1817,6 +2574,7 @@ local function CreateWindow()
     f.subtitle:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 2, -2)
     pcall(f.subtitle.SetFont, f.subtitle, TITLE_FONT, 16, "")
     f.subtitle:SetTextColor(0.85, 0.70, 0.35)
+    Look.CreateSwitch(f)
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
@@ -1850,6 +2608,25 @@ local function CreateWindow()
             moduleChips[#moduleChips + 1] = chip
         end
     end
+    -- The folder: one chip for the tabs the player keeps in it.
+    f.folderChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, FOLDER_ICON)
+    folderChip = f.folderChip
+    f.folderChip.state = f.folderChip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.folderChip.state:SetPoint("RIGHT", -12, 0)
+    f.folderChip.label:SetPoint("RIGHT", f.folderChip.state, "LEFT", -6, 0)
+    f.folderChip:SetScript("OnClick", function()
+        DW.ToggleFolder()
+    end)
+    f.folderChip:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L.FOLDER_TITLE)
+        GameTooltip:AddLine(L.FOLDER_TIP:format(L.SETTINGS), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.folderChip:HookScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    f.folderChip:Hide()
     LayoutChips() -- in the order the player has chosen
 
     -- Settings sits at the bottom of the same edge.
@@ -1869,16 +2646,24 @@ local function CreateWindow()
     return f
 end
 
+-- Writes each tab's name on its chip. A tab may be called something else
+-- outside a guild (the chat tab: "Whispers"), so this also runs when the
+-- character becomes or stops being a member.
+local function NameChips()
+    for _, chip in ipairs(moduleChips) do
+        chip.label:SetText(DW.ModuleTitle(DW.modules[chip.id]))
+    end
+end
+
 -- Writes the chip texts in the chosen language.
 local function ApplyLanguage()
     if not window then
         return
     end
-    for _, chip in ipairs(moduleChips) do
-        chip.label:SetText(DW.ModuleTitle(DW.modules[chip.id]))
-    end
+    NameChips()
     window.settingsChip.label:SetText(L.SETTINGS)
-    window.subtitle:SetText(L.SUBTITLE:upper())
+    LayoutChips() -- the folder's name
+    Look.RefreshTitle() -- the subtitle and "Switch" follow the language
     RefreshStatusPills()
     RefreshPinnedStrip()
     RefreshCompactBar()
@@ -1918,9 +2703,11 @@ DW.OnMembershipChanged(function()
     if not window then
         return
     end
+    NameChips()
     LayoutChips()
     RefreshStatusPills()
     RefreshPinnedStrip()
+    RefreshCompactBar()
     if window:IsShown() and window.body:IsShown() and selected and selected ~= SETTINGS
         and not DW.CanUseModule(selected) then
         if compact then
@@ -2117,21 +2904,20 @@ end
 -- Opens the compact view on a module: only its pane, beside gameWindow (the
 -- game's own window the shortcut sits in), which it then closes together
 -- with. sideRoom is how far that window's side tabs stick out on its right
--- side. Called again for the pane that is showing, it closes the view; for
--- another pane, it switches. Returns true if the compact view is showing
--- that module afterwards.
+-- side. With low, the view's bottom is level with that window's, not its
+-- top (the bags, at the bottom of the screen). Called again for the pane
+-- that is showing, it closes the view; for another pane, it switches.
+-- With the whole addon open it does the same: a shortcut always gives its
+-- own small window beside the game window it sits in, so the full window
+-- becomes the compact view there (the button in its title bar opens the
+-- whole addon again, at the full window's own place).
+-- Returns true if the compact view is showing that module afterwards.
 -- While the first-time steps are waiting, or for a tab this character may
 -- not use, it does exactly what DW.OpenModule does (the full window and its
 -- prompts, or the explanation in chat).
-function DW.OpenCompact(id, gameWindow, sideRoom)
+function DW.OpenCompact(id, gameWindow, sideRoom, low)
     local module = DW.modules[id]
     if not (module and module.CreatePanel) or not DW.HasAccess() or not DW.CanUseModule(module) or FirstTimePending() then
-        ShowWindow(id)
-        return false
-    end
-    -- The whole addon is already open: show the tab there. A window that
-    -- shrank and jumped to the game window under the mouse would be a surprise.
-    if window and window:IsShown() and not compact then
         ShowWindow(id)
         return false
     end
@@ -2152,7 +2938,7 @@ function DW.OpenCompact(id, gameWindow, sideRoom)
     SetCompact(true)
     compactDock = gameWindow
     if moved then
-        PlaceCompact(gameWindow, sideRoom)
+        PlaceCompact(gameWindow, sideRoom, low)
     end
     if gameWindow then
         WatchDock(gameWindow)

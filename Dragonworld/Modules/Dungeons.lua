@@ -970,7 +970,8 @@ function G.SavePost(values, sayInChat)
     if DW.GetMyStatus() == "D" then
         DW.SetMyStatus(nil)
     end
-    if isNew and sayInChat then
+    -- (A community has no guild chat to say it in.)
+    if isNew and sayInChat and not DW.IsCommunity() then
         local dungeon = G.Dungeon(entry.dungeon)
         DW.SendChat(L.DG_CHAT_LFM:format(G.Title(dungeon, entry.max), G.NeedNames(values.need, false)), "GUILD")
     end
@@ -2023,9 +2024,10 @@ function G.RefreshForm()
     end
     p.noteLabel:SetText(L.DG_FORM_NOTE)
     local mine = G.Mine()
-    -- "Also say it in guild chat" is only for a new post.
+    -- "Also say it in guild chat" is only for a new post, and not in a
+    -- community, which has no guild chat.
     p.chatLabel:SetText(L.DG_FORM_CHAT)
-    p.chatCheck:SetShown(mine == nil)
+    p.chatCheck:SetShown(mine == nil and not DW.IsCommunity())
     p.lifetime:SetText(L.DG_FORM_LIFETIME)
     p.lfgTip:SetText(L.DG_FORM_LFG_TIP)
     p.post.label:SetText(mine and L.DG_FORM_UPDATE or L.DG_FORM_POST)
@@ -3014,6 +3016,11 @@ end)
 for _, event in ipairs({ "GUILD_ROSTER_UPDATE", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
+
+-- A community's GUILD_ROSTER_UPDATE.
+DW.OnCommunityRosterChanged(function()
+    QueueRefresh()
+end)
 
 DW.OnMembershipChanged(function(member)
     if member then

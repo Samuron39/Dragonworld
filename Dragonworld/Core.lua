@@ -144,6 +144,11 @@ function DW.SendChat(text, chatType, target)
     if type(text) ~= "string" or DW.IsSecret(text) or text == "" then
         return false
     end
+    -- "The guild" is a community: an addon cannot post in a community's chat,
+    -- and the character's real guild, if it has one, is not the place meant.
+    if chatType == "GUILD" and DW.IsCommunity() then
+        return false
+    end
     text = text:gsub("|", "/")
     if #text > 255 then
         local cut = 256
@@ -199,9 +204,12 @@ function DW.InsertChatLink(link)
     return false
 end
 
--- The guild's message of the day as plain text, or "". GetGuildRosterMOTD is
--- only a deprecation fallback in Forever.
+-- The guild's message of the day as plain text, or "" (also in a community,
+-- which has none). GetGuildRosterMOTD is only a deprecation fallback in Forever.
 function DW.GuildMOTD()
+    if DW.IsCommunity() then
+        return ""
+    end
     local read = (C_GuildInfo and type(C_GuildInfo.GetMOTD) == "function" and C_GuildInfo.GetMOTD)
         or (type(GetGuildRosterMOTD) == "function" and GetGuildRosterMOTD)
     if not read then
@@ -241,7 +249,13 @@ end
 --             In Forever the Legacy system is the game's version of
 --             achievements, so this may be the legacy points. Not checked in
 --             the game yet.
+--
+-- When the character represents a community, the list is that community's
+-- members instead, with the same fields (DW.ReadCommunityRoster further down).
 function DW.ReadGuildRoster()
+    if DW.IsCommunity() and DW.CommunityId() ~= nil then
+        return DW.ReadCommunityRoster()
+    end
     local members = {}
     if not (GetNumGuildMembers and GetGuildRosterInfo) then
         return members
@@ -356,8 +370,9 @@ end)
 
 -- The guild tabs work for the guild the character is in, whichever guild
 -- that is. A character without a guild gets the personal tabs (modules with
--- personal = true: bags, professions, materials, keybinds, tactics); nothing
--- from a guild is shown or sent on it.
+-- personal = true: bags, bank, professions, materials, keybinds, tactics) and
+-- its whispers (the chat tab, outsideToo = true); nothing from a guild is
+-- shown or sent on it.
 --
 -- Places. An account can have characters in several guilds, so each guild (a
 -- "place") has its own guild data. Only one place's data is in use at a
@@ -377,17 +392,31 @@ end)
 -- (it survives a rename), otherwise by its name. Case and spaces in the name
 -- do not matter, so "Dragon World" and "dragonworld" are the same guild.
 --
+-- Communities. A character can also be in communities (the game calls them
+-- clubs), and may choose one of them as the place it represents in the addon
+-- instead of its guild (DW.ChoosePlace; the choice is kept per character). A
+-- community is a place like a guild, with guild data of its own that comes
+-- into use after a /reload, and "the guild" in the rest of the addon then
+-- means that community: DW.GuildName() is its name, DW.ReadGuildRoster() its
+-- members, and the guild messages go over its chat channel (Comm.lua). A
+-- community is recognized by the game's ID for it only: names are not unique.
+-- A character with no guild that has not chosen a community represents
+-- nothing, and has the personal tabs only.
+--
 -- Saved (account-wide):
---   DragonworldDB.places[id] = { id, name, nameKey, clubId, seen, data }
---       name     the guild's name as the game writes it
+--   DragonworldDB.places[id] = { id, name, nameKey, clubId, kind, seen, data }
+--       name     the place's name as the game writes it
 --       nameKey  the name in lower case without spaces
---       clubId   the game's ID for the guild, as text; nil until the game gives it
+--       clubId   the game's ID for it, as text; for a guild nil until the game gives it
+--       kind     "community" for a community, nil for a guild
 --       seen     when a character was last seen in it
 --       data     its parked data, { top = { [key] = value }, modules = { [id] = db } };
 --                nil while the place is the one in use
 --   DragonworldDB.livePlace       the id of the place whose data is in use; nil
 --                                 until a character has been seen in a guild
 --   DragonworldDB.characterPlace  [character key or GUID] = place id
+--   DragonworldDB.characterChoice [character key or GUID] = the ID (text) of the
+--                                 community the character chose; nothing: its guild
 --
 -- Versions before 0.28 worked only in the guild Dragonworld, so guild data
 -- saved by them belongs to that guild (FIRST_GUILD). It is also the guild of
@@ -401,10 +430,16 @@ end)
 local PLACE_KEYS = { "profiles", "alts", "memberCharacters", "officerRanks", "syncedUntil", "fullSyncAt" }
 local FIRST_GUILD = "Dragonworld"
 
+local COMMUNITY = "community"
+
 local isMember = false
 local hasAccess = false
-local currentGuild -- the name of the guild the character is in, if known
-local waitingGuild -- the guild whose data comes into use at the next /reload
+local currentGuild -- the name of the place the character represents (its guild, or the community it chose), if known
+local currentKind  -- "guild" or "community", with currentGuild
+local currentClub  -- the community: its ID as text, and as the game gives it
+local currentClubId
+local waitingGuild -- the place whose data comes into use at the next /reload
+local placeKnown = false -- the game has said enough to tell which place it is
 local memberListeners = {}
 local accessListeners = {}
 local guildListeners = {}
@@ -418,20 +453,48 @@ function DW.HasAccess()
     return hasAccess
 end
 
--- The name of the guild the character is in, as the game writes it. nil
--- without a guild, and until the game has given the name.
+-- The name of the place the character represents, as the game writes it: its
+-- guild, or the community it chose. nil when it represents nothing, and until
+-- the game has given the name.
 function DW.GuildName()
     return currentGuild
 end
 
--- The name to show as the addon's own: the guild's, or the addon's name when
--- the character has no guild (or the game has not given it yet).
+-- The name to show as the addon's own: the place's, or the addon's name when
+-- the character represents nothing (or the game has not given it yet).
 function DW.DisplayName()
     return currentGuild or ADDON_TITLE
 end
 
--- The name of the guild whose data comes into use at the next /reload: the
--- character is in it, but another guild's data is in use this session.
+-- "guild" or "community" for the place DW.GuildName() names; nil without one.
+function DW.PlaceKind()
+    return currentGuild and currentKind or nil
+end
+
+-- True when the place whose data is in use is a community. Then there may be
+-- no guild at all behind "the guild": no guild chat, bank or calendar.
+function DW.IsCommunity()
+    return isMember and currentKind == COMMUNITY
+end
+
+-- The community in use: the game's ID for it, as the game gives it (for the
+-- C_Club functions), and as text. nil when the place in use is not a community.
+function DW.CommunityId()
+    if isMember and currentKind == COMMUNITY then
+        return currentClubId, currentClub
+    end
+    return nil
+end
+
+-- True until the game has said enough to tell which place the character
+-- represents (right after login the guild's name, or the list of
+-- communities, can be missing).
+function DW.PlaceLoading()
+    return not placeKnown
+end
+
+-- The name of the place whose data comes into use at the next /reload: the
+-- character represents it, but another place's data is in use this session.
 function DW.NeedsReload()
     return waitingGuild
 end
@@ -442,9 +505,10 @@ function DW.CanUseModule(module)
         module = DW.modules[module]
     end
     if isMember then
-        return true
+        -- A module that needs a real guild (its bank, its chat) is not for a community.
+        return not (DW.IsCommunity() and type(module) == "table" and module.guildOnly == true)
     end
-    return hasAccess and type(module) == "table" and module.personal == true
+    return hasAccess and type(module) == "table" and (module.personal == true or module.outsideToo == true)
 end
 
 -- Registers a function that is called when the character becomes or stops
@@ -502,13 +566,13 @@ local function Plain(text)
     return (text:lower():gsub("%s+", ""))
 end
 
-local function NewPlace(name, clubId)
+local function NewPlace(name, clubId, kind)
     local places = DragonworldDB.places
     local number = 1
     while places["p" .. number] do
         number = number + 1
     end
-    local place = { id = "p" .. number, name = name, nameKey = Plain(name), clubId = clubId }
+    local place = { id = "p" .. number, name = name, nameKey = Plain(name), clubId = clubId, kind = kind }
     places[place.id] = place
     return place
 end
@@ -525,7 +589,17 @@ end
 -- being sent, also one installed today.
 function DW.IsHomeGuild()
     local place = isMember and LivePlace() or nil
-    return place ~= nil and place.nameKey == Plain(FIRST_GUILD)
+    return place ~= nil and place.kind ~= COMMUNITY and place.nameKey == Plain(FIRST_GUILD)
+end
+
+-- The place of this community, if the account has used it before.
+local function FindCommunityPlace(clubId)
+    for _, place in pairs(DragonworldDB.places) do
+        if type(place) == "table" and place.kind == COMMUNITY and place.clubId == clubId then
+            return place
+        end
+    end
+    return nil
 end
 
 -- The place of this guild, if the account has been in it before.
@@ -534,7 +608,7 @@ local function FindPlace(name, clubId)
     local live = LivePlace()
     local byName
     for _, place in pairs(DragonworldDB.places) do
-        if type(place) == "table" then
+        if type(place) == "table" and place.kind ~= COMMUNITY then
             if clubId and place.clubId == clubId then
                 return place
             end
@@ -673,23 +747,498 @@ local function GuildClubId()
     return id ~= "" and id ~= "0" and id or nil
 end
 
+-- Communities ---------------------------------------------------------------------
+
+-- Whether the game has said that its list of communities is whole. Until
+-- then, a community missing from the list may just not have arrived yet.
+local clubsReady = false
+
+-- The game said so (INITIAL_CLUBS_LOADED), or enough time has passed.
+function DW.ClubsAreReady()
+    clubsReady = true
+end
+
+-- The last list the game gave whole. The game gives nothing before its clubs
+-- are loaded, and hides the list (secret values) while chat is locked down in
+-- a fight in an instance: then this one is used.
+local lastCommunities = {}
+
+-- The communities this character is in, as { clubId (the ID as text), id (as
+-- the game gives it), name, avatarId, clubType }, sorted by name. The guild
+-- is a club to the game too, and so are Battle.net groups: both are left out.
+-- The second value is false when the game did not give its list just now, so
+-- a community missing from the list proves nothing.
+local function Communities()
+    if not (C_Club and C_Club.GetSubscribedClubs) then
+        clubsReady = true -- a game without communities: nothing to wait for
+        return {}, true
+    end
+    local ok, clubs = pcall(C_Club.GetSubscribedClubs)
+    if not ok or DW.IsSecret(clubs) or type(clubs) ~= "table" then
+        return lastCommunities, false
+    end
+    local list = {}
+    local character = Enum and Enum.ClubType and Enum.ClubType.Character or 1
+    for _, info in ipairs(clubs) do
+        if type(info) ~= "table" or DW.IsSecret(info) then
+            return lastCommunities, false
+        end
+        local id, name, kind = info.clubId, info.name, info.clubType
+        if DW.IsSecret(id) or DW.IsSecret(kind) then
+            return lastCommunities, false
+        end
+        if id ~= nil and kind == character then
+            if type(name) ~= "string" or DW.IsSecret(name) or name == "" then
+                return lastCommunities, false -- a community without a readable name: not whole
+            end
+            local avatarId = info.avatarId
+            if DW.IsSecret(avatarId) then
+                avatarId = nil
+            end
+            list[#list + 1] = { clubId = tostring(id), id = id, name = name, avatarId = avatarId, clubType = kind }
+        end
+    end
+    if #clubs > 0 then
+        clubsReady = true -- the game gives its whole list at once
+    end
+    table.sort(list, function(a, b)
+        if a.name ~= b.name then
+            return a.name < b.name
+        end
+        return a.clubId < b.clubId
+    end)
+    lastCommunities = list
+    return list, true
+end
+
+-- The community this character chose to represent: its ID as text, or nil
+-- for "my guild".
+local function Choice()
+    local map = DragonworldDB.characterChoice
+    if type(map) ~= "table" then
+        return nil
+    end
+    local guid = DW.MyGUID()
+    local value = guid and map[guid]
+    if value == nil then
+        local key = DW.CharacterKey()
+        value = key and map[key]
+    end
+    return type(value) == "string" and value ~= "" and value or nil
+end
+
+local function SetChoice(clubId)
+    if type(DragonworldDB.characterChoice) ~= "table" then
+        DragonworldDB.characterChoice = {}
+    end
+    local map = DragonworldDB.characterChoice
+    local guid, key = DW.MyGUID(), DW.CharacterKey()
+    if guid then
+        map[guid] = clubId
+    end
+    if key then
+        map[key] = clubId
+    end
+end
+
+-- The places this character can represent: its guild, if it has one, and
+-- its communities. Each is { kind ("guild" or "community"), name, clubId (a
+-- community's ID as text), avatarId, clubType, chosen (true for the one it
+-- represents now) }.
+function DW.PlaceChoices()
+    local choices = {}
+    if type(DragonworldDB) ~= "table" then
+        return choices
+    end
+    local choice = Choice()
+    if IsInGuild and IsInGuild() then
+        local name = GetGuildInfo("player")
+        if type(name) == "string" and not DW.IsSecret(name) and name ~= "" then
+            choices[#choices + 1] = { kind = "guild", name = name, chosen = choice == nil }
+        end
+    end
+    for _, community in ipairs(Communities()) do
+        choices[#choices + 1] = { kind = COMMUNITY, name = community.name, clubId = community.clubId,
+            avatarId = community.avatarId, clubType = community.clubType, chosen = choice == community.clubId }
+    end
+    return choices
+end
+
+-- Writes down which place the character belongs to with the choice it has
+-- now, so that the next load takes that place's data into use (DW.BindPlace
+-- goes by what is written here). DW.UpdateMembership does the same; this is
+-- for a choice that is only saved, when the reload comes before anything on
+-- the screen has followed it.
+local function RememberChosenPlace()
+    local place
+    local choice = Choice()
+    if choice then
+        for _, community in ipairs((Communities())) do
+            if community.clubId == choice then
+                place = FindCommunityPlace(community.clubId) or NewPlace(community.name, community.clubId, COMMUNITY)
+            end
+        end
+    elseif IsInGuild and IsInGuild() then
+        local name = GetGuildInfo("player")
+        if type(name) == "string" and not DW.IsSecret(name) and name ~= "" then
+            local guildClub = GuildClubId()
+            place = FindPlace(name, guildClub) or NewPlace(name, guildClub)
+        end
+    end
+    if place then
+        if not LivePlace() then
+            DragonworldDB.livePlace = place.id -- nothing saved belongs to a place yet
+        end
+        RememberCharacter(place)
+    end
+end
+
+-- Chooses the place this character represents: a community by its ID (text),
+-- or nil for its guild. That place's data comes into use at the next /reload
+-- (DW.NeedsReload names it until then). True if the choice was taken.
+-- saveOnly: the choice is only saved, and nothing on the screen follows it
+-- yet: for a click that reloads the interface right after. Should the reload
+-- not come, DW.UpdateMembership() makes the addon follow the choice.
+function DW.ChoosePlace(clubId, saveOnly)
+    if type(DragonworldDB) ~= "table" or type(DragonworldDB.places) ~= "table" then
+        return false
+    end
+    if clubId ~= nil then
+        local found = false
+        for _, community in ipairs(Communities()) do
+            found = found or community.clubId == clubId
+        end
+        if not found then
+            return false
+        end
+    end
+    SetChoice(clubId)
+    if saveOnly then
+        RememberChosenPlace()
+    else
+        DW.UpdateMembership()
+    end
+    return true
+end
+
+-- Registers a function that is called when the member list of the community
+-- in use has changed (someone joined, left, came online, got another role).
+-- It is what GUILD_ROSTER_UPDATE is for a guild, and is never called for one.
+local communityRosterListeners = {}
+
+function DW.OnCommunityRosterChanged(callback)
+    communityRosterListeners[#communityRosterListeners + 1] = callback
+end
+
+-- Tells them. Called from the game's member events (further down).
+function DW.NotifyCommunityRoster()
+    Notify(communityRosterListeners)
+end
+
+-- The picture of the community the character represents, as the game's
+-- C_Club.SetAvatarTexture wants it: avatarId, clubType. nil for a guild.
+function DW.CommunityAvatar()
+    if currentKind ~= COMMUNITY or not currentGuild then
+        return nil
+    end
+    for _, community in ipairs(Communities()) do
+        if community.clubId == currentClub then
+            return community.avatarId, community.clubType
+        end
+    end
+    return nil
+end
+
+-- The members of the community in use. The roles stand in for guild ranks:
+-- owner 0 (as the Guild Master), leader 1, moderator 2, member 3.
+do
+    local ROLE_TEXT = { "CLUB_ROLE_OWNER", "CLUB_ROLE_LEADER", "CLUB_ROLE_MODERATOR", "CLUB_ROLE_MEMBER" }
+
+    function DW.CommunityRoleName(rankIndex)
+        local key = ROLE_TEXT[(tonumber(rankIndex) or -1) + 1]
+        return key and L[key] or ""
+    end
+
+    -- The rank index of a role the game gives (Enum.ClubRoleIdentifier), or nil.
+    local function RoleRank(role)
+        if type(role) == "number" and not DW.IsSecret(role) and role >= 1 and role <= #ROLE_TEXT then
+            return role - 1
+        end
+        return nil
+    end
+
+    -- The class token ("MAGE") of a class ID, or "".
+    local function ClassToken(classID)
+        if type(classID) ~= "number" or DW.IsSecret(classID) then
+            return ""
+        end
+        if C_CreatureInfo and C_CreatureInfo.GetClassInfo then
+            local ok, info = pcall(C_CreatureInfo.GetClassInfo, classID)
+            if ok and type(info) == "table" and not DW.IsSecret(info) and PlainText(info.classFile) ~= "" then
+                return info.classFile
+            end
+        end
+        if GetClassInfo then
+            local ok, _, token = pcall(GetClassInfo, classID)
+            if ok and PlainText(token) ~= "" then
+                return token
+            end
+        end
+        return ""
+    end
+
+    -- The last member list the game gave whole. It is used when the game
+    -- gives none: before the members are loaded, and while chat is locked
+    -- down in a fight in an instance (the list is secret then). An empty
+    -- list in between would read as "everyone has left".
+    local lastRoster = {}
+    -- [guid or name] = the last level the game gave: it can leave an
+    -- offline member's level out.
+    local knownLevels = {}
+
+    local function Copy(rows)
+        local copy = {}
+        for index, row in ipairs(rows) do
+            local one = {}
+            for key, value in pairs(row) do
+                one[key] = value
+            end
+            copy[index] = one
+        end
+        return copy
+    end
+
+    -- In the shape of DW.ReadGuildRoster(), every field there.
+    function DW.ReadCommunityRoster()
+        local id = currentClubId
+        if not (isMember and currentKind == COMMUNITY and id and C_Club and C_Club.GetClubMembers and C_Club.GetMemberInfo) then
+            return {}
+        end
+        local ok, ids = pcall(C_Club.GetClubMembers, id)
+        if not ok or DW.IsSecret(ids) or type(ids) ~= "table" or #ids == 0 then
+            return Copy(lastRoster)
+        end
+        local presences = Enum and Enum.ClubMemberPresence or {}
+        local members = {}
+        for _, memberId in ipairs(ids) do
+            local okInfo, info = pcall(C_Club.GetMemberInfo, id, memberId)
+            if not okInfo or DW.IsSecret(info) then
+                return Copy(lastRoster)
+            end
+            if type(info) == "table" then
+                local name = info.name
+                if DW.IsSecret(name) then
+                    return Copy(lastRoster)
+                end
+                if type(name) == "string" and name ~= "" then
+                    local presence = info.presence
+                    local online = (not DW.IsSecret(info.isSelf) and info.isSelf == true)
+                        or ((not DW.IsSecret(presence)) and (presence == (presences.Online or 1)
+                            or presence == (presences.Away or 4) or presence == (presences.Busy or 5)))
+                    local rankIndex = RoleRank(info.role)
+                    local guid = PlainText(info.guid) ~= "" and info.guid or nil
+                    local level = PlainNumber(info.level)
+                    if level > 0 then
+                        knownLevels[guid or name] = level
+                    else
+                        level = knownLevels[guid or name] or 0
+                    end
+                    local days, hours = 0, 0
+                    if not online then
+                        days = PlainNumber(info.lastOnlineYear) * 365 + PlainNumber(info.lastOnlineMonth) * 30
+                            + PlainNumber(info.lastOnlineDay)
+                        hours = PlainNumber(info.lastOnlineHour)
+                    end
+                    members[#members + 1] = {
+                        key = name,
+                        name = name:match("^([^-]+)") or name,
+                        guid = guid,
+                        rank = rankIndex and DW.CommunityRoleName(rankIndex) or "",
+                        rankIndex = rankIndex,
+                        level = level,
+                        class = ClassToken(info.classID),
+                        zone = PlainText(info.zone),
+                        note = PlainText(info.memberNote),
+                        online = online,
+                        days = days,
+                        hours = hours,
+                        points = PlainNumber(info.achievementPoints),
+                    }
+                end
+            end
+        end
+        if #members == 0 then
+            return Copy(lastRoster)
+        end
+        lastRoster = members
+        return Copy(members)
+    end
+
+    -- The character's own rank index in the community in use (from its
+    -- role), or nil when the game does not say.
+    function DW.CommunityMyRank()
+        local id = currentClubId
+        if not (isMember and currentKind == COMMUNITY and id and C_Club and C_Club.GetMemberInfoForSelf) then
+            return nil
+        end
+        local ok, info = pcall(C_Club.GetMemberInfoForSelf, id)
+        if ok and type(info) == "table" and not DW.IsSecret(info) then
+            return RoleRank(info.role)
+        end
+        return nil
+    end
+
+    -- Asks the game for the community's members, as its own member list does
+    -- before it reads them. Who is online, the game keeps current for one
+    -- club at a time, and its Guild & Communities window takes that over
+    -- while it is open: then it is left alone.
+    function DW.FocusCommunity()
+        local id = currentClubId
+        if not (isMember and currentKind == COMMUNITY and id and C_Club) then
+            return
+        end
+        if C_Club.FocusMembers then
+            pcall(C_Club.FocusMembers, id)
+        end
+        local busy = false
+        if CommunitiesFrame and CommunitiesFrame.IsShown then
+            local ok, shown = pcall(CommunitiesFrame.IsShown, CommunitiesFrame)
+            busy = ok and shown and true or false
+        end
+        if C_Club.SetClubPresenceSubscription and not busy then
+            pcall(C_Club.SetClubPresenceSubscription, id)
+        end
+    end
+
+    -- The game's member events, gathered: many can come at once.
+    local planned = false
+    local events = CreateFrame("Frame")
+    events:SetScript("OnEvent", function(_, _, clubId)
+        if not (isMember and currentKind == COMMUNITY) then
+            return
+        end
+        if DW.IsSecret(clubId) or (clubId ~= nil and tostring(clubId) ~= currentClub) then
+            return -- about another club
+        end
+        if planned then
+            return
+        end
+        if not (C_Timer and C_Timer.After) then
+            DW.NotifyCommunityRoster()
+            return
+        end
+        planned = true
+        C_Timer.After(0.5, function()
+            planned = false
+            if isMember and currentKind == COMMUNITY then
+                DW.NotifyCommunityRoster()
+            end
+        end)
+    end)
+    for _, event in ipairs({ "CLUB_MEMBER_ADDED", "CLUB_MEMBER_REMOVED", "CLUB_MEMBER_UPDATED", "CLUB_MEMBER_PRESENCE_UPDATED",
+        "CLUB_MEMBER_ROLE_UPDATED", "CLUB_MEMBERS_UPDATED", "CLUB_SELF_MEMBER_ROLE_UPDATED" }) do
+        pcall(events.RegisterEvent, events, event)
+    end
+end
+
+-- /dw debug: what the game says about communities. Nothing of this has been
+-- seen in the game from this addon yet (docs/forever-api.md).
+DW.AddDebug("community", function(add)
+    local text = DW.DebugText
+    local function Has(name)
+        return name .. ": " .. text(C_Club ~= nil and type(C_Club[name]) == "function")
+    end
+    local function Says(name, ...)
+        if not (C_Club and type(C_Club[name]) == "function") then
+            return name .. ": mangler"
+        end
+        local ok, value = pcall(C_Club[name], ...)
+        return name .. ": " .. (ok and text(value) or "feil")
+    end
+    add(table.concat({ Has("GetSubscribedClubs"), Has("GetClubMembers"), Has("GetMemberInfo"), Has("GetMemberInfoForSelf"),
+        Has("FocusMembers"), Has("SetClubPresenceSubscription"), Has("SetAvatarTexture") }, " | "))
+    add(table.concat({ Says("IsEnabled"), Says("IsRestricted"),
+        Says("ShouldAllowClubType", Enum and Enum.ClubType and Enum.ClubType.Character or 1) }, " | "))
+    local list, whole = Communities()
+    local names = {}
+    for _, community in ipairs(list) do
+        names[#names + 1] = text(community.name) .. "#" .. text(community.clubId)
+    end
+    add("communities: " .. (names[1] and table.concat(names, ", ") or "ingen") .. " | hele listen: " .. text(whole)
+        .. " | klar: " .. text(clubsReady))
+    add("valgt: " .. text(type(DragonworldDB) == "table" and Choice() or nil) .. " | sted: " .. text(DW.PlaceKind())
+        .. " | community i bruk: " .. text(DW.IsCommunity()))
+    if DW.IsCommunity() then
+        local roster = DW.ReadCommunityRoster()
+        local online, ranked = 0, 0
+        for _, member in ipairs(roster) do
+            online = online + (member.online and 1 or 0)
+            ranked = ranked + (member.rankIndex and 1 or 0)
+        end
+        add("medlemmer: " .. #roster .. " | pålogget: " .. online .. " | med rolle: " .. ranked .. " | min rolle: "
+            .. text(DW.CommunityMyRank()) .. " | " .. Says("AreMembersReady", currentClubId))
+        local first = roster[1]
+        if first then
+            add("første medlem: key=" .. text(first.key) .. " | guid=" .. text(first.guid) .. " | class=" .. text(first.class)
+                .. " | level=" .. text(first.level) .. " | zone=" .. text(first.zone))
+        end
+    end
+end)
+
 function DW.UpdateMembership()
     if type(DragonworldDB) ~= "table" or type(DragonworldDB.places) ~= "table" then
         return -- the saved data has not been read yet
     end
     local member, waiting, guildName = isMember, waitingGuild, currentGuild
-    local known = true -- whether we know which guild this character is in
+    local kind, club, clubId = currentKind, currentClub, currentClubId
+    local known = true -- whether we know which place this character represents
 
-    if not (IsInGuild and IsInGuild()) then
-        guildName, member, waiting = nil, false, nil
+    -- A community the character chose, while it is still in it.
+    local chosen
+    local choice = Choice()
+    if choice then
+        local list, whole = Communities()
+        for _, community in ipairs(list) do
+            if community.clubId == choice then
+                chosen = community
+            end
+        end
+        if not chosen then
+            if whole and clubsReady then
+                SetChoice(nil) -- it has left that community: back to its guild
+            else
+                known = false -- the game has not given the communities (yet, or just now)
+            end
+        end
+    end
+
+    if chosen then
+        local name = chosen.name
+        local place = FindCommunityPlace(chosen.clubId)
+        if not place then
+            place = NewPlace(name, chosen.clubId, COMMUNITY)
+            if not LivePlace() then
+                DragonworldDB.livePlace = place.id -- nothing saved belongs to a place yet
+            end
+        end
+        place.name, place.nameKey = name, Plain(name)
+        place.seen = time and time() or place.seen
+        RememberCharacter(place)
+        guildName, kind, club, clubId = name, COMMUNITY, chosen.clubId, chosen.id
+        member = (place.id == DragonworldDB.livePlace)
+        waiting = (not member) and name or nil
+    elseif not known then
+        -- Keep what we knew; the game notifies us when the list is ready.
+    elseif not (IsInGuild and IsInGuild()) then
+        guildName, kind, club, clubId, member, waiting = nil, nil, nil, nil, false, nil
     else
         local name = GetGuildInfo("player")
         if type(name) == "string" and not DW.IsSecret(name) and name ~= "" then
-            guildName = name
-            local clubId = GuildClubId()
-            local place = FindPlace(name, clubId)
+            guildName, kind, club, clubId = name, "guild", nil, nil
+            local guildClub = GuildClubId()
+            local place = FindPlace(name, guildClub)
             if not place then
-                place = NewPlace(name, clubId)
+                place = NewPlace(name, guildClub)
                 -- Nothing saved belongs to a guild yet (a new install): this
                 -- guild takes the storage as it is. Otherwise the new place
                 -- starts empty, and comes into use at the next /reload.
@@ -698,7 +1247,7 @@ function DW.UpdateMembership()
                 end
             end
             place.name, place.nameKey = name, Plain(name)
-            place.clubId = clubId or place.clubId
+            place.clubId = guildClub or place.clubId
             place.seen = time and time() or place.seen
             RememberCharacter(place)
             member = (place.id == DragonworldDB.livePlace)
@@ -717,12 +1266,17 @@ function DW.UpdateMembership()
     end
 
     chatName = (member and guildName) or ADDON_TITLE
-    local guildChanged = guildName ~= currentGuild or waiting ~= waitingGuild
+    local guildChanged = guildName ~= currentGuild or waiting ~= waitingGuild or kind ~= currentKind
+        or club ~= currentClub or known ~= placeKnown
     local told = waiting ~= nil and waiting ~= waitingGuild
     currentGuild, waitingGuild = guildName, waiting
+    currentKind, currentClub, currentClubId, placeKnown = kind, club, clubId, known
 
     if member ~= isMember then
         isMember = member
+        if member and kind == COMMUNITY then
+            DW.FocusCommunity() -- its member list, before anyone reads it
+        end
         Notify(memberListeners, member)
     end
     if not hasAccess then
@@ -741,10 +1295,13 @@ end
 function DW.PrintLocked()
     if waitingGuild then
         DW.Print(L.PLACE_RELOAD:format(waitingGuild))
-    elseif IsInGuild and IsInGuild() then
+    elseif not placeKnown then
         DW.Print(L.LOCKED_LOADING)
     else
         DW.Print(L.LOCKED_NO_GUILD)
+        if #Communities() > 0 then
+            DW.Print(L.LOCKED_COMMUNITY)
+        end
         DW.Print(L.LOCKED_PERSONAL)
     end
 end
@@ -772,11 +1329,20 @@ end
 --   id          (required) short lowercase name without spaces. Used in
 --               "/dw <id>" and as the key in storage, so do not change it.
 --   titleKey    the name of the text in Locales.lua that is the module's name.
+--   Title(self) optional: the module's name right now, when it is not always
+--               the same (nothing: the text of titleKey).
 --   notesKey    the name of the text that says in one line what the module does.
 --   shortcutKey the name of the text that is the module's own shortcut, e.g. "/kast".
 --   icon        the icon on the module's chip in the main window (path or file ID).
 --   personal    true if the module only uses this account's own characters
 --               (no guild data), so alts outside the guild may use it too.
+--   outsideToo  true if the tab is also for a character that represents no
+--               guild or community, although what the module saves is a
+--               guild's (unlike personal). The module must then keep and show
+--               only what is the player's own there (the whispers in the
+--               chat tab), and check DW.IsMember() for the rest.
+--   guildOnly   true if the module needs a real guild (its bank, its chat):
+--               it is left out when the character represents a community.
 --   OnLoad(self, db)          called when saved data has been read. db is
 --                             the module's own table, and everything in it is saved.
 --   OnSlash(self, message)    called for "/dw <id> <message>".
@@ -849,7 +1415,15 @@ function DW.ColoredName(name, class)
 end
 
 -- The module's name and description in the chosen language.
+-- The module's name. A module may give it itself with Title(): the chat tab
+-- is called "Whispers" where the whispers are all it has.
 function DW.ModuleTitle(module)
+    if type(module.Title) == "function" then
+        local ok, title = pcall(module.Title, module)
+        if ok and type(title) == "string" and title ~= "" then
+            return title
+        end
+    end
     return (module.titleKey and L[module.titleKey]) or module.title or module.id
 end
 
@@ -863,18 +1437,29 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 -- The guild name is not always ready at login, so check again every time
 -- the game reports something about the guild.
-for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE" }) do
+-- The same goes for the communities (the game calls them clubs).
+for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE",
+    "INITIAL_CLUBS_LOADED", "CLUB_ADDED", "CLUB_REMOVED", "CLUB_UPDATED" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
 
 frame:SetScript("OnEvent", function(self, event, name)
     if event ~= "ADDON_LOADED" then
+        if event == "INITIAL_CLUBS_LOADED" then
+            DW.ClubsAreReady()
+        end
         DW.UpdateMembership()
         -- The guild name can arrive a bit after login without the game
         -- saying so. So check a couple more times.
         if event == "PLAYER_ENTERING_WORLD" and not isMember and C_Timer and C_Timer.After then
             C_Timer.After(3, DW.UpdateMembership)
             C_Timer.After(10, DW.UpdateMembership)
+            -- And if the game never says that its list of communities is
+            -- whole, it is taken as whole after a while.
+            C_Timer.After(20, function()
+                DW.ClubsAreReady()
+                DW.UpdateMembership()
+            end)
         end
         return
     end
