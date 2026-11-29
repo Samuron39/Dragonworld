@@ -1018,6 +1018,11 @@ function Frame:GetFrameLevel() return self.level or 1 end
 function Frame:GetEffectiveScale() return self.scale or 1 end
 function Frame:SetAlpha(alpha) assert(type(alpha) == "number" and alpha >= 0 and alpha <= 1, "SetAlpha out of range"); self.alpha = alpha end
 function Frame:GetAlpha() return self.alpha or 1 end
+-- As drawn: its own alpha times that of every frame above it.
+function Frame:GetEffectiveAlpha()
+    local above = self.parent and self.parent.GetEffectiveAlpha and self.parent:GetEffectiveAlpha() or 1
+    return (self.alpha or 1) * above
+end
 -- Tests set frame.mouseOver to put the mouse over a frame.
 function Frame:IsMouseOver() return self.mouseOver == true end
 function Frame:SetBackdrop(t) assert(self.template == "BackdropTemplate", "SetBackdrop needs BackdropTemplate"); self.backdrop = t end
@@ -21573,6 +21578,96 @@ end)()
     backpack.screenLeft = 1400
     backpack:Hide()
     flush()
+
+    -- A bag that goes away with no word to the addon: another addon may have
+    -- replaced the script the addon hooked, or put the bag away its own way.
+    -- A member's icons stood on the screen until the next reload (0.28.0).
+    backpack:Show()
+    flush()
+    click(mat)
+    backpack.shown = false   -- gone, and no OnHide
+    strip.watcher.scripts.OnUpdate(strip.watcher, 0.05)
+    check("bags: (a bag is gone with no word to the addon; the icons look for themselves a few times a second)",
+        strip:IsShown() and ns.IsCompact())
+    strip.watcher.scripts.OnUpdate(strip.watcher, 0.2)
+    check("bags: a bag that went away with no word to the addon still takes the icons with it, and the pane",
+        not strip:IsShown() and not mat:IsVisible() and not win:IsShown() and not ns.IsCompact())
+    backpack:Show()
+    flush()
+    bag2.shown = true        -- open, and no OnShow
+    strip.watcher.scripts.OnUpdate(strip.watcher, 0.2)
+    p, relTo = stripAt()
+    local movedTo = relTo
+    bag2.shown = false
+    strip.watcher.scripts.OnUpdate(strip.watcher, 0.2)
+    p, relTo = stripAt()
+    check("bags: ...and a bag that came or went that way beside another moves them",
+        strip:IsShown() and movedTo == bag2 and relTo == backpack)
+    backpack:Hide()
+    flush()
+
+    -- Another addon has bags of its own and has put the game's under a hidden
+    -- frame. The game still marks such a bag as shown when the bags are opened.
+    do
+        local function putUnder(frame, parent)
+            for index, child in ipairs(frame.parent.children) do
+                if child == frame then table.remove(frame.parent.children, index) break end
+            end
+            frame.parent = parent
+            table.insert(parent.children, frame)
+        end
+        local away = CreateFrame("Frame", nil, UIParent)
+        away:Hide()
+        putUnder(bag2, away)
+        bag2.shown = true
+        UpdateContainerFrameAnchors()
+        flush()
+        check("bags: a bag that is marked as shown but lies under a hidden frame is not open: no icons",
+            bag2:IsShown() and not bag2:IsVisible() and not strip:IsShown())
+        backpack:Show()
+        flush()
+        p, relTo = stripAt()
+        check("bags: ...they stand beside the bag that can be seen", strip:IsShown() and relTo == backpack)
+        backpack:Hide()
+        flush()
+        check("bags: ...and go with it, though the other one still says it is shown", bag2:IsShown() and not strip:IsShown())
+        bag2.shown = false
+        putUnder(bag2, UIParent)
+    end
+    combined:SetAlpha(0)
+    combined:Show()
+    flush()
+    check("bags: a bag that is faded out altogether is not open either", combined:IsVisible() and not strip:IsShown())
+    combined:SetAlpha(1)
+    strip.watcher.scripts.OnUpdate(strip.watcher, 0.2)
+    p, relTo = stripAt()
+    check("bags: ...and gets the icons when it has faded in, though no bag was shown or hidden then", strip:IsShown() and relTo == combined)
+    combined:Hide()
+    flush()
+
+    -- The look after the game is done with its bags waits for a timer.
+    do
+        local after = C_Timer.After
+        C_Timer.After = function() error("no timers now") end
+        local opened = pcall(backpack.Show, backpack)
+        local came = strip:IsShown()
+        local closed = pcall(backpack.Hide, backpack)
+        C_Timer.After = after
+        check("bags: when the game will not take a timer, the icons look at once instead of waiting for ever",
+            opened and closed and came and not strip:IsShown())
+        flush()
+    end
+
+    clearChat()
+    backpack:Show()
+    flush()
+    dw("debug")
+    check("bags: /dw debug says what the game reports about its bags",
+        has("[bags]") and has("icons made: true | shown: true | beside: ContainerFrame1") and has("ContainerFrame1: shown true | visible true | alpha 1")
+        and not has("FEIL"), chatText())
+    backpack:Hide()
+    flush()
+    clearChat()
 
     local untouched = true
     for key in pairs(backpack) do if not keysBefore[key] then untouched = false end end

@@ -545,13 +545,27 @@ local BAG_SHORTCUTS = {
 local bagStrip        -- our frame beside the bags; the icons are its children
 local bagIcons = {}
 local bagWindows = {} -- the game's bag windows that are hooked
+local bagBeside       -- the open bag found at the last look: the one the icons stand beside
 local bagRoom = 0     -- how far the bag reaches on the right of the icons
 local bagUpdateQueued = false
+local BAG_LOOK_EVERY = 0.2 -- seconds between two looks the addon takes at the bags by itself
 
 -- A number the addon may calculate with: the game may hand out secret values
 -- for where its frames are.
 local function PlainNumber(value)
     return type(value) == "number" and not DW.IsSecret(value)
+end
+
+-- Open, as the player sees it. The game closes a bag by hiding it, but another
+-- addon may put the game's bags away some other way: under a frame that is
+-- hidden, or faded out. Such a bag still says it is shown, so that alone is
+-- not asked.
+local function BagIsOpen(bag)
+    if not bag:IsVisible() then
+        return false
+    end
+    local alpha = type(bag.GetEffectiveAlpha) == "function" and bag:GetEffectiveAlpha()
+    return not (PlainNumber(alpha) and alpha < 0.05)
 end
 
 -- The open bag the icons stand beside: the leftmost one, and of several in
@@ -560,7 +574,7 @@ end
 local function BagToStandBeside()
     local best, bestLeft, bestBottom
     for _, bag in ipairs(bagWindows) do
-        if bag:IsShown() then
+        if BagIsOpen(bag) then
             local left, bottom, scale = bag:GetLeft(), bag:GetBottom(), bag:GetEffectiveScale()
             if PlainNumber(left) and PlainNumber(bottom) and PlainNumber(scale) then
                 left, bottom = left * scale, bottom * scale
@@ -583,7 +597,11 @@ local function UpdateBagStrip()
         return
     end
     local ok, bag = pcall(BagToStandBeside)
-    if not ok or not DW.HasAccess() then
+    if not ok then
+        bag = nil
+    end
+    bagBeside = bag
+    if not DW.HasAccess() then
         bag = nil
     end
     local count = 0
@@ -617,14 +635,34 @@ local function UpdateBagStrip()
 end
 
 -- The game shows, hides and moves several bags in one go: look once, after it.
+-- A timer the game would not take must not leave the look waiting for ever.
 local function QueueBagStrip()
     if bagUpdateQueued then
         return
     end
-    bagUpdateQueued = true
     if C_Timer and C_Timer.After then
-        C_Timer.After(0, UpdateBagStrip)
-    else
+        bagUpdateQueued = pcall(C_Timer.After, 0, UpdateBagStrip)
+    end
+    if not bagUpdateQueued then
+        UpdateBagStrip()
+    end
+end
+
+-- A few times a second the addon also looks at the bags by itself: a bag can
+-- come or go with no word to the scripts hooked below (another addon may have
+-- replaced them, or put the bag away some other way, or faded it in), and
+-- icons that missed a bag closing stood there until the next reload.
+local function WatchBags(self, elapsed)
+    self.sinceLook = (self.sinceLook or 0) + (PlainNumber(elapsed) and elapsed or BAG_LOOK_EVERY)
+    if self.sinceLook < BAG_LOOK_EVERY then
+        return
+    end
+    self.sinceLook = 0
+    local ok, bag = pcall(BagToStandBeside)
+    if not ok then
+        bag = nil
+    end
+    if bag ~= bagBeside then
         UpdateBagStrip()
     end
 end
@@ -698,7 +736,7 @@ local function SetUpBagStrip()
         found[#found + 1] = _G["ContainerFrame" .. index]
     end
     for _, bag in ipairs(found) do
-        if type(bag) == "table" and type(bag.HookScript) == "function" and type(bag.IsShown) == "function"
+        if type(bag) == "table" and type(bag.HookScript) == "function" and type(bag.IsVisible) == "function"
             and type(bag.GetLeft) == "function" and type(bag.GetBottom) == "function"
             and pcall(bag.HookScript, bag, "OnShow", QueueBagStrip) and pcall(bag.HookScript, bag, "OnHide", QueueBagStrip) then
             bagWindows[#bagWindows + 1] = bag
@@ -715,6 +753,10 @@ local function SetUpBagStrip()
     bagStrip:SetFrameStrata("MEDIUM")
     bagStrip:SetSize(BAG_ICON, BAG_ICON)
     bagStrip:Hide()
+    -- A frame of its own looks at the bags (WatchBags): the strip gets no
+    -- OnUpdate while it is hidden.
+    bagStrip.watcher = CreateFrame("Frame")
+    bagStrip.watcher:SetScript("OnUpdate", WatchBags)
     for _, shortcut in ipairs(BAG_SHORTCUTS) do
         bagIcons[#bagIcons + 1] = CreateBagIcon(bagStrip, shortcut)
     end
@@ -723,6 +765,23 @@ end
 
 DW.OnMembershipChanged(UpdateBagStrip)
 DW.OnAccessChanged(UpdateBagStrip)
+
+-- What the game says about its bags, for when the icons do not follow them.
+DW.AddDebug("bags", function(add)
+    local text = DW.DebugText
+    add("icons made: " .. text(bagStrip ~= nil) .. " | shown: " .. text(bagStrip ~= nil and bagStrip:IsShown())
+        .. " | beside: " .. text(bagBeside and bagBeside.GetName and bagBeside:GetName())
+        .. " | look waiting: " .. text(bagUpdateQueued) .. " | bags hooked: " .. #bagWindows)
+    for _, bag in ipairs(bagWindows) do
+        if bag:IsShown() or bag:IsVisible() then
+            local parent = type(bag.GetParent) == "function" and bag:GetParent()
+            add(text(bag.GetName and bag:GetName()) .. ": shown " .. text(bag:IsShown()) .. " | visible " .. text(bag:IsVisible())
+                .. " | alpha " .. text(type(bag.GetEffectiveAlpha) == "function" and bag:GetEffectiveAlpha())
+                .. " | under " .. text(type(parent) == "table" and parent.GetName and parent:GetName())
+                .. " | left " .. text(bag:GetLeft()) .. " | bottom " .. text(bag:GetBottom()))
+        end
+    end
+end)
 
 -- The shortcut whose pane is open in the compact view looks selected, like
 -- the game's own tab for the page that is showing.
