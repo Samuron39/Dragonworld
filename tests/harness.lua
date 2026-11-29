@@ -9772,6 +9772,52 @@ end)()
     check("the real window afterwards is not the example", not notice.news:IsShown() and notice.title.text == "Oppdater Dragonworld!" and notice.ok.label.text == "OK")
     notice:Hide()
 
+    -- The copy from CurseForge (DW.CURSEFORGE, written into that zip by
+    -- tools\curseforge-zip.ps1): the CurseForge app updates it.
+    check("the repository's copy is not the CurseForge one", ns.CURSEFORGE == false and not ns.IsCurseForge())
+    ns.CURSEFORGE = true
+    DragonworldDB.update = { running = ns.RELEASE }
+    clearChat()
+    verReceive("V\t6.0.0\t6.0.0", "Altine-Stormrage")
+    check("the CurseForge copy: a newer version says to update in the CurseForge app, with no link and a shorter window",
+        notice:IsShown() and notice.title.text == "Oppdater Dragonworld!" and notice.text.text == ns.strings.nb.UP_TEXT:format("6.0.0", ns.RELEASE)
+        and notice.how:IsShown() and notice.how.text == ns.strings.nb.UP_HOW_CF and not notice.link:IsShown() and notice.height == 206
+        and notice.ok.label.text == "OK" and not notice.later:IsShown(), tostring(notice.how.text) .. " / " .. tostring(notice.height))
+    check("...and in chat, without the download link",
+        has("Versjon 6.0.0 av addonen er ute (du har " .. ns.RELEASE .. "). Oppdater den i CurseForge-appen.") and not has("github"), chatText())
+    check("...and it still asks the guild what is new", all(sentNow(VER)) == "Q\t6.0.0\tnb")
+    notice.ok.scripts.OnClick(notice.ok)
+    settings:Refresh()
+    check("...Settings says the CurseForge app updates it, and shows neither the link nor Dragonworld Updater's text",
+        settings.versionStatus.text == "Versjon 6.0.0 er ute - oppdater!" and not settings.link:IsShown()
+        and settings.linkHint.text == ns.strings.nb.UP_CF_HINT and settings.autoText.text == "", settings.linkHint.text)
+    ns.AUTO_UPDATE = true
+    settings:Refresh()
+    check("...unless Dragonworld Updater's automatic updates are on for this PC: then it is that job's copy",
+        not ns.IsCurseForge() and settings.link:IsShown() and settings.linkHint.text == ns.strings.nb.UP_LINK_HINT
+        and settings.autoText.text == ns.strings.nb.UP_AUTO_ON)
+    ns.AUTO_UPDATE = false
+    ns.CURSEFORGE = false
+    settings:Refresh()
+    check("...and the usual copy has the link and the updater's text as before",
+        settings.link:IsShown() and settings.link.text == ns.DOWNLOAD_URL and settings.linkHint.text == ns.strings.nb.UP_LINK_HINT
+        and settings.autoText.text == ns.strings.nb.UP_AUTO_OFF)
+    local curseBad = {}
+    for _, language in ipairs(ns.LANGUAGES) do
+        local s = ns.strings[language.code]
+        for _, key in ipairs({ "UP_HOW_CF", "UP_CHAT_CF", "UP_CF_HINT", "WEL_LINK_WHISPER_CF" }) do
+            local text = s[key] or ""
+            if not text:find("CurseForge", 1, true) or text:lower():find("github", 1, true) or text:find("Updater", 1, true) or text:find("http", 1, true) then
+                curseBad[#curseBad + 1] = language.code .. " " .. key
+            end
+        end
+        -- With the longest guild name the game allows (24 letters).
+        local whisper = (s.WEL_LINK_WHISPER_CF or ""):format(("G"):rep(24))
+        if #whisper > 255 or whisper:find("|", 1, true) then curseBad[#curseBad + 1] = language.code .. " whisper " .. #whisper end
+    end
+    check("the CurseForge copy's texts name the CurseForge app in every language, never the updater or a link, and the whisper fits in one chat message",
+        #curseBad == 0, table.concat(curseBad, ", "))
+
     DragonworldDB.update = {}
     check("nothing else went out", #sentNow(VER) == 0)
 end)()
@@ -20632,6 +20678,17 @@ end)()
     click(banner.button)
     check("guild look: the third greeting names the member, then the guild",
         lastChat().chatType == "GUILD" and lastChat().text == "Hei Lenkemann, og velkommen til Dragon World!", lastChat().text)
+    flush()
+    -- The copy from CurseForge sends the new member to the CurseForge app.
+    ns.CURSEFORGE = true
+    C_GuildInfo.Invite("Kursmann")
+    sys("Kursmann has joined the guild.")
+    click(banner.button2)
+    check("the CurseForge copy: the whisper names the CurseForge app instead of the addon's page",
+        lastChat().chatType == "WHISPER" and lastChat().target == "Kursmann" and lastChat().text == nb.WEL_LINK_WHISPER_CF:format("Dragon World")
+        and lastChat().text:find("CurseForge-appen", 1, true) ~= nil and lastChat().text:find(PAGE, 1, true) == nil, lastChat().text)
+    ns.CURSEFORGE = false
+    click(banner.button)
     flush()
     guild.name = nil
     fire("PLAYER_GUILD_UPDATE", "player")

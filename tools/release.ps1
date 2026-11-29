@@ -26,6 +26,8 @@
 #      Installer-Dragonworld.cmd øverst) og en GitHub release med zip-en og
 #      installeringsfilen. Oppdateringsprogrammet henter alltid siste release.
 #   6. Kopierer addonen inn i spillet (med mindre -NoInstall).
+#   7. Lager dist\Dragonworld-CurseForge.zip (tools\curseforge-zip.ps1): samme
+#      addon uten Updater-mappen. Den lastes opp for hånd på CurseForge.
 #
 # Versjoner som bare testes i spillet underveis trenger ikke dette: de har
 # fortsatt forrige DW.RELEASE, så ingen i guilden blir bedt om å oppdatere.
@@ -204,6 +206,16 @@ try {
             $relative = $_.FullName.Substring($Game.Length).TrimStart('\')
             if (-not (Test-Path -LiteralPath (Join-Path $Addon $relative))) { Remove-Item -LiteralPath $_.FullName -Force }
         }
+    }
+
+    # 7. The copy for CurseForge: no Updater folder, and DW.CURSEFORGE = true
+    #    (see curseforge-zip.ps1). It is uploaded by hand. A failure here must
+    #    not stop a release that is already out.
+    Step 'Lager zip for CurseForge'
+    try {
+        & (Join-Path $PSScriptRoot 'curseforge-zip.ps1') -Ref "v$version"
+    } catch {
+        Write-Warning "CurseForge-zip-en ble ikke laget: $($_.Exception.Message)"
     }
 
     $url = (gh release view "v$version" --json url --jq .url)

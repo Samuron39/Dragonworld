@@ -1079,14 +1079,25 @@ local function CreateSettingsPanel(parent)
             self.versionStatus:SetText(L.UP_IS_NEWEST)
             self.versionStatus:SetTextColor(0.40, 0.90, 0.40)
         end
+        -- The copy from CurseForge is updated by the CurseForge app: one line
+        -- that says so, in place of the link and Dragonworld Updater's text.
+        local curse = DW.IsCurseForge()
         self.link:SetText(DW.DOWNLOAD_URL or "")
-        self.linkHint:SetText(L.UP_LINK_HINT)
-        self.autoText:SetText(DW.IsAutoUpdate() and L.UP_AUTO_ON or L.UP_AUTO_OFF)
+        self.link:SetShown(not curse)
+        self.linkHint:ClearAllPoints()
+        if curse then
+            self.linkHint:SetPoint("TOPLEFT", self.versionStatus, "BOTTOMLEFT", 0, -4)
+        else
+            self.linkHint:SetPoint("TOPLEFT", self.link, "BOTTOMLEFT", -6, -4)
+        end
+        self.linkHint:SetText(curse and L.UP_CF_HINT or L.UP_LINK_HINT)
+        self.autoText:SetText(curse and "" or (DW.IsAutoUpdate() and L.UP_AUTO_ON or L.UP_AUTO_OFF))
         -- The scrolling part is as tall as what is in it: the chain from the
         -- version status down to the automatic-update text.
+        local linkHeight = curse and 0 or (self.link:GetHeight() + 4)
+        local autoHeight = curse and 0 or (self.autoText:GetStringHeight() + 4)
         self.left:SetHeight(math.ceil(-self.versionStatusY + self.versionStatus:GetStringHeight() + 4
-            + self.link:GetHeight() + 4 + self.linkHint:GetStringHeight() + 4
-            + self.autoText:GetStringHeight() + 8))
+            + linkHeight + self.linkHint:GetStringHeight() + autoHeight + 8))
 
         -- The list of tabs, laid out as the menu: a tab that lies under
         -- another one stands under it, a step in, and the folder comes last

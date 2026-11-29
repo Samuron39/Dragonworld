@@ -1,0 +1,64 @@
+# Dragonworld
+
+**A guild addon for World of Warcraft Forever.** Everything a guild needs in one window: what happened while you were away, who is online and what they can craft, who wants to run a dungeon, boss tactics drawn on a board, profession leveling routes, your items and materials across all your characters, guild events with sign-up, and more.
+
+It works in **any guild**, and in a community. The guild tabs show your own guild, under its own name and with its emblem. The personal tabs and your whispers work on every character, also one without a guild. (It was made by the guild Dragonworld, hence the name.)
+
+In English, Norsk, Nederlands, Deutsch, Dansk, Svenska and Français.
+
+Open it with the dragon head at the minimap, or type `/dw`.
+
+## What it does
+
+Each feature is a tab in the addon's window.
+
+### For the guild
+
+- **Home**: what has happened since you last played. New announcements, events and polls, milestones, who levelled up, joined or left, and who is online now.
+- **Roster**: the whole guild in one list, also members who are offline, with level, rank, legacy points, professions and last online. Click a name for a member card with gear, talents, an "About me" and your own private notes.
+- **Who can craft it?**: search everything guild members can make, and see who can craft it and how many of them are online. An item's tooltip can show it too.
+- **Dungeons**: say which dungeons you want to run and why (quest, loot or xp), see who else is open for what, and whisper or invite from the list. **Lead a group** tells members with a fitting role and level that a group needs them, and they can ask to join with one click.
+- **Quest together**: the guild members in your zone, with those on the same quests as you at the top.
+- **Tactics**: draw a boss fight on a board, scene by scene. Markers for the boss, adds, tanks, healers and DPS, arrows, areas and short texts, on a drawn room or the game's own map of the dungeon. **Show to group** steps through the scenes for everyone in your group who has the addon.
+- **Guild Events**: events with sign-up (coming, maybe, not coming), roles, standby, weekly repeats and reminders. An event can be put in the game's calendar.
+- **Achievements**: a banner with a Gratz! button when a member reaches level 20, 30, 40, 50 or 60, reaches 300 in a profession or completes a Legacy Challenge. Goals for the whole guild, and a welcome for new members.
+- **Guild Bank**: see what is in the guild bank without standing at it.
+- **Chat & Log**: the guild chat with a reply box, your whispers kept per person, and the guild log.
+- **Announcements, Suggestions and polls**: messages from the officers to the whole guild, a suggestion box, and polls any member can start.
+
+### For you
+
+- **Bags & Bank**: everything in the bags and the bank on all your characters, with their gold added up, and statistics on gold earned and spent.
+- **Professions**: a route up in a profession. What to craft and how many, from your skill now to 75, 150, 225 or 300, as fewest crafts, fewest materials or cheapest, with a shopping list that subtracts what you already have. Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking, Tailoring, Cooking and First Aid.
+- **Materials**: the crafting materials on all your characters. An item's tooltip says which professions use it.
+- **Tidy Bag**: shows which quest items in your bags are no longer needed, and discards them with one click per item. It never suggests crafting materials, items you can sell or quest items with a time limit.
+- **Keybinds**: keeps a set of key bindings for each of your two talent specs, and can switch them when you change spec.
+
+The addon also adds small shortcut tabs to some of the game's own windows (Guild & Communities, Professions, Looking For Group, Legacy, and beside an open bag). Each one can be turned off under Settings. The minimap button, and a button you can drag onto your action bar, blink softly when something new happens.
+
+## Getting started
+
+The addon learns from what you open in the game. Do this once:
+
+1. Log in on each of your characters and open the bank.
+2. Open each of your professions.
+3. Open the guild bank, so it is updated for everyone.
+4. Pick a status at the top right of the window.
+
+## What is shared, and with whom
+
+The addon talks only to other players who have it, through the game's own addon messages: in your guild, and in your group for Tactics. Nothing leaves the game.
+
+- Your guild sees your status, your professions and recipes, and the gear, talents and legacy points on your member card.
+- Quest together sends your zone and the quests in your log to guild members with the addon. Nothing of it is saved, and one box turns it off.
+- Your alts are shown as yours only if you tick them under My characters.
+- Bags & Bank, Materials, your gold and your whispers are shown only to you.
+- In a community the addon talks over a hidden chat channel, which is not private the way guild chat is.
+
+## Updates
+
+The CurseForge app updates the addon. The addons in a guild tell each other which version they have, so the game tells you when a newer one is out.
+
+## Credits
+
+The profession routes are worked out by Dragonworld itself, from the game client's recipe tables (as published by [wago.tools](https://wago.tools/db2/)) and the trainer lists of [Warcraft Wiki](https://warcraft.wiki.gg/). Because it builds on Warcraft Wiki's text, the data file `Modules/ProfessionData.lua` is licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

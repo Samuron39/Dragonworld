@@ -1534,7 +1534,10 @@ local function SendAddonLink(entry)
     if type(entry) ~= "table" or entry.sample or not entry.invited or entry.linkSent then
         return false
     end
-    if DW.SendChat(L.WEL_LINK_WHISPER:format(DW.DisplayName(), InstallPage()), "WHISPER", entry.target or entry.name) then
+    -- From the CurseForge copy the whisper names the CurseForge app, not the page.
+    local text = DW.IsCurseForge() and L.WEL_LINK_WHISPER_CF:format(DW.DisplayName())
+        or L.WEL_LINK_WHISPER:format(DW.DisplayName(), InstallPage())
+    if DW.SendChat(text, "WHISPER", entry.target or entry.name) then
         entry.linkSent = true
         return true
     end

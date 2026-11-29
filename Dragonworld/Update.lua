@@ -13,6 +13,8 @@
 --     background job has surely fetched it (DW.RELEASED_AT + 20 minutes).
 --   * Without it: "Oppdater Dragonworld!" (update Dragonworld), with how to do
 --     it and the download link.
+--   * In the copy from CurseForge (DW.CURSEFORGE): the same window, but it
+--     says to update in the CurseForge app, and has no link.
 --
 -- How it works:
 --   * A little after login the addon announces which version it has.
@@ -184,6 +186,15 @@ end
 -- Is automatic update turned on for this PC?
 function DW.IsAutoUpdate()
     return DW.AUTO_UPDATE == true
+end
+
+-- Is this the copy from CurseForge (DW.CURSEFORGE in Version.lua)? It has no
+-- Dragonworld Updater, and the CurseForge app updates it: the update window,
+-- Settings and the welcome whisper then name the CurseForge app, and show no
+-- download link. Not when Dragonworld Updater's automatic updates are on for
+-- this PC: then that job replaces the copy, as for everyone else.
+function DW.IsCurseForge()
+    return DW.CURSEFORGE == true and not DW.IsAutoUpdate()
 end
 
 local listeners = {}
@@ -518,6 +529,15 @@ local function RefreshPopup()
         popup.text:SetText((reload and L.UP_READY_RELOAD or L.UP_READY_RESTART):format(newest))
         popup.how:Hide()
         popup.link:Hide()
+    elseif DW.IsCurseForge() then
+        -- The CurseForge app updates this copy: no link, so the window is
+        -- shorter by the link's row.
+        popup:SetHeight(206 + newsHeight)
+        popup.title:SetText(L.UP_TITLE)
+        popup.text:SetText(L.UP_TEXT:format(newest, MyVersion()))
+        popup.how:SetText(L.UP_HOW_CF)
+        popup.how:Show()
+        popup.link:Hide()
     else
         popup:SetHeight(236 + newsHeight)
         popup.title:SetText(L.UP_TITLE)
@@ -610,6 +630,8 @@ local function MaybeShowPopup()
     shownFor = newest
     if DW.IsAutoUpdate() then
         DW.Print((DW.UpdateNeedsRestart() and L.UP_CHAT_RESTART or L.UP_CHAT_RELOAD):format(newest))
+    elseif DW.IsCurseForge() then
+        DW.Print(L.UP_CHAT_CF:format(newest, MyVersion()))
     else
         DW.Print(L.UP_CHAT:format(newest, MyVersion(), DW.DOWNLOAD_URL or ""))
     end

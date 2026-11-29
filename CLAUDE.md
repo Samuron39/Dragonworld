@@ -47,6 +47,17 @@ If the script stops after "Committer og pusher" (the tag is on GitHub, but `gh r
 
 From a worktree (`.claude\worktrees\...`): the script stops if GitHub's `main` has work the worktree lacks, which happens when another session released in the meantime. Then run `git merge origin/main`, run the tests and release again; never release around it, or that work disappears from the guild's addon. Set `$env:NODE_PATH` to the main checkout's `tests\node_modules` first (a worktree has none). Afterwards the main checkout's own `main` is behind GitHub: `git pull --ff-only` there when it has no unsaved work.
 
+## CurseForge
+
+The release script also builds `dist\Dragonworld-CurseForge.zip` (`tools\curseforge-zip.ps1`, which can be run alone with `-Ref vX.Y.Z`). The user uploads it by hand at authors.curseforge.com (Files > Add File, game version Forever, the same news as the release); a release is not on CurseForge until they have. `curseforge\` holds the project page's summary, description and logo: update the description when the addon gets a new tab.
+
+That copy differs in two ways, and both must stay true or CurseForge may reject it:
+
+- No script files. The `Updater` folder is left out, and the script stops on any file type outside its list (`$Allowed`).
+- No pointing to downloads outside CurseForge. Its `Version.lua` has `DW.CURSEFORGE = true`, and `DW.IsCurseForge()` (Update.lua) then picks the texts that name the CurseForge app (they end in `_CF` in Locales.lua) instead of Dragonworld Updater and the GitHub link. A new text that mentions the updater, the installer or the download link needs a `_CF` twin.
+
+`Modules\ProfessionData.lua` is licensed CC BY-SA 4.0 because it builds on Warcraft Wiki, which the project page credits. Nothing from Wowhead may go into the addon: its terms allow personal use only, and credit with a link does not change that.
+
 ## A new PC
 
 The user works on more than one PC; the code moves through GitHub (`git pull` / `git push`), not by copying folders. On a PC where the repository was just cloned:
