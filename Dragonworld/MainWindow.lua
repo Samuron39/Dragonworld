@@ -687,12 +687,14 @@ local function CreateArrowButton(parent, direction)
     return button
 end
 
--- Settings has two columns under the language choice: buttons, flashing and
--- version on the left, the order of the tabs on the right.
+-- Settings has two columns under the language choice: buttons, flashing,
+-- the shortcuts in the game's windows and version on the left, the order of
+-- the tabs on the right.
 local RIGHT_COLUMN, RIGHT_WIDTH = 330, 266
 local ORDER_TOP, ORDER_ROW = -136, 24
 local ORDER_INDENT = 16 -- how far in a line stands for each step down in the menu
 local SETTINGS_SCROLL_TOP, SETTINGS_LEFT_WIDTH = -118, 296 -- the scrolling part of the left column
+local SHORTCUT_X = 34 -- the boxes for the shortcuts stand as far in as the blink choices
 
 -- The height of a line in the list of tabs: smaller when there are many
 -- tabs, so the last one stays above the bottom edge.
@@ -950,6 +952,46 @@ local function CreateSettingsPanel(parent)
     panel.actionHint:SetJustifyH("LEFT")
     y = y - 18 - 32 - 14
 
+    -- The shortcuts in the game's windows (Minimap.lua): a box for each one,
+    -- under the name of the window it is in. Unticked, it is not put there.
+    panel.shortcutLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    Below(panel.shortcutLabel, 16, y)
+    panel.shortcutHint = left:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    panel.shortcutHint:SetWidth(SETTINGS_LEFT_WIDTH - 16 - 6)
+    panel.shortcutHint:SetJustifyH("LEFT")
+    panel.shortcutHint:SetWordWrap(false)
+    Below(panel.shortcutHint, 16, y - 16)
+    y = y - 36
+    panel.shortcutHeadings, panel.shortcutChecks = {}, {}
+    for _, group in ipairs(DW.GameShortcuts and DW.GameShortcuts() or {}) do
+        local heading = left:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        heading.titleKey = group.titleKey
+        Below(heading, 20, y)
+        panel.shortcutHeadings[#panel.shortcutHeadings + 1] = heading
+        y = y - 14
+        for _, item in ipairs(group.items) do
+            local check = CreateCheck(left, SHORTCUT_X, y, function(self)
+                DW.SetShortcutOn(self.key, self:GetChecked() and true or false)
+            end)
+            Below(check, SHORTCUT_X, y)
+            check.key, check.module, check.titleKey = item.key, item.module, item.titleKey
+            check.icon = left:CreateTexture(nil, "ARTWORK")
+            check.icon:SetSize(16, 16)
+            check.icon:SetPoint("LEFT", check, "RIGHT", 4, 0)
+            check.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            check.icon:SetTexture(item.icon)
+            check.label:ClearAllPoints()
+            check.label:SetPoint("LEFT", check.icon, "RIGHT", 6, 0)
+            -- Box 24, gap 4, icon 16, gap 6: the name ends inside the column.
+            check.label:SetWidth(SETTINGS_LEFT_WIDTH - (SHORTCUT_X + 50) - 6)
+            check.label:SetWordWrap(false)
+            panel.shortcutChecks[#panel.shortcutChecks + 1] = check
+            y = y - KIND_ROW
+        end
+        y = y - 6
+    end
+    y = y - 10
+
     -- The version, and whether a newer one exists (Update.lua). The texts
     -- below the version wrap, so each one hangs from the one above it.
     local textWidth = SETTINGS_LEFT_WIDTH - 16 - 6
@@ -1002,6 +1044,17 @@ local function CreateSettingsPanel(parent)
 
         self.actionLabel:SetText(L.AB_LABEL)
         self.actionHint:SetText(L.AB_HINT)
+
+        self.shortcutLabel:SetText(L.SC_LABEL)
+        self.shortcutHint:SetText(L.SC_HINT)
+        for _, heading in ipairs(self.shortcutHeadings) do
+            heading:SetText(L[heading.titleKey])
+        end
+        for _, check in ipairs(self.shortcutChecks) do
+            local module = check.module and DW.modules[check.module]
+            check.label:SetText(check.titleKey and L[check.titleKey] or (module and DW.ModuleTitle(module)) or "")
+            check:SetChecked(DW.IsShortcutOn(check.key))
+        end
 
         self.versionLabel:SetText(L.UP_LABEL)
         self.versionText:SetText(L.UP_YOURS:format(DW.RELEASE or "?"))

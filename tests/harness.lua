@@ -21682,6 +21682,178 @@ end)()
     clearChat()
 end)()
 
+-- ============ turning the shortcuts off (Minimap.lua, Settings in MainWindow.lua) ============
+-- Under Settings there is a box for every shortcut the addon puts in or
+-- beside one of the game's windows: the icons by the bags, the side tabs in
+-- Professions, Looking For Group and Legacy, and the two tabs in the guild
+-- window. Unticked, the shortcut is not put there, on any character.
+;(function()
+    local function click(button) button.scripts.OnClick(button) end
+    local function top(region) return select(5, region:GetPoint(1)) end
+    local function under(region) return (select(2, region:GetPoint(1))) end
+    local function child(window, id)
+        for _, candidate in ipairs(window.children) do if candidate.module == id then return candidate end end
+    end
+    local wasShown = win:IsShown()
+    local language = ns.GetLanguage()
+    ns.SetLanguage("en", true)
+    ns.OpenSettings()
+    settings:Refresh()
+    local checks, headings = settings.shortcutChecks or {}, settings.shortcutHeadings or {}
+    local byKey, order, titles = {}, {}, {}
+    for _, box in ipairs(checks) do byKey[box.key] = box; order[#order + 1] = box.key end
+    for _, heading in ipairs(headings) do titles[#titles + 1] = heading.text end
+    local function set(key, on) byKey[key].checked = on; click(byKey[key]) end
+
+    check("shortcuts: Settings has a box for each of the nine, under the name of the game window it is in",
+        table.concat(order, " ") == "bags:materialer bags:guildbank bags:ryddesekk professions:professions professions:materialer "
+            .. "lfg:dungeons legacy:achievements guild:addon guild:achievements"
+        and table.concat(titles, " / ") == "By the bags / Professions / Looking For Group / Legacy / Guild & Communities"
+        and settings.shortcutLabel.text == "Shortcuts in the game's windows" and settings.shortcutHint.text == ns.strings.en.SC_HINT,
+        table.concat(order, " ") .. " | " .. table.concat(titles, " / "))
+    local allOn, inside = true, true
+    for _, box in ipairs(checks) do
+        allOn = allOn and box.checked == true and ns.IsShortcutOn(box.key)
+        local _, _, _, x = box:GetPoint(1)
+        inside = inside and box.parent == settings.left and box.label:GetWidth() > 100 and x + 24 + 4 + 16 + 6 + box.label:GetWidth() <= 296
+    end
+    check("shortcuts: every box is ticked from the start, with the tab's name and the shortcut's own icon beside it",
+        allOn and DragonworldDB.minimap.shortcutsOff == nil
+        and byKey["bags:materialer"].label.text == ns.ModuleTitle(ns.modules.materialer)
+        and byKey["bags:materialer"].icon.texture == "Interface\\Icons\\INV_Ore_Copper_01"
+        and byKey["bags:guildbank"].icon.texture == ns.modules.guildbank.icon
+        and byKey["professions:professions"].icon.texture == "Interface\\Icons\\INV_Misc_Book_09"
+        and byKey["lfg:dungeons"].label.text == ns.ModuleTitle(ns.modules.dungeons)
+        and byKey["guild:addon"].label.text == ns.strings.en.COMPACT_FULL and byKey["guild:addon"].icon.texture == ns.ACTION_ICON)
+    check("shortcuts: the list is in the scrolling column, between the action bar button and the version, and every name ends inside it",
+        inside and top(settings.shortcutLabel) < top(settings.actionSource) - 32 and top(checks[1]) < top(settings.shortcutLabel)
+        and top(settings.versionLabel) < top(checks[#checks]) - 22 and settings.left:GetHeight() > 400,
+        settings.left:GetHeight())
+
+    -- By the bags.
+    local strip = DragonworldBagShortcuts
+    local mat, bank, tidy = child(strip, "materialer"), child(strip, "guildbank"), child(strip, "ryddesekk")
+    ContainerFrame1:Show()
+    flush()
+    check("shortcuts: (a bag is open, and all three icons stand by it)",
+        strip:IsShown() and mat:IsShown() and bank:IsShown() and tidy:IsShown() and strip:GetHeight() == 86)
+    set("bags:guildbank", false)
+    check("shortcuts: unticking Guild Bank by the bags takes that icon away at once, with no hole left, and the choice is saved",
+        strip:IsShown() and mat:IsShown() and not bank:IsShown() and tidy:IsShown() and strip:GetHeight() == 56 and top(tidy) == -30
+        and DragonworldDB.minimap.shortcutsOff["bags:guildbank"] == true and not ns.IsShortcutOn("bags:guildbank")
+        and byKey["bags:guildbank"].checked == false)
+    set("bags:materialer", false)
+    set("bags:ryddesekk", false)
+    check("shortcuts: with all three unticked nothing stands by the bag", not strip:IsShown() and ContainerFrame1:IsShown())
+    ContainerFrame1:Hide()
+    flush()
+    ContainerFrame1:Show()
+    flush()
+    strip.watcher.scripts.OnUpdate(strip.watcher, 0.2)
+    check("shortcuts: ...also when the bag is opened again", not strip:IsShown())
+    set("bags:ryddesekk", true)
+    check("shortcuts: ticking one again puts that icon back at once", strip:IsShown() and tidy:IsShown() and not mat:IsShown() and strip:GetHeight() == 26)
+    set("bags:materialer", true)
+    set("bags:guildbank", true)
+    check("shortcuts: with every box ticked again nothing is left in the saved data",
+        DragonworldDB.minimap.shortcutsOff == nil and strip:GetHeight() == 86 and mat:IsShown() and bank:IsShown() and tidy:IsShown())
+    -- As the saved data is read at the next login.
+    DragonworldDB.minimap.shortcutsOff = { ["bags:ryddesekk"] = true }
+    ContainerFrame1:Hide()
+    flush()
+    ContainerFrame1:Show()
+    flush()
+    settings:Refresh()
+    check("shortcuts: a saved choice holds the next time: the icon stays away and its box is unticked",
+        strip:IsShown() and mat:IsShown() and bank:IsShown() and not tidy:IsShown() and byKey["bags:ryddesekk"].checked == false
+        and byKey["bags:materialer"].checked == true)
+    set("bags:ryddesekk", true)
+    ContainerFrame1:Hide()
+    flush()
+
+    -- The Professions window: two shortcuts, one under the other.
+    local pf = ProfessionsFrame
+    local profTab, matTab = child(pf, "professions"), child(pf, "materialer")
+    pf:Show()
+    pf:RefreshRightTabs()
+    local gameTab = under(profTab)
+    check("shortcuts: (the Professions window has its two shortcuts, one under the other)",
+        profTab:IsShown() and matTab:IsShown() and under(matTab) == profTab and gameTab ~= nil)
+    set("professions:professions", false)
+    check("shortcuts: unticking the first one there takes it away, and the other moves up under the game's own tabs",
+        not profTab:IsShown() and matTab:IsShown() and under(matTab) == gameTab and top(matTab) == -2)
+    check("shortcuts: ...and the same tab's shortcut in another window is left alone", ns.IsShortcutOn("bags:materialer") and ns.IsShortcutOn("professions:materialer"))
+    set("professions:materialer", false)
+    pf:RefreshRightTabs()
+    check("shortcuts: with both unticked the game's window is as the game made it, also when it sets up its tabs again",
+        not profTab:IsShown() and not matTab:IsShown())
+    set("professions:professions", true)
+    set("professions:materialer", true)
+    check("shortcuts: ...and both are back when ticked", profTab:IsShown() and matTab:IsShown() and under(profTab) == gameTab and under(matTab) == profTab)
+    pf:Hide()
+
+    -- Looking For Group and Legacy: one shortcut each.
+    local lfg, legacy = LFGParentFrame, LegacySystemFrame
+    local dgTab, achTab = child(lfg, "dungeons"), child(legacy, "achievements")
+    lfg:Show()
+    lfg:UpdateTabs()
+    legacy:Show()
+    legacy:SelectPage(1)
+    local before = dgTab:IsShown() and achTab:IsShown()
+    set("lfg:dungeons", false)
+    set("legacy:achievements", false)
+    local gone = not dgTab:IsShown() and not achTab:IsShown()
+    lfg:UpdateTabs()
+    legacy:SelectPage(2)
+    gone = gone and not dgTab:IsShown() and not achTab:IsShown()
+    set("lfg:dungeons", true)
+    set("legacy:achievements", true)
+    check("shortcuts: the ones in Looking For Group and Legacy go and come back the same way",
+        before and gone and dgTab:IsShown() and achTab:IsShown())
+    lfg:Hide()
+    legacy:Hide()
+
+    -- The guild window: the tab that opens the addon, and Achievements under it.
+    local gw, gt, at = CommunitiesFrame, DragonworldGuildTab, DragonworldGuildAchievementsTab
+    gw:Show()
+    gw:UpdateCommunitiesTabs()
+    local lowest = under(gt)
+    check("shortcuts: (the guild window has the addon's tab, and Achievements under it)",
+        ns.IsMember() and not ns.IsCommunity() and gt:IsShown() and at:IsShown() and under(at) == gt and lowest ~= nil)
+    set("guild:addon", false)
+    local p, relTo, relPoint, x, y = at:GetPoint(1)
+    check("shortcuts: unticking the addon's own tab in the guild window takes it away, and Achievements moves up under the game's tabs",
+        not gt:IsShown() and at:IsShown() and p == "TOPLEFT" and relTo == lowest and relPoint == "BOTTOMLEFT" and x == 0 and y == -20)
+    set("guild:achievements", false)
+    gw:UpdateCommunitiesTabs()
+    check("shortcuts: ...and with both unticked neither is there", not gt:IsShown() and not at:IsShown())
+    set("guild:addon", true)
+    check("shortcuts: the addon's tab can be there alone", gt:IsShown() and not at:IsShown() and under(gt) == lowest)
+    set("guild:achievements", true)
+    check("shortcuts: ...and with both ticked they stand as before", gt:IsShown() and at:IsShown() and under(at) == gt and DragonworldDB.minimap.shortcutsOff == nil)
+    gw:Hide()
+
+    -- The texts follow the language. The game has no Norwegian client, so its
+    -- windows keep their English names there; German has Blizzard's own.
+    ns.SetLanguage("nb", true)
+    settings:Refresh()
+    check("shortcuts: the list follows the language, with the game's own names for its windows",
+        settings.shortcutLabel.text == "Snarveier i spillets vinduer" and headings[1].text == "Ved baggene" and headings[3].text == "Looking For Group"
+        and byKey["bags:ryddesekk"].label.text == "Ryddesekk" and byKey["guild:addon"].label.text == ns.strings.nb.COMPACT_FULL,
+        tostring(settings.shortcutLabel.text) .. " / " .. tostring(headings[1] and headings[1].text))
+    ns.SetLanguage("de", true)
+    settings:Refresh()
+    check("shortcuts: ...German has the names of the German client", headings[2].text == "Berufe" and headings[3].text == "Gruppensuche"
+        and headings[5].text == "Gilde & Communitys")
+
+    -- Leave things as the remaining tests expect.
+    ns.SetLanguage(language, true)
+    win:Hide()
+    if wasShown then ns.OpenModule("ryddesekk") end
+    flush()
+    clearChat()
+end)()
+
 -- ============ choosing a community in the window (MainWindow.lua) ============
 -- "Switch", by the subtitle, is a button that opens the list of the places
 -- the character can represent: its guild and its communities. A click on a

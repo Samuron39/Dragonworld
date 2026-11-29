@@ -11,11 +11,11 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.28.1"
+DW.RELEASE = "0.28.2"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1795957369
+DW.RELEASED_AT = 1795961169
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
@@ -26,7 +26,7 @@ DW.RESTART_RELEASE = "0.28.0"
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "Fixed: the icons beside the bags could stay on the screen after the bags were closed, until a reload.", nb = "Rettet: ikonene ved baggene kunne bli stående på skjermen etter at baggene var lukket, helt til en reload.", nl = "Opgelost: de pictogrammen bij de tassen konden op het scherm blijven staan nadat de tassen gesloten waren, tot een reload.", de = "Behoben: Die Symbole an den Taschen konnten nach dem Schließen der Taschen auf dem Bildschirm stehen bleiben, bis zum Neuladen.", da = "Rettet: ikonerne ved taskerne kunne blive stående på skærmen, efter at taskerne var lukket, indtil et reload.", sv = "Rättat: ikonerna vid väskorna kunde stå kvar på skärmen efter att väskorna stängts, tills en reload.", fr = "Corrigé : les icônes près des sacs pouvaient rester à l'écran après la fermeture des sacs, jusqu'à un rechargement." }
+DW.RELEASE_NEWS = { en = "New under Settings: turn off the addon's shortcuts in the game's windows one by one (by the bags, in Professions, Looking For Group, Legacy and the guild window).", nb = "Nytt under Innstillinger: slå av addonens snarveier i spillets vinduer én og én (ved baggene, i Professions, Looking For Group, Legacy og guild-vinduet).", nl = "Nieuw onder Instellingen: zet de snelkoppelingen van de addon in de spelvensters één voor één uit (bij de tassen, in Professions, Looking For Group, Legacy en het guildvenster).", de = "Neu unter Einstellungen: Die Buttons des Addons in den Fenstern des Spiels lassen sich einzeln abschalten (bei den Taschen, in Berufe, Gruppensuche, Legacy und im Gildenfenster).", da = "Nyt under Indstillinger: slå addonens genveje i spillets vinduer fra én for én (ved taskerne, i Professions, Looking For Group, Legacy og guild-vinduet).", sv = "Nytt under Inställningar: stäng av addonens genvägar i spelets fönster en och en (vid väskorna, i Professions, Looking For Group, Legacy och guild-fönstret).", fr = "Nouveau dans Options : désactive un par un les raccourcis de l'addon dans les fenêtres du jeu (près des sacs, dans Métiers, Recherche de groupe, Legacy et la fenêtre de guilde)." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by

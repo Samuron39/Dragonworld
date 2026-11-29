@@ -12,7 +12,8 @@
 -- "Shortcuts under the game's side tabs"). Beside an open bag stand three small
 -- icons, for Materials, Guild Bank and Tidy Bag (see "Shortcuts beside the bags"). The
 -- Dragonworld tab opens the whole addon; the other shortcuts open only their
--- pane, beside the game window.
+-- pane, beside the game window. Each of them can be turned off under Settings
+-- (see "Shortcuts the player has turned off").
 
 local ADDON_NAME, DW = ...
 local L = DW.L
@@ -160,6 +161,19 @@ function DW.ToggleMinimapButton()
     return not settings.hide
 end
 
+-- Shortcuts the player has turned off -------------------------------------------
+--
+-- Every button the addon puts in or beside one of the game's windows can be
+-- turned off under Settings, one by one: not everyone wants them there. A
+-- shortcut is known by where it is and what it opens ("bags:materialer",
+-- "guild:addon"). The ones turned off are remembered for the whole account,
+-- with the minimap button's own choices (settings.shortcutsOff).
+
+local function ShortcutOn(place, id)
+    local off = settings.shortcutsOff
+    return not (type(off) == "table" and off[place .. ":" .. id])
+end
+
 -- The tab in the guild window -----------------------------------------------------
 --
 -- The game's window "Guild & Communities" (CommunitiesFrame in Blizzard_Communities)
@@ -210,17 +224,21 @@ local function UpdateGuildTab()
     local roster, info = window.RosterTab, window.GuildInfoTab
     local show = DW.IsMember() and not DW.IsCommunity() and below ~= nil and type(roster) == "table" and roster:IsShown()
         and (type(info) ~= "table" or info:IsShown())
-    if show then
+    -- Each of the two can be turned off under Settings: the one that is left
+    -- stands right under the game's tabs.
+    local addon = show and ShortcutOn("guild", "addon")
+    if addon then
         guildTab:ClearAllPoints()
         guildTab:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -20)
+        below = guildTab
     end
-    guildTab:SetShown(show and true or false)
+    guildTab:SetShown(addon and true or false)
 
     if achievementsTab then
-        local achievements = show and DW.modules.achievements ~= nil
+        local achievements = show and DW.modules.achievements ~= nil and ShortcutOn("guild", "achievements")
         if achievements then
             achievementsTab:ClearAllPoints()
-            achievementsTab:SetPoint("TOPLEFT", guildTab, "BOTTOMLEFT", 0, -20)
+            achievementsTab:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -20)
         end
         achievementsTab:SetShown(achievements and true or false)
     end
@@ -367,6 +385,7 @@ DW.OnMembershipChanged(UpdateGuildTab)
 local SIDE_WINDOWS = {
     {
         addon = "Blizzard_Professions", frame = "ProfessionsFrame", refresh = "RefreshRightTabs",
+        place = "professions", titleKey = "SC_PROFESSIONS",
         gameTabs = function(window)
             local list = { window.ProfessionsOverviewTab }
             for _, tab in ipairs(type(window.rightProfessionTabs) == "table" and window.rightProfessionTabs or {}) do
@@ -383,6 +402,7 @@ local SIDE_WINDOWS = {
     },
     {
         addon = "Blizzard_GroupFinder_VanillaStyle", frame = "LFGParentFrame", refresh = "UpdateTabs",
+        place = "lfg", titleKey = "SC_LFG",
         gameTabs = function(window)
             return { window.ListingTab, window.BrowsingTab, window.WhoListingTab }
         end,
@@ -396,6 +416,7 @@ local SIDE_WINDOWS = {
         -- The Legacy window (Progress Track, Legacy Challenges, Legacy Tree).
         -- Its tabs never hide, and SelectPage runs on every change of page.
         addon = "Blizzard_LegacySystem", frame = "LegacySystemFrame", refresh = "SelectPage",
+        place = "legacy", titleKey = "SC_LEGACY",
         gameTabs = function(window)
             return { window.LegacyRewardTrackTab, window.LegacyChallengeTab, window.LegacyTreeTab }
         end,
@@ -437,7 +458,7 @@ local function UpdateSideTabs(side)
     local above = LowestShown(side.gameTabs(created[1]:GetParent()))
     local show = DW.HasAccess() and above ~= nil
     for _, tab in ipairs(created) do
-        if show and DW.modules[tab.module] and DW.CanUseModule(tab.module) then
+        if show and DW.modules[tab.module] and DW.CanUseModule(tab.module) and ShortcutOn(side.place, tab.module) then
             tab:ClearAllPoints()
             tab:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -2)
             tab:Show()
@@ -589,8 +610,9 @@ local function BagToStandBeside()
     return best
 end
 
--- Shows the icons beside the bag (those whose tab this character may use),
--- the first one on top, or hides them when no bag is open.
+-- Shows the icons beside the bag (those whose tab this character may use and
+-- has not turned off under Settings), the first one on top, or hides them
+-- when no bag is open.
 local function UpdateBagStrip()
     bagUpdateQueued = false
     if not bagStrip then
@@ -607,6 +629,7 @@ local function UpdateBagStrip()
     local count = 0
     for _, icon in ipairs(bagIcons) do
         local show = bag ~= nil and DW.modules[icon.module] ~= nil and DW.CanUseModule(icon.module)
+            and ShortcutOn("bags", icon.module)
         if show then
             icon:ClearAllPoints()
             icon:SetPoint("TOP", 0, -count * (BAG_ICON + BAG_ICON_GAP))
@@ -834,6 +857,56 @@ local function UpdateAllSideTabs()
 end
 DW.OnMembershipChanged(UpdateAllSideTabs)
 DW.OnAccessChanged(UpdateAllSideTabs)
+
+-- For Settings: every shortcut in the game's windows, window by window, as
+--   { { place = "bags", titleKey = "SC_BAGS", items = {
+--         { key = "bags:materialer", module = "materialer", icon = ... }, ... } }, ... }
+-- An item opens a tab (module), or has a text of its own (titleKey): the tab
+-- in the guild window that opens the whole addon. Made from the lists the
+-- shortcuts themselves are made from, so the two cannot come apart.
+function DW.GameShortcuts()
+    local list = {}
+    local function Add(place, titleKey, shortcuts)
+        local items = {}
+        for _, shortcut in ipairs(shortcuts) do
+            local module = shortcut.module and DW.modules[shortcut.module]
+            if module or shortcut.titleKey then
+                items[#items + 1] = {
+                    key = place .. ":" .. (shortcut.module or shortcut.id), module = shortcut.module, titleKey = shortcut.titleKey,
+                    icon = shortcut.icon or (module and module.icon) or DW.ICON,
+                }
+            end
+        end
+        if #items > 0 then
+            list[#list + 1] = { place = place, titleKey = titleKey, items = items }
+        end
+    end
+    Add("bags", "SC_BAGS", BAG_SHORTCUTS)
+    for _, side in ipairs(SIDE_WINDOWS) do
+        Add(side.place, side.titleKey, side.shortcuts)
+    end
+    Add("guild", "SC_GUILD", {
+        { id = "addon", titleKey = "COMPACT_FULL", icon = DW.ACTION_ICON or DW.ICON },
+        { module = "achievements", icon = ACHIEVEMENTS_ICON },
+    })
+    return list
+end
+
+-- Is this shortcut (a key from DW.GameShortcuts) shown where it belongs?
+function DW.IsShortcutOn(key)
+    local off = settings.shortcutsOff
+    return not (type(off) == "table" and off[key])
+end
+
+-- Turns a shortcut on or off, at once and for the whole account.
+function DW.SetShortcutOn(key, on)
+    local off = type(settings.shortcutsOff) == "table" and settings.shortcutsOff or {}
+    off[key] = (not on) or nil
+    settings.shortcutsOff = next(off) ~= nil and off or nil
+    UpdateGuildTab()
+    UpdateAllSideTabs()
+    UpdateBagStrip()
+end
 
 DW.OnAlertsChanged(function()
     for _, side in ipairs(SIDE_WINDOWS) do
