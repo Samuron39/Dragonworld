@@ -4,7 +4,7 @@ A guild addon for World of Warcraft Forever that works in any guild, made by the
 
 ## English
 
-Dragonworld is a guild addon for World of Warcraft Forever. It works in any guild (it was made by the guild Dragonworld, hence the name). The guild tabs show your own guild, under its own name. The personal tabs (Materials, Bank, Professions, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild, and so do your whispers.
+Dragonworld is a guild addon for World of Warcraft Forever. It works in any guild (it was made by the guild Dragonworld, hence the name). The guild tabs show your own guild, under its own name. The personal tabs (Bags & Bank, Professions, Materials, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild, and so do your whispers.
 
 **Install (first time)**
 
@@ -37,7 +37,7 @@ The updater only downloads the newest `Dragonworld.zip` from this page and repla
 
 ## Norsk
 
-Dragonworld er en guild-addon for World of Warcraft Forever. Den virker i alle guilder (den er laget av guilden Dragonworld, derav navnet). Guild-fanene viser din egen guild, under guildens eget navn. De personlige fanene (Materialer, Professions, Ryddesekk, Keybinds, Taktikk) virker på alle karakterer, også en uten guild.
+Dragonworld er en guild-addon for World of Warcraft Forever. Den virker i alle guilder (den er laget av guilden Dragonworld, derav navnet). Guild-fanene viser din egen guild, under guildens eget navn. De personlige fanene (Bagger og bank, Professions, Materialer, Ryddesekk, Keybinds, Taktikk) virker på alle karakterer, også en uten guild.
 
 **Installere (første gang)**
 
@@ -68,7 +68,7 @@ Uten sier addonen "Oppdater Dragonworld!" i spillet. Lukk spillet, dobbeltklikk 
 
 ## Nederlands
 
-Dragonworld is een guild-addon voor World of Warcraft Forever. Hij werkt in elke guild (hij is gemaakt door de guild Dragonworld, vandaar de naam). De guild-tabbladen tonen je eigen guild, onder de naam van die guild. De persoonlijke tabbladen (Materialen, Beroepen, Opruimtas, Keybinds, Tactiek) werken op elk personage, ook een zonder guild.
+Dragonworld is een guild-addon voor World of Warcraft Forever. Hij werkt in elke guild (hij is gemaakt door de guild Dragonworld, vandaar de naam). De guild-tabbladen tonen je eigen guild, onder de naam van die guild. De persoonlijke tabbladen (Tassen en bank, Beroepen, Materialen, Opruimtas, Keybinds, Tactiek) werken op elk personage, ook een zonder guild.
 
 **Installeren (eerste keer)**
 

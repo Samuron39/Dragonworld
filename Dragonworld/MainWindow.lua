@@ -58,6 +58,7 @@ local window
 local moduleChips = {} -- chips for the modules, top to bottom
 local panels = {}      -- [module id or SETTINGS] = the frame with the content
 local selected         -- what is shown now
+local closedParent     -- the open tab whose own tabs the player has closed with a second click
 local pending          -- what to open when the language is chosen
 local compact = false  -- the window is the compact view (only while it is shown)
 local compactDock      -- the game window the compact view was opened from
@@ -371,8 +372,11 @@ local folderChip -- made with the window
 -- under Professions, Guild Bank under Bank). Its chip is shown only while that tab or the tab
 -- itself is open, right below it and a little to the right, so the menu is
 -- one chip shorter the rest of the time; until then that tab's chip has a
--- small "+". It follows that tab everywhere, into the folder and in the
--- order, so it has no line of its own in the list under Settings.
+-- small "+", and while its tabs show a "-", like the folder. A second click
+-- on the tab that is open closes its tabs again, and a third opens them
+-- (closedParent; opening another tab forgets it). It follows that tab
+-- everywhere, into the folder and in the order, so it has no line of its own
+-- in the list under Settings.
 
 -- The tab this one lies under, or nothing.
 function DW.TabParent(id)
@@ -383,16 +387,19 @@ function DW.TabParent(id)
     end
 end
 
--- The small "+" on a tab whose own tabs are not showing.
-local function MarkMore(chip, on)
-    if on and not chip.more then
+-- The small mark on a tab that has tabs of its own: "+" while they are not
+-- showing, "-" while they are. No mark (nil) on any other tab.
+local function MarkMore(chip, mark)
+    if mark and not chip.more then
         chip.more = chip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         chip.more:SetPoint("RIGHT", -12, 0)
-        chip.more:SetText("+")
     end
     if chip.more then
-        chip.more:SetShown(on)
-        chip.label:SetPoint("RIGHT", on and -30 or -12, 0)
+        if mark then
+            chip.more:SetText(mark)
+        end
+        chip.more:SetShown(mark ~= nil)
+        chip.label:SetPoint("RIGHT", mark and -30 or -12, 0)
     end
 end
 
@@ -457,6 +464,7 @@ local function LayoutChips()
     -- that one, the tab is laid out like any other.
     local under, childrenOf = {}, {}
     for _, chip in ipairs(moduleChips) do
+        chip.hasOwnTabs = nil
         local parent = DW.CanUseModule(chip.id) and DW.TabParent(chip.id)
         if parent and DW.CanUseModule(parent) then
             under[chip] = parent
@@ -479,19 +487,21 @@ local function LayoutChips()
         end
         return holds
     end
-    -- A chip, and below it the tabs that lie under it while one of them is open.
+    -- A chip, and below it the tabs that lie under it while one of them is
+    -- open (unless the player has closed them with a second click).
     local function Add(chip, level)
         shown[#shown + 1] = chip
         depth[chip] = level
         local children = childrenOf[chip.id]
-        local expanded = children ~= nil and HoldsSelected(chip)
+        local expanded = children ~= nil and HoldsSelected(chip) and chip.id ~= closedParent
         if expanded then
             for _, child in ipairs(children) do
                 shown[#shown + 1] = child
                 depth[child] = level + 1
             end
         end
-        MarkMore(chip, children ~= nil and not expanded)
+        chip.hasOwnTabs = children ~= nil or nil
+        MarkMore(chip, children ~= nil and (expanded and "-" or "+") or nil)
     end
     for _, chip in ipairs(moduleChips) do
         if DW.CanUseModule(chip.id) and not inFolder[chip] and not under[chip] then
@@ -1156,6 +1166,9 @@ local function Select(id)
         id = FirstModuleID()
         module = DW.modules[id]
     end
+    if id ~= selected then
+        closedParent = nil -- its own tabs show again when it is opened anew
+    end
     selected = id
 
     for _, chip in ipairs(moduleChips) do
@@ -1677,6 +1690,18 @@ end
 -- with a button that reloads. All of it is kept current with
 -- DW.OnGuildChanged, further down.
 local Look = {}
+
+-- A click on a tab in the menu opens it. A click on the tab that is already
+-- open, when it has tabs of its own under it, closes those, and the next
+-- click opens them again: the tab itself stays open.
+function Look.ClickTab(chip)
+    if chip.id == selected and chip.hasOwnTabs then
+        closedParent = closedParent ~= chip.id and chip.id or nil
+        LayoutChips()
+        return
+    end
+    Select(chip.id)
+end
 
 local TITLE_SIZE, TITLE_MIN_SIZE = 32, 16
 -- From the logo to the status buttons at the top right (414 wide, 46 in).
@@ -2655,9 +2680,7 @@ local function CreateWindow()
         if module.CreatePanel then
             local chip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, module.icon or DW.ICON)
             chip.id = module.id
-            chip:SetScript("OnClick", function(self)
-                Select(self.id)
-            end)
+            chip:SetScript("OnClick", Look.ClickTab)
             moduleChips[#moduleChips + 1] = chip
         end
     end

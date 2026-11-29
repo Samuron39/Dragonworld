@@ -10,7 +10,7 @@
 -- the Dragonworld tabs Professions and Materialer, in Looking For Group a
 -- shortcut to Dungeons, and in the Legacy window a shortcut to Achievements (see
 -- "Shortcuts under the game's side tabs"). Beside an open bag stand three small
--- icons, for Materials, Guild Bank and Tidy Bag (see "Shortcuts beside the bags"). The
+-- icons, for Bags & Bank, Guild Bank and Tidy Bag (see "Shortcuts beside the bags"). The
 -- Dragonworld tab opens the whole addon; the other shortcuts open only their
 -- pane, beside the game window. Each of them can be turned off under Settings
 -- (see "Shortcuts the player has turned off").
@@ -136,6 +136,13 @@ end
 -- Called from the core when saved data has been read in.
 function DW.InitMinimapButton(saved)
     settings = saved
+    -- The first icon beside the bags opened Materials until 0.28.2 and opens
+    -- Bags & Bank now: whoever turned it off under Settings still has it off.
+    local off = settings.shortcutsOff
+    if type(off) == "table" and off["bags:materialer"] then
+        off["bags:materialer"] = nil
+        off["bags:bank"] = true
+    end
     if not button then
         button = CreateButton()
     end
@@ -537,7 +544,7 @@ end
 
 -- Shortcuts beside the bags ---------------------------------------------------------
 --
--- While a bag is open, small icons stand beside it: Materials, Guild Bank and
+-- While a bag is open, small icons stand beside it: Bags & Bank, Guild Bank and
 -- Tidy Bag. A click opens that tab's pane beside the bags (the compact view), a second
 -- click closes it, and the icon is lit while its pane is open. The pane
 -- closes with the last bag.
@@ -558,8 +565,9 @@ local BAG_ICON, BAG_ICON_GAP = 26, 4
 local BAG_STRIP_GAP = 3    -- between the bag and the icons
 local MAX_BAG_WINDOWS = 13
 local BAG_SHORTCUTS = {
-    -- Ore, as in the Professions window: the tab's own anvil is Blacksmithing's icon.
-    { module = "materialer", icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+    -- Everything in the bags and the bank (Bank.lua). Until 0.28.2 this one
+    -- opened Materials, which then had that list as its "Everything".
+    { module = "bank" },
     { module = "guildbank" },
     { module = "ryddesekk" },
 }

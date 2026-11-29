@@ -2,10 +2,9 @@
 -- Keeps track of crafting materials on all your characters, both in the
 -- bags and in the bank, and shows them together in the main window. You can
 -- filter on where they are (all, in bags, in bank) and by character.
--- "Everything" shows all items instead of only the materials, and the gold
--- on each character is shown too, so you can see what your alts are holding.
--- The Bank tab (Bank.lua) shows the same numbers its own way: what is in
--- the bank, character by character (see "For the Bank tab" below).
+-- This file also reads and saves everything else in the bags and the bank,
+-- and the gold: the Bank tab (Bank.lua, "Bags & Bank") shows that, through
+-- DW.Stored (see "For the Bank tab" below). The tab here shows materials only.
 --
 -- How the numbers are collected:
 --   * The bags are read when you log in and every time their contents change.
@@ -47,7 +46,6 @@ local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 --       allBags, allBank = { [itemID] = count }   every item
 --       money = copper, moneyTime = time
 --   }
---   db.kind = "all" when "Everything" is chosen
 --   db.items[itemID] = { name, quality }   names we have seen, so items on
 --                                          other characters can be shown by name
 --   db.reagents[itemID] = { [profession] = true }   which professions
@@ -312,6 +310,10 @@ local function CurrentCharacter()
 end
 
 local bankOpen = false
+-- How many slots the last reading found in the bags, and in the bank when
+-- it was read then: the Bank tab tells a bag that was not loaded yet from
+-- an item that is new by them.
+local lastBagSlots, lastBankSlots
 
 local function Scan()
     local character = CurrentCharacter()
@@ -319,10 +321,11 @@ local function Scan()
         return
     end
 
-    character.bags, character.allBags = CountItems(BAG_CONTAINERS)
+    character.bags, character.allBags, lastBagSlots = CountItems(BAG_CONTAINERS)
     character.bagsTime = time()
     ReadMoney(character)
 
+    lastBankSlots = nil
     if bankOpen then
         local materials, all, slots = CountItems(BankContainers())
         -- If we found no bank slots, the bank is not readable right now. Then
@@ -330,6 +333,7 @@ local function Scan()
         if slots > 0 then
             character.bank, character.allBank = materials, all
             character.bankTime = time()
+            lastBankSlots = slots
         end
     end
 end
@@ -418,22 +422,9 @@ local function DisplayName(key)
     return name
 end
 
--- db.kind is "all" when "Everything" is chosen, otherwise only materials are shown.
-local function ShowsAll()
-    return db.kind == "all"
-end
-
--- What the character has in the bags or the bank ("bags" or "bank"), by the
--- current filter. Characters read before "Everything" existed only have the
--- materials until they log in again.
+-- The materials the character has in the bags or the bank ("bags" or "bank").
 local function Counts(character, where)
-    local counts
-    if ShowsAll() then
-        counts = character[where == "bags" and "allBags" or "allBank"]
-    end
-    if type(counts) ~= "table" then
-        counts = character[where]
-    end
+    local counts = character[where]
     return type(counts) == "table" and counts or {}
 end
 
@@ -453,18 +444,6 @@ local function Money(copper)
     if silver > 0 then parts[#parts + 1] = silver .. "s" end
     if rest > 0 or #parts == 0 then parts[#parts + 1] = rest .. "c" end
     return table.concat(parts, " ")
-end
-
--- The gold of the chosen character, or of all of them together.
-local function TotalMoney()
-    local total = 0
-    for key, character in pairs(db.characters) do
-        if type(character) == "table" and (filterCharacter == nil or filterCharacter == key)
-            and type(character.money) == "number" then
-            total = total + character.money
-        end
-    end
-    return total
 end
 
 -- Sums the items by the current filter. One entry per item,
@@ -629,17 +608,11 @@ RefreshPanel = function()
         filterCharacter = nil
     end
 
-    local all = ShowsAll()
-    panel.title:SetText(all and L.MAT_PANEL_TITLE_ALL or L.MAT_PANEL_TITLE)
+    panel.title:SetText(L.MAT_PANEL_TITLE)
     panel.searchLabel:SetText(L.MAT_SEARCH)
-    panel.headerItem:SetText(all and L.MAT_HEADER_ITEM_ALL or L.MAT_HEADER_ITEM)
+    panel.headerItem:SetText(L.MAT_HEADER_ITEM)
     panel.headerCount:SetText(L.MAT_HEADER_COUNT)
-    panel.empty:SetText(all and L.MAT_EMPTY_ALL or L.MAT_EMPTY)
-    panel.kindChips.materials.label:SetText(L.MAT_KIND_MATERIALS)
-    panel.kindChips.all.label:SetText(L.MAT_KIND_ALL)
-    panel.kindChips.materials:SetSelected(not all)
-    panel.kindChips.all:SetSelected(all)
-    panel.gold:SetText(L.MAT_GOLD:format(Money(TotalMoney())))
+    panel.empty:SetText(L.MAT_EMPTY)
 
     panel.sourceChips.all.label:SetText(L.MAT_SOURCE_ALL)
     panel.sourceChips.bags.label:SetText(L.MAT_SOURCE_BAGS)
@@ -735,48 +708,6 @@ local function CreatePanel(parent)
     f.headerCount = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.headerCount:SetPoint("TOPRIGHT", -38, -108)
 
-    -- What to show: only the materials, or everything.
-    f.kindChips = {}
-    for index, kind in ipairs({ "all", "materials" }) do
-        local chip = DW.CreateChip(f, 100, 26)
-        chip:SetPoint("TOPRIGHT", -14 - (index - 1) * 106, -76)
-        chip.label:SetJustifyH("CENTER")
-        chip:SetScript("OnClick", function()
-            db.kind = (kind == "all") and "all" or nil
-            RefreshPanel()
-        end)
-        f.kindChips[kind] = chip
-    end
-
-    -- The gold, in the header row. Hover to see it per character.
-    f.goldBox = CreateFrame("Frame", nil, f)
-    f.goldBox:SetSize(260, 16)
-    f.goldBox:SetPoint("TOPRIGHT", -130, -106)
-    f.goldBox:EnableMouse(true)
-    f.gold = f.goldBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.gold:SetAllPoints(f.goldBox)
-    f.gold:SetJustifyH("RIGHT")
-    f.goldBox:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine(L.MAT_GOLD_TITLE)
-        local unknown = false
-        for _, key in ipairs(SortedCharacterKeys()) do
-            local money = db.characters[key].money
-            if type(money) == "number" then
-                GameTooltip:AddDoubleLine(DisplayName(key), Money(money), 1, 1, 1, 1, 1, 1)
-            else
-                unknown = true
-            end
-        end
-        if unknown then
-            GameTooltip:AddLine(L.MAT_GOLD_UNKNOWN, 0.75, 0.75, 0.75, true)
-        end
-        GameTooltip:Show()
-    end)
-    f.goldBox:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-
     local scroll = CreateFrame("ScrollFrame", "DragonworldMaterialerScroll", f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, -124)
     scroll:SetPoint("BOTTOMRIGHT", -30, 34)
@@ -809,14 +740,14 @@ end
 
 -- For the Bank tab ---------------------------------------------------------------
 --
--- Modules\Bank.lua shows the same saved numbers in its own way: what is in
--- the bank, character by character. It reads them through DW.Stored, and
--- changes nothing that is saved.
+-- Modules\Bank.lua shows the saved numbers its own way: everything in the
+-- bags and the bank, the gold, and what came in last. It reads them through
+-- DW.Stored, and changes nothing that is saved here.
 
 local readCallbacks = {}
 
 -- Everything the character has in the bags or the bank ("bags" or "bank"),
--- whatever the Materials tab is set to show.
+-- not only the materials.
 local function Everything(character, where)
     local counts = character[where == "bags" and "allBags" or "allBank"]
     if type(counts) ~= "table" then
@@ -847,6 +778,33 @@ function DW.Stored.Bank(key)
         return nil
     end
     return Everything(character, "bank"), character.bankTime
+end
+
+-- Everything the character has in the bags or the bank ("bags" or "bank"),
+-- { [itemID] = count }. Empty for a character that is not known, and for a
+-- bank that was never read (DW.Stored.Bank tells those two apart).
+function DW.Stored.Items(key, where)
+    local character = db.characters[key]
+    if type(character) ~= "table" then
+        return {}
+    end
+    return Everything(character, where)
+end
+
+-- The character's gold in copper, or nothing when it has not been read.
+function DW.Stored.Money(key)
+    local character = db.characters[key]
+    local money = type(character) == "table" and character.money
+    return type(money) == "number" and money or nil
+end
+
+-- An amount in copper as text ("12g 50s 3c", or with the game's coins).
+DW.Stored.MoneyText = Money
+
+-- What the last reading found: how many slots the bags have, and how many
+-- the bank has when it was read then (nothing when it was not).
+function DW.Stored.LastScan()
+    return lastBagSlots, lastBankSlots
 end
 
 -- The item's name, quality and icon. A name the game has not loaded yet
@@ -882,7 +840,8 @@ end
 -- The menu for choosing a character (see OpenCharacterMenu).
 DW.Stored.CharacterMenu = OpenCharacterMenu
 
--- callback() runs after the numbers were read again, or a name arrived.
+-- callback() runs after the numbers were read again, the gold changed, or a
+-- name arrived.
 function DW.Stored.OnRead(callback)
     readCallbacks[#readCallbacks + 1] = callback
 end
@@ -933,7 +892,7 @@ frame:SetScript("OnEvent", function(self, event, itemID)
         local character = CurrentCharacter()
         if character then
             ReadMoney(character)
-            RefreshPanel()
+            Changed()
         end
     elseif event == "BANKFRAME_OPENED" then
         bankOpen = true
@@ -1026,6 +985,7 @@ DW.RegisterModule({
         if type(saved.reagents) ~= "table" then
             saved.reagents = {}
         end
+        saved.kind = nil -- "Everything" was a choice here until 0.28.2; it is the Bank tab now
         db = saved
     end,
 

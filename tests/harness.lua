@@ -9170,31 +9170,10 @@ ns.SetMinimapButtonShown(true)
     flush()
     check("the alt's gold and all its items are recorded", me.money == 52500 and me.allBags[7] == 2 and me.bags[7] == nil and me.allBags[20] == 1)
     matChip.scripts.OnClick(matChip)
-    check("only the materials are shown at first", matRow("Iron Sword") == nil and matRow("Copper Ore") ~= nil
-        and matPanel.kindChips.materials.selected and matPanel.kindChips.materials.label.text == "Materialer")
-    matPanel.kindChips.all.scripts.OnClick(matPanel.kindChips.all)
-    check("\"Alt\" shows every item, with its own heading", matRow("Iron Sword") ~= nil and matRow("Copper Ore") ~= nil
-        and matPanel.title.text == "Alt på karakterene dine" and matPanel.headerItem.text == "Gjenstand" and matPanel.kindChips.all.selected
-        and DragonworldDB.modules.materialer.kind == "all", matPanel.title.text)
-    local others = DragonworldDB.modules.materialer.characters
-    others["Bankie-Stormrage"] = { name = "Bankie", realm = "Stormrage", money = 1000000, bags = { [21] = 2 }, bank = {} }
-    matPanel.kindChips.materials.scripts.OnClick(matPanel.kindChips.materials)
-    local copper = 0
-    for _, c in pairs(others) do if type(c) == "table" and type(c.money) == "number" then copper = copper + c.money end end
-    check("the gold of all the characters is added up", copper > 1052500
-        and matPanel.gold.text == ("Gull: %dg %ds %dc"):format(copper // 10000, copper // 100 % 100, copper % 100), matPanel.gold.text)
-    matPanel.kindChips.all.scripts.OnClick(matPanel.kindChips.all)
-    check("a character read before this version shows its materials under \"Alt\" too", matRow("Linen Cloth") ~= nil, matDescribe())
-    matPanel.goldBox.scripts.OnEnter(matPanel.goldBox)
-    local tip = table.concat(GameTooltip.lines, " / ")
-    check("hovering the gold lists it per character, and says who is not counted yet",
-        tip:find("Gull på karakterene dine", 1, true) and tip:find("Bankie = 100g", 1, true) and (tip:find("Logg inn", 1, true) ~= nil) == (function()
-            for _, c in pairs(others) do if type(c) == "table" and type(c.money) ~= "number" then return true end end
-            return false
-        end)(), tip)
-    matPanel.goldBox.scripts.OnLeave(matPanel.goldBox)
-    others["Bankie-Stormrage"] = nil
-    matPanel.kindChips.materials.scripts.OnClick(matPanel.kindChips.materials)
+    check("Materials shows the materials only: everything else, and the gold, is the Bags & Bank tab's",
+        matRow("Iron Sword") == nil and matRow("Copper Ore") ~= nil and matPanel.kindChips == nil and matPanel.gold == nil
+        and matPanel.title.text == "Håndverksmaterialer på karakterene dine" and matPanel.headerItem.text == "Materiale", matPanel.title.text)
+    DragonworldDB.modules.materialer.kind = nil
     BAGS[0][2] = candle
     fakeMoney = 1234567
     kast("merk " .. link(4))
@@ -20994,8 +20973,8 @@ end)()
         and chipByID.home.more == nil and count == closedCount and not names:find("materialer", 1, true), names)
     click(prof)
     names, count = menu()
-    check("under: with Professions open, Materials stands right below it, a little to the right, and the plus is gone",
-        ns.IsModuleShown("professions") and mat:IsShown() and not prof.more:IsShown() and count == closedCount + 1
+    check("under: with Professions open, Materials stands right below it, a little to the right, and the plus is a minus",
+        ns.IsModuleShown("professions") and mat:IsShown() and prof.more:IsShown() and prof.more.text == "-" and count == closedCount + 1
         and names:find(",professions,materialer>,forslag,", 1, true) ~= nil and mat:GetWidth() == 190 - 14 and prof:GetWidth() == 190, names)
     click(mat)
     names = menu()
@@ -21006,7 +20985,39 @@ end)()
     check("under: ...and back to Professions the same way", ns.IsModuleShown("professions") and prof.selected and not mat.selected and mat:IsShown())
     click(chipByID.home)
     names, count = menu()
-    check("under: another tab opened, and the menu is short again", not mat:IsShown() and prof.more:IsShown() and count == closedCount, names)
+    check("under: another tab opened, and the menu is short again",
+        not mat:IsShown() and prof.more:IsShown() and prof.more.text == "+" and count == closedCount, names)
+    -- A second click on the open tab closes its own tabs (it used to do
+    -- nothing: they went away only when another tab was opened).
+    click(prof)
+    click(prof)
+    names, count = menu()
+    check("under: a second click on the open tab closes the tabs under it, and the tab itself stays open",
+        ns.IsModuleShown("professions") and prof.selected and not mat:IsShown() and prof.more:IsShown() and prof.more.text == "+"
+        and count == closedCount and not names:find("materialer", 1, true), names)
+    click(prof)
+    names, count = menu()
+    check("under: ...and a third opens them again",
+        ns.IsModuleShown("professions") and prof.selected and mat:IsShown() and prof.more.text == "-" and count == closedCount + 1
+        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+    click(mat)
+    click(prof)
+    check("under: coming back from the tab under it is not a second click: both still stand there",
+        ns.IsModuleShown("professions") and prof.selected and mat:IsShown() and prof.more.text == "-")
+    click(prof)
+    click(chipByID.home)
+    click(prof)
+    check("under: closed tabs are forgotten when another tab is opened: the next time they show again",
+        ns.IsModuleShown("professions") and mat:IsShown() and prof.more.text == "-")
+    click(prof)
+    ns.OpenModule("materialer")
+    names = menu()
+    check("under: with its tabs closed, the tab under it still opens from elsewhere, and shows",
+        ns.IsModuleShown("materialer") and mat:IsShown() and mat.selected and prof.more.text == "-"
+        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+    click(chipByID.home)
+    check("under: a tab with no tabs under it has no mark, and a second click on it changes nothing",
+        chipByID.home.more == nil and chipByID.home.hasOwnTabs == nil and (function() click(chipByID.home) return ns.IsModuleShown("home") end)())
     ns.OpenModule("materialer")
     names = menu()
     check("under: Materials opened from elsewhere (a command, a shortcut) shows under Professions too",
@@ -21146,38 +21157,62 @@ end)()
     clearChat()
 end)()
 
--- ============ Bank: the bank on your own characters (Modules\Bank.lua) ============
--- The Bank tab (Guild Bank lies under it) shows everything in the bank on each of the
--- account's characters, from the numbers the Materials module saves.
+-- ============ Bags & Bank: everything on your own characters (Modules\Bank.lua) ============
+-- The Bank tab (Guild Bank lies under it) shows everything in the bags and
+-- the bank on the account's characters, from the numbers the Materials module
+-- saves, with the gold, what came in last, and statistics for gold and levels.
 ;(function()
     local nb = ns.strings.nb
     local function click(button) button.scripts.OnClick(button) end
     local mat = DragonworldDB.modules.materialer
-    local savedCharacters, savedKind, savedBags, savedStacks = mat.characters, mat.kind, BAGS, STACKS
+    local bank = DragonworldDB.modules.bank
+    local savedCharacters, savedBags, savedStacks, savedMoney = mat.characters, BAGS, STACKS, fakeMoney
+    local savedRecent, savedDays, savedLevels, savedLevel = bank.recent, bank.days, bank.levels, bank.level
+    local savedStart, savedShift = bank.session and bank.session.start, CLOCK_SHIFT
     local wasShown = win:IsShown()
     local myKey = ns.CharacterKey()
     local bankChip, gbChip = chipByID.bank, chipByID.guildbank
     local hour = NOW - 3600
+    local DAY = 86400
+    CLOCK_SHIFT = 0
+    -- The number of the day a moment is in, as the addon counts it.
+    local function dayKey(moment)
+        local parts = date("*t", moment)
+        return parts.year * 10000 + parts.month * 100 + parts.day
+    end
+    -- The bags are read again, as after the game's own event.
+    local function bagsChanged()
+        fire("BAG_UPDATE_DELAYED")
+        flush()
+    end
 
-    -- Tester's bank has been read and holds all sorts of things, Altine's has
-    -- been read and is empty, and Borin's has never been opened with the addon.
-    mat.kind = nil
+    -- Tester has a little in the bags and all sorts of things in a bank that
+    -- has been read, Altine's bank has been read and is empty, and Borin's
+    -- has never been opened with the addon (and its gold is not known).
+    BAGS = { [0] = { 20, 23, false, false }, [1] = {}, [2] = {} }
+    STACKS = { ["0:1"] = 4 }
+    fakeMoney = 120000
     mat.characters = {
         ["Tester-Stormrage"] = { name = "Tester", realm = "Stormrage", class = "PALADIN", bags = {}, allBags = {},
             bank = { [20] = 40, [22] = 7 }, allBank = { [20] = 40, [22] = 7, [7] = 2, [6] = 1 }, bankTime = hour },
         ["Altine-Stormrage"] = { name = "Altine", realm = "Stormrage", class = "MAGE", bags = { [20] = 5 }, allBags = { [20] = 5, [7] = 1 },
-            bank = {}, allBank = {}, bankTime = hour - 60 },
+            bank = {}, allBank = {}, bankTime = hour - 60, money = 30000 },
         ["Borin-Stormrage"] = { name = "Borin", realm = "Stormrage", class = "WARRIOR", bags = { [21] = 3 }, allBags = { [21] = 3 }, bank = {} },
     }
+    fire("PLAYER_MONEY")
+    bagsChanged()
+    bank.recent, bank.days, bank.levels = {}, {}, {}
+    bank.level = { ["Tester-Stormrage"] = 41, ["Altine-Stormrage"] = 60 }
 
     -- In the menu.
     ns.OpenModule("home")
-    check("bank: (the test stands on Tester)", myKey == "Tester-Stormrage", tostring(myKey))
-    check("bank: the tab is Bank, and Guild Bank lies under it: no chip for that one while another tab is open, and Bank has a small plus",
+    check("bank: (the test stands on Tester, and the tab keeps what it collects for the account)",
+        myKey == "Tester-Stormrage" and type(bank) == "table" and type(bank.session) == "table" and bank.session.who == myKey, tostring(myKey))
+    check("bank: the tab is Bags & Bank, and Guild Bank lies under it: no chip for that one while another tab is open, and the tab has a small plus",
         ns.modules.bank ~= nil and ns.modules.bank.personal == true and ns.TabParent("guildbank") == "bank" and ns.TabParent("bank") == nil
         and bankChip ~= nil and bankChip:IsShown() and not gbChip:IsShown() and bankChip.more ~= nil and bankChip.more:IsShown()
-        and bankChip.more.text == "+" and bankChip.label.text == "Bank" and bankChip.icon.texture == "Interface\\Icons\\INV_Box_01"
-        and ns.strings.en.BANK_TITLE == "Bank" and ns.strings.fr.BANK_TITLE == "Banque", bankChip and bankChip.label.text)
+        and bankChip.more.text == "+" and bankChip.label.text == "Bagger og bank" and bankChip.icon.texture == "Interface\\Icons\\INV_Box_01"
+        and ns.strings.en.BANK_TITLE == "Bags & Bank" and ns.strings.fr.BANK_TITLE == "Sacs et banque", bankChip and bankChip.label.text)
     click(bankChip)
     local scroll = DragonworldBankScroll
     local panel = scroll and scroll.parent
@@ -21186,16 +21221,22 @@ end)()
     -- One chip more in the menu: sixteen stand floor(386 / 16) = 24 apart.
     check("bank: a click opens it, and Guild Bank stands right below it, a little to the right",
         ns.IsModuleShown("bank") and bankChip.selected and panel ~= nil and panel:IsVisible() and gbChip:IsShown() and not gbChip.selected
-        and not bankChip.more:IsShown() and bx == 0 and gx == 14 and gy == by - 24 and bankChip:GetWidth() == 190 and gbChip:GetWidth() == 190 - 14
+        and bankChip.more:IsShown() and bankChip.more.text == "-" and bx == 0 and gx == 14 and gy == by - 24
+        and bankChip:GetWidth() == 190 and gbChip:GetWidth() == 190 - 14
         and gbChip.label.text == "Guildbank", tostring(gx) .. " " .. tostring(gy) .. " " .. tostring(by))
     click(gbChip)
     check("bank: a click on Guild Bank opens the guild's bank, and both chips stay",
         ns.IsModuleShown("guildbank") and gbChip.selected and not bankChip.selected and bankChip:IsShown() and gbChip:IsShown() and not panel:IsVisible())
     click(bankChip)
     check("bank: ...and back to your own the same way", ns.IsModuleShown("bank") and bankChip.selected and not gbChip.selected and panel:IsVisible())
+    click(bankChip)
+    check("bank: a click on the tab while it is open closes Guild Bank under it, and the tab stays open",
+        ns.IsModuleShown("bank") and bankChip.selected and panel:IsVisible() and not gbChip:IsShown() and bankChip.more.text == "+")
+    click(bankChip)
+    check("bank: ...and the next click shows Guild Bank again", ns.IsModuleShown("bank") and gbChip:IsShown() and bankChip.more.text == "-")
 
-    -- The rows that are shown, top to bottom: [a character and when its bank
-    -- was read], an item=how many, or (a grey line).
+    -- The rows that are shown, top to bottom: an item=how many, a [heading |
+    -- and | its | columns] of the statistics, or a line: of / its / numbers.
     local function shownRows()
         local list = {}
         for _, row in ipairs(scroll.scrollChild.children) do
@@ -21206,70 +21247,84 @@ end)()
     local function describe()
         local parts = {}
         for _, row in ipairs(shownRows()) do
-            if row.heading:IsShown() then
-                parts[#parts + 1] = "[" .. row.heading.text .. (row.when.text ~= "" and " @ " .. row.when.text or "") .. "]"
-            elseif row.icon:IsShown() then
+            if row.icon:IsShown() then
                 parts[#parts + 1] = row.name.text .. "=" .. row.count.text
+            elseif row.band:IsShown() then
+                parts[#parts + 1] = "[" .. row.label.text .. " | " .. row.a.text .. " | " .. row.b.text .. " | " .. row.c.text .. "]"
             else
-                parts[#parts + 1] = "(" .. row.name.text .. ")"
+                parts[#parts + 1] = row.label.text .. ": " .. row.a.text .. " / " .. row.b.text .. " / " .. row.c.text
             end
         end
         return table.concat(parts, " ")
     end
     local function rowNamed(text)
         for _, row in ipairs(shownRows()) do
-            if (row.heading:IsShown() and row.heading.text == text) or (not row.heading:IsShown() and row.name.text == text) then return row end
+            if (row.icon:IsShown() and row.name.text == text) or (not row.icon:IsShown() and row.label.text == text) then return row end
         end
     end
-    local testerBank = "[Tester @ Lest DATE(" .. hour .. ")] Copper Ore=40 Iron Sword=2 Qiraji Bindings=1 Strange Dust=7"
-    local everyone = "[Altine @ Lest DATE(" .. (hour - 60) .. ")] (Banken er tom.) [Borin] (" .. nb.BANK_NOT_READ .. ") " .. testerBank
+    local function listTop() return select(5, scroll:GetPoint(1)) end
+    local everything = "Copper Ore=49 Empty Vial=1 Iron Sword=3 Linen Cloth=3 Qiraji Bindings=1 Strange Dust=7"
 
     check("bank: the panel's text is in the chosen language",
-        panel.title.text == "Banken på karakterene dine" and panel.searchLabel.text == "Søk:" and panel.headerItem.text == "Gjenstand"
-        and panel.headerCount.text == "Antall" and panel.characterChip.label.text == "Karakter: Alle" and panel.footer.text == nb.BANK_FOOTER
-        and nb.BANK_FOOTER:find("Bare du ser dette", 1, true) ~= nil, panel.title.text)
-    check("bank: every character has a heading, A-Z, with what is in its bank under it, A-Z: everything, not only the materials",
-        describe() == everyone and not panel.empty:IsShown(), describe())
-    check("bank: a bank that was read and is empty says so, and one that was never opened says how to get it read",
-        rowNamed("Banken er tom.") ~= nil and rowNamed(nb.BANK_NOT_READ) ~= nil and nb.BANK_NOT_READ:find("åpne banken", 1, true) ~= nil
-        and colour(rowNamed("Banken er tom.").name.color, 0.6, 0.6, 0.6))
+        panel.title.text == "Alt på karakterene dine" and panel.viewChips.items.label.text == "Innhold" and panel.viewChips.stats.label.text == "Statistikk"
+        and panel.sourceChips.all.label.text == "Alle" and panel.sourceChips.bags.label.text == "I bagger" and panel.sourceChips.bank.label.text == "I bank"
+        and panel.searchLabel.text == "Søk:" and panel.headerItem.text == "Gjenstand" and panel.headerCount.text == "Antall"
+        and panel.characterChip.label.text == "Karakter: Alle" and panel.recentLabel.text == "Sist inn:", panel.title.text)
+    check("bank: it opens on what you own, with every place chosen",
+        panel.viewChips.items.selected and not panel.viewChips.stats.selected and panel.itemsHead:IsShown() and listTop() == -150
+        and panel.sourceChips.all.selected and not panel.sourceChips.bags.selected and not panel.sourceChips.bank.selected)
+    check("bank: everything on all the characters is added up, bags and bank, A-Z: not only the materials",
+        describe() == everything and not panel.empty:IsShown(), describe())
     do
-        local heading, sword, epic, dust = rowNamed("Tester"), rowNamed("Iron Sword"), rowNamed("Qiraji Bindings"), rowNamed("Strange Dust")
-        check("bank: a heading has the character's name in its class colour on a band, and no icon or number",
-            heading.band:IsShown() and colour(heading.heading.color, 0.96, 0.55, 0.73) and colour(rowNamed("Altine").heading.color, 0.25, 0.78, 0.92)
-            and not heading.icon:IsShown() and not heading.count:IsShown() and not heading.name:IsShown())
-        check("bank: an item has its icon, its name in the colour of its quality, and how many; no band",
+        local sword, epic, dust = rowNamed("Iron Sword"), rowNamed("Qiraji Bindings"), rowNamed("Strange Dust")
+        check("bank: an item has its icon, its name in the colour of its quality, and how many",
             sword.icon.texture == 1007 and colour(sword.name.color, 1, 1, 1) and colour(epic.name.color, 0.64, 0.21, 0.93)
-            and colour(dust.name.color, 0.12, 1, 0) and sword.count.text == "2" and not sword.band:IsShown() and not sword.heading:IsShown())
+            and colour(dust.name.color, 0.12, 1, 0) and sword.count.text == "3" and not sword.band:IsShown() and not sword.label:IsShown())
     end
+    check("bank: the line at the bottom names the characters whose bank has not been read yet",
+        panel.footer.text == nb.BANK_UNREAD:format("Borin") and nb.BANK_UNREAD:find("Åpne banken", 1, true) ~= nil, panel.footer.text)
+
+    -- Where the things are.
+    click(panel.sourceChips.bags)
+    check("bank: 'In bags' shows what is in the bags only",
+        describe() == "Copper Ore=9 Empty Vial=1 Iron Sword=1 Linen Cloth=3" and panel.sourceChips.bags.selected and not panel.sourceChips.all.selected, describe())
+    click(panel.sourceChips.bank)
+    check("bank: 'In bank' shows what is in the banks only",
+        describe() == "Copper Ore=40 Iron Sword=2 Qiraji Bindings=1 Strange Dust=7" and panel.sourceChips.bank.selected, describe())
+    click(panel.sourceChips.all)
 
     -- Hovering.
     do
         local row = rowNamed("Copper Ore")
         row.scripts.OnEnter(row)
         local text = table.concat(GameTooltip.lines, " / ")
-        local mine = mat.characters[myKey]
-        local inMyBags = (type(mine.allBags) == "table" and mine.allBags[20]) or 0
         check("bank: hovering an item shows it, and where you have it on every character, bags and bank",
             GameTooltip:IsShown() and GameTooltip.lines[1] == "Copper Ore" and text:find("Altine: 5 i bagger, 0 i bank", 1, true) ~= nil
-            and text:find("Tester: " .. inMyBags .. " i bagger, 40 i bank", 1, true) ~= nil and text:find("Borin", 1, true) == nil, text)
+            and text:find("Tester: 4 i bagger, 40 i bank", 1, true) ~= nil and text:find("Borin", 1, true) == nil, text)
         row.scripts.OnLeave(row)
-        local heading = rowNamed("Tester")
-        heading.scripts.OnEnter(heading)
-        check("bank: a heading has no tooltip", not GameTooltip:IsShown())
     end
+
+    -- The gold.
+    check("bank: the gold of all the characters is added up above the list", panel.gold.text == "Gull: 15g", panel.gold.text)
+    panel.goldBox.scripts.OnEnter(panel.goldBox)
+    do
+        local tip = table.concat(GameTooltip.lines, " / ")
+        check("bank: hovering the gold lists it per character, and says who is not counted yet",
+            tip:find("Gull på karakterene dine", 1, true) ~= nil and tip:find("Altine = 3g", 1, true) ~= nil and tip:find("Tester = 12g", 1, true) ~= nil
+            and tip:find("Borin =", 1, true) == nil and tip:find("Logg inn", 1, true) ~= nil, tip)
+    end
+    panel.goldBox.scripts.OnLeave(panel.goldBox)
 
     -- The search box.
     panel.searchBox:TypeText("ORE ")
-    check("bank: the search narrows the list while typing, and leaves out the characters that do not have it",
-        describe() == "[Tester @ Lest DATE(" .. hour .. ")] Copper Ore=40", describe())
+    check("bank: the search narrows the list while typing", describe() == "Copper Ore=49", describe())
     panel.searchBox:TypeText("dragon")
     check("bank: nothing found: the list is empty and says so", describe() == "" and panel.empty:IsShown() and panel.empty.text == nb.MAT_EMPTY_ALL)
     clearChat()
     panel.searchBox:TypeText("%a+[(")
     check("bank: special characters in the search are taken literally", describe() == "" and chatText() == "", chatText())
     panel.searchBox:TypeText("")
-    check("bank: an empty search shows everything again", describe() == everyone and not panel.empty:IsShown(), describe())
+    check("bank: an empty search shows everything again", describe() == everything and not panel.empty:IsShown(), describe())
 
     -- One character.
     lastMenu = nil
@@ -21279,50 +21334,73 @@ end)()
         and lastMenu.radios[1].text == "Alle" and lastMenu.radios[2].text == "Altine" and lastMenu.radios[3].text == "Borin"
         and lastMenu.radios[4].text == "Tester" and lastMenu.radios[1].selected() and not lastMenu.radios[4].selected())
     lastMenu.radios[4].click()
-    check("bank: one character chosen: only its bank", describe() == testerBank and panel.characterChip.label.text == "Karakter: Tester"
-        and lastMenu.radios[4].selected() and not lastMenu.radios[1].selected(), describe())
+    check("bank: one character chosen: only what it has, its own gold, and nothing to say about banks that are read",
+        describe() == "Copper Ore=44 Empty Vial=1 Iron Sword=2 Qiraji Bindings=1 Strange Dust=7" and panel.characterChip.label.text == "Karakter: Tester"
+        and panel.gold.text == "Gull: 12g" and panel.footer.text == nb.BANK_FOOTER and nb.BANK_FOOTER:find("Bare du ser dette", 1, true) ~= nil
+        and lastMenu.radios[4].selected() and not lastMenu.radios[1].selected(), describe() .. " | " .. panel.gold.text)
     click(chipByID.materialer)
     check("bank: (the choice is this tab's own: Materials still shows all characters)",
         DragonworldMaterialerScroll.parent.characterChip.label.text == "Karakter: Alle")
     click(bankChip)
-    check("bank: ...and it is still chosen when the tab is opened again", describe() == testerBank)
+    check("bank: ...and it is still chosen when the tab is opened again", panel.characterChip.label.text == "Karakter: Tester" and rowNamed("Linen Cloth") == nil)
     click(panel.characterChip)
     lastMenu.radios[3].click()
-    check("bank: another character chosen", describe() == "[Borin] (" .. nb.BANK_NOT_READ .. ")" and panel.characterChip.label.text == "Karakter: Borin", describe())
-    -- Borin is deleted, Tester is as on a first login, and Zed was last read
-    -- by a version that saved only the materials.
+    check("bank: another character chosen", describe() == "Linen Cloth=3" and panel.characterChip.label.text == "Karakter: Borin"
+        and panel.footer.text == nb.BANK_UNREAD:format("Borin"), describe())
+    click(panel.sourceChips.bank)
+    check("bank: a bank that was never opened with the addon says how to get it read, instead of looking empty",
+        describe() == "" and panel.empty:IsShown() and panel.empty.text == nb.BANK_NOT_READ and nb.BANK_NOT_READ:find("åpne banken", 1, true) ~= nil,
+        panel.empty.text)
+    click(panel.characterChip)
+    lastMenu.radios[2].click()
+    check("bank: ...and one that was read and is empty is just empty", describe() == "" and panel.empty:IsShown() and panel.empty.text == nb.MAT_EMPTY_ALL)
+    click(panel.sourceChips.all)
+    -- Borin is deleted, and Zed was last read by a version that saved only the materials.
     mat.characters["Borin-Stormrage"] = nil
-    mat.characters["Tester-Stormrage"] = nil
     mat.characters["Zed-Stormrage"] = { name = "Zed", realm = "Stormrage", class = "ROGUE", bags = {}, bank = { [21] = 9 }, bankTime = hour }
+    click(panel.characterChip)
+    lastMenu.radios[1].click()
+    mat.characters["Altine-Stormrage"].allBags = { [20] = 5, [7] = 1 }
     ns.OpenModule("home")
     ns.OpenModule("bank")
-    check("bank: a chosen character that is gone from what is saved gives all characters again",
-        panel.characterChip.label.text == "Karakter: Alle" and describe():find("[Altine", 1, true) ~= nil and not describe():find("Borin", 1, true), describe())
     check("bank: a character read by an older version (materials only) shows what was saved then",
-        describe():find("[Zed @ Lest DATE(" .. hour .. ")] Linen Cloth=9", 1, true) ~= nil, describe())
-    check("bank: opening the tab read this character's bags, and its bank is not made up while it is closed",
-        mat.characters[myKey] ~= nil and mat.characters[myKey].bankTime == nil and describe():find("[Tester] (" .. nb.BANK_NOT_READ .. ")", 1, true) ~= nil,
-        describe())
+        describe():find("Linen Cloth=9", 1, true) ~= nil and panel.footer.text == nb.BANK_FOOTER, describe())
+    do
+        mat.characters["Zed-Stormrage"] = nil
+        mat.characters["Gone-Stormrage"] = { name = "Gone", realm = "Stormrage", class = "ROGUE", bags = {}, allBags = { [21] = 1 }, bank = {} }
+        ns.OpenModule("home")
+        ns.OpenModule("bank")
+        click(panel.characterChip)
+        local chosen
+        for _, radio in ipairs(lastMenu.radios) do if radio.text == "Gone" then chosen = radio end end
+        chosen.click()
+        local picked = panel.characterChip.label.text
+        mat.characters["Gone-Stormrage"] = nil
+        ns.OpenModule("home")
+        ns.OpenModule("bank")
+        check("bank: a chosen character that is gone from what is saved gives all characters again",
+            picked == "Karakter: Gone" and panel.characterChip.label.text == "Karakter: Alle" and rowNamed("Copper Ore") ~= nil, describe())
+    end
 
     -- The bank is opened: this character is read, and the list follows.
     do
         local bags = {}
-        for bag, items in pairs(savedBags) do bags[bag] = items end
+        for bag, items in pairs(BAGS) do bags[bag] = items end
         bags[6], bags[7] = { 22, 20, 7 }, { 21, 7 }
         BAGS = bags
-        STACKS = { ["6:1"] = 7, ["6:2"] = 40, ["7:1"] = 20 }
+        STACKS = { ["0:1"] = 4, ["6:1"] = 7, ["6:2"] = 40, ["7:1"] = 20 }
         bankIsOpen = true
         fire("BANKFRAME_OPENED")
         flush()
-        check("bank: opening the bank reads it, and the list shows it at once, with when",
-            describe():find("[Tester @ Lest DATE(" .. NOW .. ")] Copper Ore=40 Iron Sword=2 Linen Cloth=20 Strange Dust=7", 1, true) ~= nil, describe())
+        click(panel.sourceChips.bank)
+        check("bank: opening the bank reads it, and the list shows it at once",
+            describe() == "Copper Ore=40 Iron Sword=2 Linen Cloth=20 Strange Dust=7" and mat.characters[myKey].bankTime == NOW, describe())
         bankIsOpen = false
         fire("BANKFRAME_CLOSED")
-        BAGS, STACKS = savedBags, savedStacks
-        fire("BAG_UPDATE_DELAYED")
-        flush()
-        check("bank: after the bank is closed, what was read stays",
-            describe():find("[Tester @ Lest DATE(" .. NOW .. ")] Copper Ore=40 Iron Sword=2 Linen Cloth=20 Strange Dust=7", 1, true) ~= nil, describe())
+        bags[6], bags[7] = nil, nil
+        bagsChanged()
+        check("bank: after the bank is closed, what was read stays", describe() == "Copper Ore=40 Iron Sword=2 Linen Cloth=20 Strange Dust=7", describe())
+        click(panel.sourceChips.all)
     end
 
     -- A name the game has not loaded yet.
@@ -21332,11 +21410,11 @@ end)()
         ITEMS[7].unloaded = true
         ns.OpenModule("home")
         ns.OpenModule("bank")
-        check("bank: an item the game has not loaded yet is shown by its number", describe():find(" item:7=2", 1, true) ~= nil, describe())
+        check("bank: an item the game has not loaded yet is shown by its number", describe():find("item:7=3", 1, true) ~= nil, describe())
         ITEMS[7].unloaded = nil
         fire("GET_ITEM_INFO_RECEIVED", 7, true)
         flush()
-        check("bank: ...and by its name once the game has it", describe():find(" Iron Sword=2", 1, true) ~= nil and not describe():find("item:7", 1, true), describe())
+        check("bank: ...and by its name once the game has it", describe():find("Iron Sword=3", 1, true) ~= nil and not describe():find("item:7", 1, true), describe())
         mat.items[7] = mat.items[7] or known
     end
 
@@ -21344,15 +21422,206 @@ end)()
     do
         local counts, when = ns.Stored.Bank("Altine-Stormrage")
         local name, class = ns.Stored.Name("Altine-Stormrage")
+        local bagSlots, bankSlots = ns.Stored.LastScan()
         check("bank: the saved numbers are read through DW.Stored, and a bank that was never read is told from an empty one",
-            type(counts) == "table" and next(counts) == nil and when == hour - 60 and ns.Stored.Bank("Borin-Stormrage") == nil
-            and ns.Stored.Bank("Nobody-Nowhere") == nil and name == "Altine" and class == "MAGE")
+            type(counts) == "table" and next(counts) == nil and when == hour - 60 and ns.Stored.Bank("Nobody-Nowhere") == nil
+            and name == "Altine" and class == "MAGE" and ns.Stored.Items("Altine-Stormrage", "bags")[20] == 5
+            and next(ns.Stored.Items("Nobody-Nowhere", "bags")) == nil and ns.Stored.Money("Altine-Stormrage") == 30000
+            and ns.Stored.Money("Nobody-Nowhere") == nil and ns.Stored.MoneyText(52503) == "5g 25s 3c" and bagSlots == 4 and bankSlots == nil,
+            tostring(bagSlots) .. " " .. tostring(bankSlots))
     end
+
+    -- What came in last. The first reading after login only sets what to
+    -- compare with; from then on more of an item than before is new.
+    local function recentOf(itemID)
+        for index, entry in ipairs(bank.recent) do
+            if entry.item == itemID then return entry, index end
+        end
+    end
+    local function iconsShown()
+        local count = 0
+        for _, icon in ipairs(panel.recentIcons) do if icon:IsShown() then count = count + 1 end end
+        return count
+    end
+    bagsChanged()
+    bank.recent = {}
+    CLOCK_SHIFT = 100
+    bagsChanged()
+    check("bank: with nothing new yet, the line of what came in last says what it is for",
+        #bank.recent == 0 and iconsShown() == 0 and panel.recentNone:IsShown() and panel.recentNone.text == nb.BANK_RECENT_NONE)
+    BAGS[0][3] = 7        -- an Iron Sword is looted
+    STACKS["0:1"] = 6     -- and two more Copper Ore
+    bagsChanged()
+    do
+        local sword, ore = recentOf(7), recentOf(20)
+        check("bank: something new in the bags is remembered: what, how many more, who and when",
+            #bank.recent == 2 and sword ~= nil and sword.count == 1 and sword.who == myKey and sword.time == NOW + 100
+            and ore ~= nil and ore.count == 2 and ore.who == myKey, #bank.recent)
+        local first = panel.recentIcons[1]
+        check("bank: ...and shown as small icons above the list, newest first, with how many when it is more than one",
+            iconsShown() == 2 and not panel.recentNone:IsShown() and first.entry == bank.recent[1]
+            and first.picture.texture == 1000 + bank.recent[1].item and first:GetWidth() == 20
+            and (bank.recent[1].item == 20 and first.count.text == "2" or first.count.text == ""))
+        local oreIcon = panel.recentIcons[select(2, recentOf(20))]
+        oreIcon.scripts.OnEnter(oreIcon)
+        local tip = table.concat(GameTooltip.lines, " / ")
+        check("bank: hovering an icon says what it is, who got it, how many and when",
+            GameTooltip:IsShown() and GameTooltip.lines[1] == "Copper Ore" and tip:find("Tester: +2, DATE(" .. (NOW + 100) .. ")", 1, true) ~= nil, tip)
+        oreIcon.scripts.OnLeave(oreIcon)
+    end
+    STACKS["0:1"] = 9
+    bagsChanged()
+    check("bank: more of the same soon after is counted with it, and it stands first",
+        #bank.recent == 2 and bank.recent[1].item == 20 and bank.recent[1].count == 5 and panel.recentIcons[1].count.text == "5", #bank.recent)
+    CLOCK_SHIFT = 100 + 700
+    STACKS["0:1"] = 10
+    bagsChanged()
+    check("bank: ...and long after, it is counted anew", #bank.recent == 2 and bank.recent[1].item == 20 and bank.recent[1].count == 1
+        and bank.recent[1].time == NOW + 800 and panel.recentIcons[1].count.text == "")
+    STACKS["0:1"] = 3
+    BAGS[0][2] = false
+    bagsChanged()
+    check("bank: what is used, sold or thrown away is nothing new", #bank.recent == 2 and bank.recent[1].item == 20 and bank.recent[1].count == 1)
+
+    -- The bank: opening it only sets what to compare with (what was saved may
+    -- be old), and moving things between the bags and the bank is nothing new.
+    do
+        BAGS[6], BAGS[7] = { 22, 20, false }, { 21 }
+        STACKS["6:1"], STACKS["6:2"], STACKS["7:1"] = 7, 60, 25
+        bankIsOpen = true
+        fire("BANKFRAME_OPENED")
+        flush()
+        check("bank: opening the bank is nothing new, though it holds more than was saved", #bank.recent == 2 and mat.characters[myKey].allBank[20] == 60)
+        BAGS[0][3], BAGS[6][3] = false, 7      -- the sword goes into the bank
+        STACKS["6:2"], STACKS["0:1"] = 50, 13  -- and ten ore come out of it
+        bagsChanged()
+        check("bank: moving things between the bags and the bank is nothing new",
+            #bank.recent == 2 and mat.characters[myKey].allBank[7] == 1 and mat.characters[myKey].allBags[20] == 13)
+        bankIsOpen = false
+        fire("BANKFRAME_CLOSED")
+        BAGS[6], BAGS[7] = nil, nil
+        BAGS[0][3] = 22                        -- Strange Dust is looted after the bank is closed
+        bagsChanged()
+        check("bank: ...and what comes in after the bank is closed is counted from what the bank held",
+            #bank.recent == 3 and bank.recent[1].item == 22 and bank.recent[1].count == 1, #bank.recent)
+    end
+
+    -- What the character wears counts with the bags and the bank.
+    do
+        local worn = { [16] = 5 }
+        GetInventoryItemID = function(unit, slot) assert(unit == "player"); return worn[slot] end
+        bagsChanged()
+        -- (The game has this function from the start; here the Candle seems
+        -- to arrive when the test adds it, which is not what is tested.)
+        table.remove(bank.recent, (select(2, recentOf(5))))
+        local before = #bank.recent
+        worn[16], BAGS[0][4] = nil, 5          -- the Candle is taken off: it lands in the bags
+        bagsChanged()
+        local off = #bank.recent
+        worn[16], BAGS[0][4] = 5, false        -- and put on again
+        bagsChanged()
+        check("bank: taking something off is nothing new, and neither is putting it on",
+            before == 3 and off == 3 and #bank.recent == 3 and recentOf(5) == nil, off)
+        GetInventoryItemID = nil
+        bagsChanged()
+    end
+
+    -- A bag whose slots the game had not loaded at the reading before.
+    BAGS[1] = { 21, 21 }
+    bagsChanged()
+    check("bank: a bag that shows up with its slots is not new things (the game loads the bags one after the other at login)",
+        #bank.recent == 3 and recentOf(21) == nil)
+    BAGS[1][2] = 6
+    bagsChanged()
+    check("bank: ...but what comes into it afterwards is", #bank.recent == 4 and bank.recent[1].item == 6 and bank.recent[1].count == 1)
+
+    -- Another character's, and how many are kept.
+    table.insert(bank.recent, 1, { item = 21, count = 4, time = NOW + 900, who = "Altine-Stormrage" })
+    ns.OpenModule("home")
+    ns.OpenModule("bank")
+    check("bank: what came in on the other characters is in the line too, with all characters chosen", iconsShown() == 5 and panel.recentIcons[1].entry.who == "Altine-Stormrage")
+    click(panel.characterChip)
+    lastMenu.radios[3].click()
+    check("bank: ...and not with another character chosen", panel.characterChip.label.text == "Karakter: Tester" and iconsShown() == 4
+        and panel.recentIcons[1].entry.who == myKey)
+    click(panel.characterChip)
+    lastMenu.radios[1].click()
+    for index = 1, 50 do
+        bank.recent[#bank.recent + 1] = { item = 1000 + index, count = 1, time = NOW - index, who = myKey }
+    end
+    BAGS[1][1] = 22
+    bagsChanged()
+    check("bank: the last forty are remembered, and fourteen fit in the line",
+        #bank.recent == 40 and bank.recent[1].item == 22 and iconsShown() == 14 and #panel.recentIcons == 14, #bank.recent)
+
+    -- Statistics: gold earned and spent, and levels gained.
+    bank.recent = {}
+    bank.session.start, bank.session.earned, bank.session.spent = NOW + 800 - 7200, 0, 0
+    bank.days = {
+        [dayKey(NOW + 800 - 3 * DAY)] = { [myKey] = { earned = 100000, spent = 300000 }, ["Altine-Stormrage"] = { earned = 10000, spent = 0 } },
+        [dayKey(NOW + 800 - 20 * DAY)] = { [myKey] = { earned = 1000000, spent = 0 } },
+    }
+    bank.levels = {
+        { time = NOW + 800 - 20 * DAY, who = myKey, level = 39 },
+        { time = NOW + 800 - 2 * DAY, who = myKey, level = 40 },
+        { time = NOW + 800 - 100, who = myKey, level = 41 },
+    }
+    fakeMoney = fakeMoney + 50000
+    fire("PLAYER_MONEY")
+    fakeMoney = fakeMoney - 20000
+    fire("PLAYER_MONEY")
+    flush()
+    check("bank: gold that comes in is counted as earned and gold that goes out as spent, for the session and for the day",
+        bank.session.earned == 50000 and bank.session.spent == 20000 and bank.days[dayKey(NOW + 800)][myKey].earned == 50000
+        and bank.days[dayKey(NOW + 800)][myKey].spent == 20000 and panel.gold.text == "Gull: 18g", panel.gold.text)
+    click(panel.viewChips.stats)
+    check("bank: 'Statistics' shows the numbers instead of the list, right under the buttons",
+        panel.viewChips.stats.selected and not panel.viewChips.items.selected and not panel.itemsHead:IsShown() and not panel.sourceChips.all:IsVisible()
+        and not panel.searchBox:IsVisible() and listTop() == -76 and panel.title.text == "Gull og levler på karakterene dine"
+        and panel.characterChip:IsVisible() and panel.footer.text == nb.BANK_STAT_NOTE, panel.title.text)
+    local gold = "[Gull | Tjent | Brukt | Netto] Denne økten (2 t 0 min): 5g / 2g / +3g Per time denne økten: 2g 50s /  / "
+        .. " I dag: 5g / 2g / +3g Siste 7 dager: 16g / 32g / -16g Siste 30 dager: 116g / 32g / +84g"
+    local levels = " [Levler opp | I dag | 7 dager | 30 dager] Altine (level 60): - / - / - Tester (level 41): +1 / +2 / +3"
+    check("bank: the gold earned, spent and left over: this session, per hour, today, the last 7 and the last 30 days; and the levels each character went up",
+        describe() == gold .. levels, describe())
+    do
+        local heading, tester = rowNamed("Gull"), rowNamed("Tester (level 41)")
+        check("bank: a heading is gold on a band and names its columns in small letters; a character has its class colour",
+            heading.band:IsShown() and colour(heading.label.color, 1, 0.82, 0) and heading.a.fontTemplate == "GameFontNormalSmall"
+            and not heading.icon:IsShown() and not heading.count:IsShown() and not tester.band:IsShown()
+            and colour(tester.label.color, 0.96, 0.55, 0.73) and tester.a.fontTemplate == "GameFontHighlight"
+            and colour(rowNamed("I dag").label.color, 1, 1, 1))
+    end
+    fire("PLAYER_LEVEL_UP", 42)
+    check("bank: a level gained is counted at once", bank.level[myKey] == 42 and #bank.levels == 4 and bank.levels[4].level == 42
+        and bank.levels[4].time == NOW + 800 and describe():find("Tester (level 42): +2 / +3 / +4", 1, true) ~= nil, describe())
+    click(panel.characterChip)
+    lastMenu.radios[2].click()
+    check("bank: one character chosen: its own numbers, and the session only when it is that character's",
+        describe() == "[Gull | Tjent | Brukt | Netto] I dag: 0c / 0c / 0c Siste 7 dager: 1g / 0c / +1g Siste 30 dager: 1g / 0c / +1g"
+        .. " [Levler opp | I dag | 7 dager | 30 dager] Altine (level 60): - / - / -", describe())
+    click(panel.characterChip)
+    lastMenu.radios[1].click()
+    bank.session.start = NOW + 800 - 240
+    ns.OpenModule("home")
+    ns.OpenModule("bank")
+    check("bank: the tab opens on the view it was left on, and a session of a few minutes has no number per hour yet",
+        panel.viewChips.stats.selected and describe():find("Denne økten (4 min): 5g / 2g / +3g Per time denne økten: - /  / ", 1, true) ~= nil, describe())
+    click(panel.viewChips.items)
+    check("bank: 'Contents' gives the list back, with its filters",
+        panel.viewChips.items.selected and panel.itemsHead:IsShown() and panel.sourceChips.all:IsVisible() and listTop() == -150
+        and rowNamed("Copper Ore") ~= nil and panel.title.text == "Alt på karakterene dine")
+    clearChat()
+    dw("debug")
+    check("bank: /dw debug says what has been collected", has("[bank]") and has("session begun: true") and has("level-ups: 4") and not has("FEIL"), chatText())
+    clearChat()
 
     -- Language, and the small window.
     ns.SetLanguage("en", true)
-    check("bank: the tab follows the language", bankChip.label.text == "Bank" and panel.title.text == "The bank on your characters"
-        and describe():find("(The bank is empty.)", 1, true) ~= nil and ns.ModuleNotes(ns.modules.bank) == ns.strings.en.BANK_NOTES, describe())
+    check("bank: the tab follows the language", bankChip.label.text == "Bags & Bank" and panel.title.text == "Everything on your characters"
+        and panel.viewChips.items.label.text == "Contents" and panel.viewChips.stats.label.text == "Statistics" and panel.recentLabel.text == "Latest in:"
+        and ns.ModuleNotes(ns.modules.bank) == ns.strings.en.BANK_NOTES and ns.ModuleNotes(ns.modules.materialer) == ns.strings.en.MAT_NOTES,
+        panel.title.text)
     ns.SetLanguage("nb", true)
     win:Hide()
     check("bank: it opens as a small window of its own too", ns.OpenCompact("bank") == true and ns.IsCompact() and ns.IsModuleShown("bank") and panel:IsVisible())
@@ -21361,22 +21630,26 @@ end)()
     -- In the list under Settings, and for a character without a guild.
     do
         local order = DragonworldDB.tabOrder
-        check("bank: Guild Bank follows Bank in the order of the tabs, and cannot be moved by itself",
+        check("bank: Guild Bank follows the tab in the order of the tabs, and cannot be moved by itself",
             ns.MoveModule("guildbank", -1) == false and DragonworldDB.tabOrder == order)
     end
     setGuild(nil)
     ns.OpenModule("bank")
     local _, _, _, ax = bankChip:GetPoint(1)
-    check("bank: a character without a guild has the Bank tab too, alone: no Guild Bank under it, and no plus",
+    check("bank: a character without a guild has the tab too, alone: no Guild Bank under it, and no mark",
         ns.CanUseModule("bank") and not ns.CanUseModule("guildbank") and ns.IsModuleShown("bank") and bankChip:IsShown() and not gbChip:IsShown()
-        and ax == 0 and bankChip:GetWidth() == 190 and not bankChip.more:IsShown() and describe():find("[Altine", 1, true) ~= nil, tostring(ax))
+        and ax == 0 and bankChip:GetWidth() == 190 and not bankChip.more:IsShown() and rowNamed("Copper Ore") ~= nil, tostring(ax))
     ns.OpenModule("ryddesekk")
     check("bank: ...also while another tab is open there", bankChip:IsShown() and not bankChip.more:IsShown() and not gbChip:IsShown())
     setGuild("Dragonworld")
 
     -- Leave things as the remaining tests expect.
-    mat.characters, mat.kind = savedCharacters, savedKind
-    BAGS, STACKS = savedBags, savedStacks
+    mat.characters = savedCharacters
+    BAGS, STACKS, fakeMoney, CLOCK_SHIFT = savedBags, savedStacks, savedMoney, savedShift
+    fire("PLAYER_MONEY")
+    bagsChanged()
+    bank.recent, bank.days, bank.levels, bank.level = savedRecent, savedDays, savedLevels, savedLevel
+    bank.session.start, bank.session.earned, bank.session.spent = savedStart, 0, 0
     win:Hide()
     if wasShown then ns.OpenModule("ryddesekk") end
     flush()
@@ -21384,7 +21657,7 @@ end)()
 end)()
 
 -- ============ the shortcuts beside the bags (Minimap.lua) ============
--- While a bag is open, three small icons stand beside it: Materials, Guild
+-- While a bag is open, three small icons stand beside it: Bags & Bank, Guild
 -- Bank and Tidy Bag. A click opens that tab's pane beside the bags, as the
 -- compact view.
 ;(function()
@@ -21399,7 +21672,7 @@ end)()
     local function icon(id)
         for _, child in ipairs(strip and strip.children or {}) do if child.module == id then return child end end
     end
-    local mat, bank, tidy = icon("materialer"), icon("guildbank"), icon("ryddesekk")
+    local mat, bank, tidy = icon("bank"), icon("guildbank"), icon("ryddesekk")
     -- Where the strip stands, as the game would have worked it out from its anchor.
     local function stripAt()
         local p, relTo, relPoint, x, y = strip:GetPoint(1)
@@ -21409,7 +21682,7 @@ end)()
 
     check("bags: the icons are made at login, on the screen itself, and hidden while no bag is open",
         strip ~= nil and strip.parent == UIParent and not strip:IsShown() and mat ~= nil and bank ~= nil and tidy ~= nil and #strip.children == 3
-        and mat:GetWidth() == 26 and mat:GetHeight() == 26 and mat.picture.texture == "Interface\\Icons\\INV_Ore_Copper_01"
+        and mat:GetWidth() == 26 and mat:GetHeight() == 26 and mat.picture.texture == ns.modules.bank.icon
         and bank.picture.texture == ns.modules.guildbank.icon and tidy.picture.texture == ns.modules.ryddesekk.icon
         and mat.badge.texture == ns.ICON and not mat.checked:IsShown())
 
@@ -21428,7 +21701,7 @@ end)()
     local mp, _, _, mx, my = mat:GetPoint(1)
     local bp, _, _, bx, by = bank:GetPoint(1)
     local tp, _, _, tx, ty = tidy:GetPoint(1)
-    check("bags: with a bag open they stand left of it, at its bottom: Materials on top, Guild Bank under it, Tidy Bag last",
+    check("bags: with a bag open they stand left of it, at its bottom: Bags & Bank on top, Guild Bank under it, Tidy Bag last",
         ns.CanUseModule("guildbank") and strip:IsShown() and mat:IsShown() and bank:IsShown() and tidy:IsShown() and p == "BOTTOMRIGHT"
         and relTo == backpack and relPoint == "BOTTOMLEFT" and x == -3 and y == 0 and select("#", strip:GetPoint(2)) == 0
         and strip:GetWidth() == 26 and strip:GetHeight() == 86 and mp == "TOP" and my == 0 and bp == "TOP" and by == -30
@@ -21436,8 +21709,8 @@ end)()
         tostring(p) .. " " .. tostring(x) .. " " .. tostring(strip:GetHeight()))
     mat:Fire("OnEnter")
     check("bags: an icon says which tab it opens",
-        GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.materialer)
-        and GameTooltip.lines[2] == ns.ModuleNotes(ns.modules.materialer), table.concat(GameTooltip.lines, " / "))
+        GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.bank)
+        and GameTooltip.lines[2] == ns.ModuleNotes(ns.modules.bank), table.concat(GameTooltip.lines, " / "))
     mat:Fire("OnLeave")
 
     -- A click opens only that pane, beside the bag.
@@ -21445,14 +21718,14 @@ end)()
     local id, dockedTo = ns.CompactView()
     p, relTo, relPoint, x, y = point()
     local bar = win.compactBar
-    check("bags: a click on Materials opens only that pane, as the compact view",
-        win:IsShown() and ns.IsCompact() and ns.IsModuleShown("materialer") and id == "materialer" and dockedTo == strip)
+    check("bags: a click on Bags & Bank opens only that pane, as the compact view",
+        win:IsShown() and ns.IsCompact() and ns.IsModuleShown("bank") and id == "bank" and dockedTo == strip)
     check("bags: the pane stands left of the icons (the bag is at the edge of the screen), bottoms level",
         p == "BOTTOMRIGHT" and relTo == strip and relPoint == "BOTTOMLEFT" and x == -4 and y == 0 and select("#", win:GetPoint(2)) == 0,
         tostring(p) .. " " .. tostring(relPoint) .. " " .. tostring(x))
     check("bags: its title bar has the button that opens the whole addon, like the other small windows",
         bar ~= nil and bar:IsVisible() and bar.full:IsVisible() and bar.full.label.text == ns.L.COMPACT_FULL
-        and bar.title.text:find(ns.ModuleTitle(ns.modules.materialer), 1, true) ~= nil, bar and bar.title.text)
+        and bar.title.text:find(ns.ModuleTitle(ns.modules.bank), 1, true) ~= nil, bar and bar.title.text)
     check("bags: the icon whose pane is open is lit", mat.checked:IsShown() and not bank.checked:IsShown())
     click(bank)
     check("bags: the other icon switches the pane, where the view is",
@@ -21467,7 +21740,7 @@ end)()
     click(mat)
     click(bar.full)
     check("bags: the button in the title bar gives the whole addon on that tab, and the icons stay by the bag",
-        win:IsShown() and not ns.IsCompact() and ns.IsModuleShown("materialer") and chipByID.materialer.selected and strip:IsShown()
+        win:IsShown() and not ns.IsCompact() and ns.IsModuleShown("bank") and chipByID.bank.selected and strip:IsShown()
         and not mat.checked:IsShown())
     click(bank)
     p, relTo, relPoint, x, y = point()
@@ -21507,7 +21780,7 @@ end)()
     flush()
     p, relTo = stripAt()
     check("bags: a bag that closes moves the icons to the next one, and the pane stays open",
-        relTo == bag3 and strip:IsShown() and ns.IsCompact() and ns.IsModuleShown("materialer"))
+        relTo == bag3 and strip:IsShown() and ns.IsCompact() and ns.IsModuleShown("bank"))
     bag3:Hide()
     flush()
     p, relTo = stripAt()
@@ -21545,7 +21818,7 @@ end)()
     flush()
     mp, _, _, mx, my = mat:GetPoint(1)
     tp, _, _, tx, ty = tidy:GetPoint(1)
-    check("bags: a character without a guild has Materials and Tidy Bag, with no hole between them: the guild's bank is not for it",
+    check("bags: a character without a guild has Bags & Bank and Tidy Bag, with no hole between them: the guild's bank is not for it",
         strip:IsShown() and mat:IsShown() and not bank:IsShown() and tidy:IsShown() and strip:GetHeight() == 56 and my == 0 and ty == -30)
     setGuild("Dragonworld")
     flush()
@@ -21574,7 +21847,7 @@ end)()
         click(mat)
     end)
     check("bags: when the game will not say where a bag is, the icons still stand beside it and the pane still opens",
-        fine and strip:IsShown() and select(2, strip:GetPoint(1)) == backpack and ns.IsCompact() and ns.IsModuleShown("materialer"))
+        fine and strip:IsShown() and select(2, strip:GetPoint(1)) == backpack and ns.IsCompact() and ns.IsModuleShown("bank"))
     backpack.screenLeft = 1400
     backpack:Hide()
     flush()
@@ -21706,7 +21979,7 @@ end)()
     local function set(key, on) byKey[key].checked = on; click(byKey[key]) end
 
     check("shortcuts: Settings has a box for each of the nine, under the name of the game window it is in",
-        table.concat(order, " ") == "bags:materialer bags:guildbank bags:ryddesekk professions:professions professions:materialer "
+        table.concat(order, " ") == "bags:bank bags:guildbank bags:ryddesekk professions:professions professions:materialer "
             .. "lfg:dungeons legacy:achievements guild:addon guild:achievements"
         and table.concat(titles, " / ") == "By the bags / Professions / Looking For Group / Legacy / Guild & Communities"
         and settings.shortcutLabel.text == "Shortcuts in the game's windows" and settings.shortcutHint.text == ns.strings.en.SC_HINT,
@@ -21719,8 +21992,9 @@ end)()
     end
     check("shortcuts: every box is ticked from the start, with the tab's name and the shortcut's own icon beside it",
         allOn and DragonworldDB.minimap.shortcutsOff == nil
-        and byKey["bags:materialer"].label.text == ns.ModuleTitle(ns.modules.materialer)
-        and byKey["bags:materialer"].icon.texture == "Interface\\Icons\\INV_Ore_Copper_01"
+        and byKey["bags:bank"].label.text == ns.ModuleTitle(ns.modules.bank)
+        and byKey["bags:bank"].icon.texture == ns.modules.bank.icon
+        and byKey["professions:materialer"].icon.texture == "Interface\\Icons\\INV_Ore_Copper_01"
         and byKey["bags:guildbank"].icon.texture == ns.modules.guildbank.icon
         and byKey["professions:professions"].icon.texture == "Interface\\Icons\\INV_Misc_Book_09"
         and byKey["lfg:dungeons"].label.text == ns.ModuleTitle(ns.modules.dungeons)
@@ -21732,7 +22006,7 @@ end)()
 
     -- By the bags.
     local strip = DragonworldBagShortcuts
-    local mat, bank, tidy = child(strip, "materialer"), child(strip, "guildbank"), child(strip, "ryddesekk")
+    local mat, bank, tidy = child(strip, "bank"), child(strip, "guildbank"), child(strip, "ryddesekk")
     ContainerFrame1:Show()
     flush()
     check("shortcuts: (a bag is open, and all three icons stand by it)",
@@ -21742,7 +22016,7 @@ end)()
         strip:IsShown() and mat:IsShown() and not bank:IsShown() and tidy:IsShown() and strip:GetHeight() == 56 and top(tidy) == -30
         and DragonworldDB.minimap.shortcutsOff["bags:guildbank"] == true and not ns.IsShortcutOn("bags:guildbank")
         and byKey["bags:guildbank"].checked == false)
-    set("bags:materialer", false)
+    set("bags:bank", false)
     set("bags:ryddesekk", false)
     check("shortcuts: with all three unticked nothing stands by the bag", not strip:IsShown() and ContainerFrame1:IsShown())
     ContainerFrame1:Hide()
@@ -21753,7 +22027,7 @@ end)()
     check("shortcuts: ...also when the bag is opened again", not strip:IsShown())
     set("bags:ryddesekk", true)
     check("shortcuts: ticking one again puts that icon back at once", strip:IsShown() and tidy:IsShown() and not mat:IsShown() and strip:GetHeight() == 26)
-    set("bags:materialer", true)
+    set("bags:bank", true)
     set("bags:guildbank", true)
     check("shortcuts: with every box ticked again nothing is left in the saved data",
         DragonworldDB.minimap.shortcutsOff == nil and strip:GetHeight() == 86 and mat:IsShown() and bank:IsShown() and tidy:IsShown())
@@ -21766,10 +22040,18 @@ end)()
     settings:Refresh()
     check("shortcuts: a saved choice holds the next time: the icon stays away and its box is unticked",
         strip:IsShown() and mat:IsShown() and bank:IsShown() and not tidy:IsShown() and byKey["bags:ryddesekk"].checked == false
-        and byKey["bags:materialer"].checked == true)
+        and byKey["bags:bank"].checked == true)
     set("bags:ryddesekk", true)
     ContainerFrame1:Hide()
     flush()
+
+    -- The first icon opened Materials until 0.28.2: a choice saved then is kept.
+    DragonworldDB.minimap.shortcutsOff = { ["bags:materialer"] = true, ["lfg:dungeons"] = true }
+    ns.InitMinimapButton(DragonworldDB.minimap)
+    check("shortcuts: whoever turned the first icon by the bags off while it opened Materials still has it off, now that it opens Bags & Bank",
+        DragonworldDB.minimap.shortcutsOff["bags:materialer"] == nil and DragonworldDB.minimap.shortcutsOff["bags:bank"] == true
+        and DragonworldDB.minimap.shortcutsOff["lfg:dungeons"] == true and not ns.IsShortcutOn("bags:bank") and ns.IsShortcutOn("bags:guildbank"))
+    DragonworldDB.minimap.shortcutsOff = nil
 
     -- The Professions window: two shortcuts, one under the other.
     local pf = ProfessionsFrame
@@ -21782,7 +22064,7 @@ end)()
     set("professions:professions", false)
     check("shortcuts: unticking the first one there takes it away, and the other moves up under the game's own tabs",
         not profTab:IsShown() and matTab:IsShown() and under(matTab) == gameTab and top(matTab) == -2)
-    check("shortcuts: ...and the same tab's shortcut in another window is left alone", ns.IsShortcutOn("bags:materialer") and ns.IsShortcutOn("professions:materialer"))
+    check("shortcuts: ...and the other shortcuts are left alone", ns.IsShortcutOn("bags:bank") and ns.IsShortcutOn("professions:materialer"))
     set("professions:materialer", false)
     pf:RefreshRightTabs()
     check("shortcuts: with both unticked the game's window is as the game made it, also when it sets up its tabs again",
