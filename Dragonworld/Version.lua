@@ -11,11 +11,11 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.28.3"
+DW.RELEASE = "0.28.4"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1795964635
+DW.RELEASED_AT = 1795988108
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
@@ -26,7 +26,7 @@ DW.RESTART_RELEASE = "0.28.0"
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "Bank is now Bags & Bank: everything in bags and bank, what came in last, and Statistics for gold and levels. Materials shows materials only. Click an open tab again to close the tabs under it.", nb = "Bank heter nå Bagger og bank: alt i bagger og bank, det som kom inn sist, og Statistikk for gull og levler. Materialer viser bare materialer. Klikk en åpen fane igjen for å lukke fanene under.", nl = "Bank heet nu Tassen en bank: alles in tassen en bank, wat het laatst binnenkwam, en Statistieken voor goud en levels. Materialen toont alleen materialen. Klik een open tabblad opnieuw om de tabs eronder te sluiten.", de = "Bank heißt jetzt Taschen & Bank: alles in Taschen und Bank, was zuletzt dazukam, und Statistik zu Gold und Stufen. Materialien zeigt nur Materialien. Ein Klick auf einen offenen Tab schließt die Tabs darunter.", da = "Bank hedder nu Tasker og bank: alt i tasker og bank, det der kom ind sidst, og Statistik for guld og levels. Materialer viser kun materialer. Klik på en åben fane igen for at lukke fanerne under den.", sv = "Bank heter nu Väskor och bank: allt i väskor och bank, det som kom in senast, och Statistik för guld och levlar. Material visar bara material. Klicka på en öppen flik igen för att stänga flikarna under.", fr = "Banque devient Sacs et banque : tout dans les sacs et à la banque, les derniers objets reçus, des Statistiques (or, niveaux). Matériaux ne montre que les matériaux. Reclique un onglet ouvert pour replier les siens." }
+DW.RELEASE_NEWS = { en = "Fixed: when you lead a group, your own group no longer shows twice in Dungeons, the second time as someone else's group with Ask to join.", nb = "Rettet: når du leder en gruppe, står din egen gruppe ikke lenger to ganger i Dungeons, den andre gangen som en annens gruppe med Spør om å bli med.", nl = "Opgelost: als je een groep leidt, staat je eigen groep niet meer twee keer in Dungeons, de tweede keer als de groep van iemand anders met Vragen om mee te doen.", de = "Behoben: Wenn du eine Gruppe leitest, steht deine eigene Gruppe nicht mehr zweimal in Dungeons, beim zweiten Mal als fremde Gruppe mit Beitritt anfragen.", da = "Rettet: når du leder en gruppe, står din egen gruppe ikke længere to gange i Dungeons, anden gang som en andens gruppe med Spørg om at komme med.", sv = "Rättat: när du leder en grupp står din egen grupp inte längre två gånger i Dungeons, andra gången som någon annans grupp med Fråga om att gå med.", fr = "Corrigé : quand tu mènes un groupe, ton propre groupe n'apparaît plus deux fois dans Donjons, la seconde fois comme le groupe d'un autre avec Demander à venir." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by

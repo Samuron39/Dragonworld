@@ -1445,6 +1445,14 @@ function G.OnPost(fields, sender)
     if not member then
         return
     end
+    -- Never your own post: that one is shown from what is saved (G.MyPost).
+    -- The game sends your own messages back to you, and if the echo is not
+    -- seen as yours (Comm.lua) the post would stand in the list twice, the
+    -- second time as someone else's group with "Ask to join".
+    if key == G.MyKey() or IsMe(member) then
+        G.posts[key] = nil
+        return
+    end
     local old = G.posts[key]
     if old then
         old.seenOnlineAt = now

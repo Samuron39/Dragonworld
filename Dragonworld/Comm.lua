@@ -36,7 +36,18 @@ local L = DW.L
 
 -- Is the sender of a message the character you are playing yourself? The game
 -- usually gives "Navn-Realm".
+--
+-- In Forever a character has a first and a last name, and the game does not
+-- write them the same everywhere: UnitFullName gives them as name and realm
+-- (so DW.CharacterKey() is "Akro-Polis"), while the sender of a message can be
+-- "Akro Polis". Both are you: the whole name is compared without spaces and
+-- "-", and once more with the realm you play on left out (DW.IdentityKey).
+-- Otherwise your own messages come back as someone else's, and a post of
+-- yours shows up twice.
 function DW.IsMe(sender)
+    if type(sender) ~= "string" or DW.IsSecret(sender) or sender == "" then
+        return false
+    end
     local key, name = DW.CharacterKey()
     if not key then
         return false
@@ -50,9 +61,20 @@ function DW.IsMe(sender)
         return (text:lower():gsub("%s+", ""))
     end
     if sender:find("-", 1, true) then
-        return Plain(sender) == Plain(key)
+        if Plain(sender) == Plain(key) then
+            return true
+        end
+    elseif DW.NameKey(sender) == DW.NameKey(name) then
+        return true
     end
-    return DW.NameKey(sender) == DW.NameKey(name)
+    local function Whole(text)
+        return (Plain(text):gsub("%-", ""))
+    end
+    if Whole(sender) == Whole(key) then
+        return true
+    end
+    local mine = DW.IdentityKey(key)
+    return mine ~= "" and DW.IdentityKey(sender) == mine
 end
 
 -- The community's channel ---------------------------------------------------------

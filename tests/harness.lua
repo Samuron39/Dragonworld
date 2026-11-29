@@ -23708,6 +23708,117 @@ end)()
         and win:IsShown() == wasShown)
 end)()
 
+-- ===== your own messages come back with your name written another way (Comm.lua, Dungeons.lua) =====
+-- Forever gives first and last name as name and realm (the key is "Vera-Lund"),
+-- while the sender of your own echo is "Vera Lund". The echo must still be
+-- seen as yours: a group post of your own once stood in the list twice, the
+-- second time as someone else's group with "Ask to join".
+;(function()
+    local GRP = "DragonworldGrp"
+    local nb = ns.strings.nb
+    local function rebuild() fire("GUILD_ROSTER_UPDATE"); flush(); flush() end
+    local function P(key, created, updated, dungeon, have, need, size, note)
+        return table.concat({ "P", key, created, updated, dungeon, have, need, size, note or "" }, TAB)
+    end
+    local function echo(text, sender) fire("CHAT_MSG_ADDON", GRP, text, "GUILD", sender) end
+    local function grpDB() return DragonworldDB.modules.dungeons end
+    local VERA = { "Vera Lund-Stormrage", "Member", 3, 60, "Warrior", "Orgrimmar", "", "", true, 0, "WARRIOR", guid = "Player-1-VeraLund" }
+    local BERG = { "Vera Berg-Stormrage", "Member", 3, 60, "Rogue", "Orgrimmar", "", "", true, 0, "ROGUE", guid = "Player-1-VeraBerg" }
+
+    local language = ns.GetLanguage()
+    ns.SetLanguage("nb", true)
+    local savedCharacter, savedRows = character, #ROSTER
+    local wasShown, wasSelected = win:IsShown(), nil
+    for id, chip in pairs(chipByID) do if chip.selected then wasSelected = id end end
+    local knownBefore = DragonworldDB.memberCharacters and DragonworldDB.memberCharacters["Vera-Lund"]
+    local mineBefore = grpDB().mine
+    sentNow(GRP)
+    table.insert(ROSTER, VERA)
+    table.insert(ROSTER, BERG)
+    character = { name = "Vera", realm = "Lund", class = "WARRIOR", level = 60, guid = "Player-1-VeraLund" }
+    fakeNormalizedRealm = "Stormrage"
+    rebuild()
+
+    check("own echo: your name with a space, with a dash, in one word, with the realm, or the first name alone is you",
+        ns.CharacterKey() == "Vera-Lund" and ns.IsMe("Vera Lund") and ns.IsMe("Vera-Lund") and ns.IsMe("VeraLund") and ns.IsMe("vera lund")
+        and ns.IsMe("Vera Lund-Stormrage") and ns.IsMe("Vera"))
+    check("own echo: ...someone who only shares your first name is not, nor is nobody",
+        not ns.IsMe("Vera Berg") and not ns.IsMe("Vera-Berg") and not ns.IsMe("VeraBerg") and not ns.IsMe("Vera Berg-Stormrage")
+        and not ns.IsMe("") and not ns.IsMe(nil) and not ns.IsMe("Altine-Stormrage"))
+    fakeNormalizedRealm = "Lund"
+    check("own echo: ...also when the game calls your last name the realm you play on", ns.IsMe("Vera Lund") and ns.IsMe("Vera-Lund") and not ns.IsMe("Vera Berg"))
+    fakeNormalizedRealm = "Stormrage"
+
+    -- A group post of your own, and its echo from the game.
+    if not win:IsShown() then ns.ToggleMainWindow() end
+    local t = SERVER_NOW
+    grpDB().mine = { ["Vera-Lund"] = { created = t, updated = t, dungeon = 25, have = "T", need = "0,1,3", size = 1, note = "" } }
+    local area = DragonworldDungeonsScroll.parent.postArea
+    -- The post rows, with the list drawn again first.
+    local function postRows()
+        chipByID.ryddesekk.scripts.OnClick(chipByID.ryddesekk)
+        chipByID.dungeons.scripts.OnClick(chipByID.dungeons)
+        local out = {}
+        for _, row in ipairs(area.postRows) do if row:IsShown() then out[#out + 1] = row end end
+        return out
+    end
+    local function others()
+        clearChat()
+        dw("debug")
+        local found = chatText():match("andres poster: (%d+)")
+        clearChat()
+        return found
+    end
+    echo(P("Player-1-VeraLund", t, t, 25, "T", "0,1,3", 1, ""), "Vera Lund")
+    flush()
+    do
+        local rows = postRows()
+        check("own echo: your group post that comes back as 'Vera Lund' is not taken for another group: one post, yours, with Change",
+            #rows == 1 and #ns.GroupPosts() == 1 and rows[1].name.text == "Vera Lund (deg)" and rows[1].edit:IsShown() and not rows[1].ask:IsShown()
+            and area.postsHeader.text == nb.DG_POSTS_HEADER:format(1) and others() == "0", #rows .. " " .. tostring(others()))
+    end
+    echo(P("Player-1-VeraLund", t, t + 1, 25, "T", "0,1,3", 1, ""), "Vera-Lund")
+    echo(P("name:veralund", t, t + 2, 25, "T", "0,1,3", 1, ""), "Vera Lund-Stormrage")
+    flush()
+    check("own echo: ...nor with the name written in the other ways", #postRows() == 1 and #ns.GroupPosts() == 1 and others() == "0", #postRows() .. " " .. tostring(others()))
+
+    -- Even if the echo is not seen as yours on the way in, the list has your post once.
+    local realIsMe = ns.IsMe
+    ns.IsMe = function() return false end
+    echo(P("Player-1-VeraLund", t, t + 3, 25, "T", "0,1,3", 1, ""), "Vera Lund")
+    echo(P("name:veralund", t, t + 4, 25, "T", "0,1,3", 1, ""), "Vera Lund")
+    flush()
+    ns.IsMe = realIsMe
+    check("own echo: ...and the group list drops a post about yourself on its own, should the echo get that far",
+        #postRows() == 1 and #ns.GroupPosts() == 1 and postRows()[1].name.text == "Vera Lund (deg)" and others() == "0", #postRows() .. " " .. tostring(others()))
+
+    -- Another member's post is still taken in, also from the one who shares your first name.
+    echo(P("Player-1-VeraBerg", t, t, 25, "H", "1,0,3", 1, ""), "Vera Berg")
+    flush()
+    do
+        local rows = postRows()
+        check("own echo: a post from the member who only shares your first name is another group, as before",
+            #rows == 2 and rows[1].name.text == "Vera Lund (deg)" and rows[2].name.text == "Vera Berg" and not rows[2].edit:IsShown()
+            and others() == "1", #rows .. " " .. tostring(others()))
+    end
+    echo(table.concat({ "X", "Player-1-VeraBerg", t, t + 5 }, TAB), "Vera Berg")
+    flush()
+
+    -- As it was.
+    grpDB().mine = mineBefore
+    character, fakeNormalizedRealm = savedCharacter, nil
+    while #ROSTER > savedRows do table.remove(ROSTER) end
+    if DragonworldDB.memberCharacters then DragonworldDB.memberCharacters["Vera-Lund"] = knownBefore end
+    rebuild()
+    local left = #postRows()
+    sentNow(GRP)
+    if wasSelected then chipByID[wasSelected].scripts.OnClick(chipByID[wasSelected]) end
+    if win:IsShown() ~= wasShown then ns.ToggleMainWindow() end
+    ns.SetLanguage(language, true)
+    clearChat()
+    check("own echo: afterwards the list is empty again and you are yourself", left == 0 and ns.CharacterKey() == "Tester-Stormrage" and ns.IsMe("Tester-Stormrage"), left)
+end)()
+
 -- ============================== error handling ==================================
 questInfoThrows = true
 clearChat()
