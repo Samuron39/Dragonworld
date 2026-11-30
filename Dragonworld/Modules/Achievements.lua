@@ -48,6 +48,9 @@
 --     happened while you were away, and it only becomes a line in the list.
 --     The game updates the roster when someone asks for it (the guild
 --     window, the Roster tab etc.); the addon does not ask all the time.
+--     So each player's game sees it at a different time. The first addon
+--     that sees it on a member who is online therefore tells the others (M
+--     with S at the end; "Relay" in the code), and they show the banner then.
 --   * On login the addon asks the others for milestones since last time (R),
 --     and each replies with their own. That gives the list the right time for
 --     those who have the addon.
@@ -56,6 +59,7 @@
 --   M key time L level name class                    level milestone (20-60)
 --   M key time P skill name class line name          profession (300)
 --   M key time A points name class id title          legacy challenge (id = achievement)
+--   M key time L level name class "" "" S            level milestone the sender saw in the roster
 --   R [time]                                         send me your milestones after time
 --   F key time type enc map count boss instance names    a guild first (see below)
 -- "line" is the game's number for the profession (164 = Blacksmithing), the
@@ -64,6 +68,10 @@
 -- For legacy, id is the game's number for the challenge; the receiver looks
 -- up the name in their own language and uses the title only if the game does
 -- not know it.
+-- With S as the tenth field the message is not from the one who reached the
+-- level: the sender saw it in the roster, and time is when it saw it. Such a
+-- line is not "exact". Versions that do not know S take it as the member's
+-- own message, and show the banner all the same.
 -- For F, key is "d" and the dungeon's number in DW.DUNGEONS (type D), "e" and
 -- the encounter's number (a raid boss, type R), or "L" map "." boss number
 -- (a raid boss seen only in the raid lockout, type R). enc is the encounter's
@@ -1246,6 +1254,37 @@ local function Publish(since)
     end
 end
 
+-- A level milestone seen in the roster, which no addon has told us about (the
+-- member has no addon, or their message was lost): the first addon that sees
+-- it tells the others, so everyone gets the banner then, and not each when
+-- their own game updates the roster. It waits a moment first, and says
+-- nothing if another addon told it meanwhile.
+local Relay = {
+    DELAY = 0.5,  -- seconds before it is told,
+    SPREAD = 2.5, -- plus up to this many, so two who see it at once do not both tell it
+    waiting = {}, -- [entry id] = entry: seen in the roster, about to be told
+}
+
+function Relay.Plan(entry)
+    if Relay.waiting[entry.id] or not (C_Timer and C_Timer.After) then
+        return
+    end
+    Relay.waiting[entry.id] = entry
+    C_Timer.After(Relay.DELAY + math.random() * Relay.SPREAD, function()
+        if Relay.waiting[entry.id] ~= entry then
+            return -- another addon told it first
+        end
+        Relay.waiting[entry.id] = nil
+        if not DW.IsMember() or db.feed[entry.id] ~= entry then
+            return
+        end
+        Send(table.concat({
+            "M", entry.who, ("%d"):format(entry.time), "L", ("%d"):format(entry.value),
+            CleanName(entry.name), Text(entry.class), "", "", "S",
+        }, SEP))
+    end)
+end
+
 -- You reached a milestone yourself: remember it, show the banner and tell the guild.
 local function OwnMilestone(kind, value, line, prof)
     local sendKey, name = MySendKey()
@@ -1374,8 +1413,17 @@ DW.OnGuildMessage(PREFIX, function(text, sender)
         or (kind == "A" and value >= 0 and value < 1000 and value == math.floor(value))) then
         return
     end
+    -- S as the tenth field: the sender saw it in the roster (see Relay). Only
+    -- a level can be told that way.
+    local seen = fields[10] == "S"
+    if seen and kind ~= "L" then
+        return
+    end
     local name = CleanName(fields[6])
     if name == "" then
+        if seen then
+            return -- the sender is not the one it is about
+        end
         name = CleanName(sender:match("^([^-]+)") or sender)
     end
     local class = Text(fields[7]):match("^[A-Z]+$") or ""
@@ -1393,10 +1441,15 @@ DW.OnGuildMessage(PREFIX, function(text, sender)
         end
     end
 
+    local who = Canonical(key, name)
+    if seen and who == (MyKey()) then
+        return -- your own milestones are told by your own addon
+    end
     local entry = Remember({
-        who = Canonical(key, name), name = name, class = class, kind = kind, value = value,
-        line = line, prof = prof, time = when, exact = true,
+        who = who, name = name, class = class, kind = kind, value = value,
+        line = line, prof = prof, time = when, exact = not seen,
     })
+    Relay.waiting[entry.id] = nil -- it has been told: no need to tell it ourselves
     if Now() - when <= LIVE_SECONDS and not entry.bannered then
         entry.bannered = true
         liveUntil = GetTime() + LIVE_WINDOW
@@ -2562,6 +2615,10 @@ local function ReadRoster()
                         if not entry.bannered and key ~= myKey then
                             entry.bannered = true
                             Enqueue({ kind = "milestone", entry = entry })
+                        end
+                        -- New to us, so no addon has told it: tell the others.
+                        if new and key ~= myKey then
+                            Relay.Plan(entry)
                         end
                     elseif new then
                         entry.bannered = true
