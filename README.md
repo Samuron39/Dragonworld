@@ -106,3 +106,11 @@ Zonder zegt de addon "Werk Dragonworld bij!" in het spel. Sluit het spel, dubbel
 - The addons in the guild tell each other their version over addon messages, since an addon cannot read the internet; the one with an older version gets the update window.
 - `tools/curseforge-zip.ps1` builds `dist/Dragonworld-CurseForge.zip`, the copy for CurseForge: the same addon without the `Updater` folder, and with `DW.CURSEFORGE = true` in its `Version.lua`, so it says "update in the CurseForge app" instead of naming the updater and the download link. `tools/release.ps1` runs it for every release; `curseforge/` has the project page's summary, description and logo.
 - The Professions tab's routes (`Dragonworld/Modules/ProfessionData.lua`) are worked out by `tools/make_profession_data.js` from three things: what the addon itself reads in the game, the game client's own tables as [wago.tools](https://wago.tools) publishes them (the skill where a recipe turns yellow, and the recipes of professions we have not opened in the game), and [Warcraft Wiki](https://warcraft.wiki.gg)'s pages of Forever recipes (which recipes a trainer teaches, and at which skill). Because that one file builds on Warcraft Wiki's text, it is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy and change it if you credit Warcraft Wiki and Dragonworld and share it under the same licence. `docs/forever-api.md` ("Profession data") tells how to work the routes out again after a game patch.
+
+## License
+
+Dragonworld is under the [MIT License](LICENSE): you may use, copy and change it, as long as the copyright notice and the licence text follow along.
+
+Two files are not, because they build on [Warcraft Wiki](https://warcraft.wiki.gg)'s text: `Dragonworld/Modules/ProfessionData.lua` and `tools/profession_wiki.json` are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (credit Warcraft Wiki and Dragonworld, and share under the same licence).
+
+World of Warcraft, and the names and game data in the addon, belong to Blizzard Entertainment. Dragonworld is a fan-made addon and is not affiliated with Blizzard.

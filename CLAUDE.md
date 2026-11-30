@@ -56,7 +56,7 @@ That copy differs in two ways, and both must stay true or CurseForge may reject 
 - No script files. The `Updater` folder is left out, and the script stops on any file type outside its list (`$Allowed`).
 - No pointing to downloads outside CurseForge. Its `Version.lua` has `DW.CURSEFORGE = true`, and `DW.IsCurseForge()` (Update.lua) then picks the texts that name the CurseForge app (they end in `_CF` in Locales.lua) instead of Dragonworld Updater and the GitHub link. A new text that mentions the updater, the installer or the download link needs a `_CF` twin.
 
-`Modules\ProfessionData.lua` is licensed CC BY-SA 4.0 because it builds on Warcraft Wiki, which the project page credits. Nothing from Wowhead may go into the addon: its terms allow personal use only, and credit with a link does not change that.
+The addon is under the MIT licence (`LICENSE`, and the licence chosen on the CurseForge project). `Modules\ProfessionData.lua` and `tools\profession_wiki.json` are instead CC BY-SA 4.0 because they build on Warcraft Wiki, which the project page credits. Nothing from Wowhead may go into the addon: its terms allow personal use only, and credit with a link does not change that.
 
 ## A new PC
 

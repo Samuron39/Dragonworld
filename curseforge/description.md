@@ -61,4 +61,4 @@ The CurseForge app updates the addon. The addons in a guild tell each other whic
 
 ## Credits
 
-The profession routes are worked out by Dragonworld itself, from the game client's recipe tables (as published by [wago.tools](https://wago.tools/db2/)) and the trainer lists of [Warcraft Wiki](https://warcraft.wiki.gg/). Because it builds on Warcraft Wiki's text, the data file `Modules/ProfessionData.lua` is licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The profession routes are worked out by Dragonworld itself, from the game client's recipe tables (as published by [wago.tools](https://wago.tools/db2/)) and the trainer lists of [Warcraft Wiki](https://warcraft.wiki.gg/). Because it builds on Warcraft Wiki's text, the data file `Modules/ProfessionData.lua` is licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The rest of the addon is under the MIT License.
