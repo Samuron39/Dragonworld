@@ -112,7 +112,7 @@ local function CreateButton()
 
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Dragonworld")
+        GameTooltip:AddLine(DW.TITLE)
         GameTooltip:AddLine(L.MINIMAP_CLICK, 1, 1, 1)
         GameTooltip:AddLine(L.MINIMAP_DRAG, 0.75, 0.75, 0.75)
         DW.AlertsHovered(GameTooltip) -- the list of what is new; now it is seen
@@ -315,7 +315,7 @@ local function CreateAchievementsTab(window)
             return
         end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Dragonworld: " .. DW.ModuleTitle(module))
+        GameTooltip:AddLine(DW.TITLE .. ": " .. DW.ModuleTitle(module))
         GameTooltip:AddLine(DW.ModuleNotes(module), 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -343,7 +343,7 @@ local function CreateGuildTab(window)
     end)
     tab:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Dragonworld")
+        GameTooltip:AddLine(DW.TITLE)
         GameTooltip:AddLine(L.GUILD_TAB_TIP, 1, 1, 1, true)
         DW.AlertsHovered(GameTooltip)
         GameTooltip:Show()
@@ -511,7 +511,7 @@ local function CreateSideTab(window, first, shortcut)
         end
     end
 
-    -- The tooltip: "Dragonworld: Professions" and what the tab does, in the chosen language,
+    -- The tooltip: "Dragonworks: Professions" and what the tab does, in the chosen language,
     -- and for Dungeons who is open now (if it is new).
     tab.GetTooltipTextSetupFunction = function(self)
         return function(tooltip)
@@ -519,7 +519,7 @@ local function CreateSideTab(window, first, shortcut)
             if not module then
                 return false
             end
-            tooltip:SetText("Dragonworld: " .. DW.ModuleTitle(module))
+            tooltip:SetText(DW.TITLE .. ": " .. DW.ModuleTitle(module))
             tooltip:AddLine(DW.ModuleNotes(module), 1, 1, 1, true)
             if self.alert and DW.AddAlertLinesFor then
                 DW.AddAlertLinesFor(tooltip, self.alert)
@@ -527,7 +527,7 @@ local function CreateSideTab(window, first, shortcut)
             return true
         end
     end
-    tab.tooltipText = "Dragonworld"
+    tab.tooltipText = DW.TITLE
 
     -- A click opens the pane beside this window, past its side tabs (they
     -- stick out as far as a tab is wide).
@@ -745,7 +745,7 @@ local function CreateBagIcon(strip, shortcut)
             return
         end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Dragonworld: " .. DW.ModuleTitle(shown))
+        GameTooltip:AddLine(DW.TITLE .. ": " .. DW.ModuleTitle(shown))
         GameTooltip:AddLine(DW.ModuleNotes(shown), 1, 1, 1, true)
         GameTooltip:Show()
     end)

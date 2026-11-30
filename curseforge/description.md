@@ -1,8 +1,8 @@
-# Dragonworld
+# Dragonworks Guild
 
 **A guild addon for World of Warcraft Forever.** Everything a guild needs in one window: what happened while you were away, who is online and what they can craft, who wants to run a dungeon, boss tactics drawn on a board, profession leveling routes, your items and materials across all your characters, guild events with sign-up, and more.
 
-It works in **any guild**, and in a community. The guild tabs show your own guild, under its own name and with its emblem. The personal tabs and your whispers work on every character, also one without a guild. (It was made by the guild Dragonworld, hence the name.)
+It works in **any guild**, and in a community. The guild tabs show your own guild, under its own name and with its emblem. The personal tabs and your whispers work on every character, also one without a guild.
 
 In English, Norsk, Nederlands, Deutsch, Dansk, Svenska and Français.
 
@@ -57,8 +57,8 @@ The addon talks only to other players who have it, through the game's own addon 
 
 ## Updates
 
-The CurseForge app updates the addon. The addons in a guild tell each other which version they have, so the game tells you when a newer one is out.
+The CurseForge app updates the addon. Its folder in `Interface\AddOns` is named `Dragonworld`, the name the addon had before. The addons in a guild tell each other which version they have, so the game tells you when a newer one is out.
 
 ## Credits
 
-The profession routes are worked out by Dragonworld itself, from the game client's recipe tables (as published by [wago.tools](https://wago.tools/db2/)) and the trainer lists of [Warcraft Wiki](https://warcraft.wiki.gg/). Because it builds on Warcraft Wiki's text, the data file `Modules/ProfessionData.lua` is licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The rest of the addon is under the MIT License.
+The profession routes are worked out by the addon itself, from the game client's recipe tables (as published by [wago.tools](https://wago.tools/db2/)) and the trainer lists of [Warcraft Wiki](https://warcraft.wiki.gg/). Because it builds on Warcraft Wiki's text, the data file `Modules/ProfessionData.lua` is licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The rest of the addon is under the MIT License.

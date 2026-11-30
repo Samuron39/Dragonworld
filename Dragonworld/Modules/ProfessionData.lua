@@ -18,7 +18,7 @@
 --
 -- LICENCE OF THIS FILE: because it builds on Warcraft Wiki's text, this file is licensed under
 -- Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/ .
--- You may copy and change it if you credit Warcraft Wiki and Dragonworld and share it under the same licence.
+-- You may copy and change it if you credit Warcraft Wiki and Dragonworks and share it under the same licence.
 --
 -- A recipe with est = true has a yellow point that is estimated: no table had it, so it is the middle of
 -- what the colours seen in the game allow.

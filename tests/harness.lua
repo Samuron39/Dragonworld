@@ -1515,7 +1515,7 @@ do
 end
 mm.scripts.OnEnter(mm)
 check("minimap tooltip is English until a language is chosen",
-    GameTooltip.lines[1] == "Dragonworld" and GameTooltip.lines[2] == "Click to open Dragonworld." and GameTooltip.lines[3] == "Drag to move the button.",
+    GameTooltip.lines[1] == "Dragonworks" and GameTooltip.lines[2] == "Click to open Dragonworks." and GameTooltip.lines[3] == "Drag to move the button.",
     table.concat(GameTooltip.lines, " / "))
 mm.scripts.OnLeave(mm)
 
@@ -8680,7 +8680,7 @@ end)()
     check("the rank you need next is in the route, and says you can learn it now (level 60, skill 210)",
         list[2].name.text:find("Lær Artisan før 225 hos en trainer", 1, true) ~= nil and list[2].name.text:find("du kan lære den nå", 1, true) ~= nil, list[2].name.text)
     check("the footer says where the route is from and when the bank was read",
-        profPanel.footer.text:find("Rute: regnet ut av Dragonworld fra spillets oppskriftsdata og Warcraft Wikis trainer-lister (28.11.2026).", 1, true) ~= nil
+        profPanel.footer.text:find("Rute: regnet ut av Dragonworks fra spillets oppskriftsdata og Warcraft Wikis trainer-lister (28.11.2026).", 1, true) ~= nil
         and profPanel.footer.text:find("Banken lest", 1, true) ~= nil, profPanel.footer.text)
 
     list[1].scripts.OnEnter(list[1])
@@ -8705,8 +8705,8 @@ end)()
     -- The tooltip on the item itself says how many more you need.
     local lines = hover(3860)
     check("the item's own tooltip says how many more you need (for the auction house)",
-        table.concat(lines, " / "):find("Dragonworld: Engineering trenger %d+ til %(du har 35%)") ~= nil, table.concat(lines, " / "))
-    check("items the routes do not use get no extra line", not table.concat(hover(5), " / "):find("Dragonworld:", 1, true))
+        table.concat(lines, " / "):find("Dragonworks: Engineering trenger %d+ til %(du har 35%)") ~= nil, table.concat(lines, " / "))
+    check("items the routes do not use get no extra line", not table.concat(hover(5), " / "):find("Dragonworks:", 1, true))
 
     -- Another character's things count when you tick "Other characters".
     profDB().characters["Altine-Stormrage"] = { name = "Altine", bags = { [3860] = 100 }, bank = {} }
@@ -9225,7 +9225,7 @@ check("/dw ryddesekk liste passes the rest on to the module", has("[Qiraji Bindi
 clearChat()
 dw("hjelp")
 check("/dw <anything else> lists the commands in the chosen language",
-    has("Kommandoer:") and has("/dw - åpner Dragonworld") and has("/kast - Ryddesekk: viser hvilke quest-gjenstander")
+    has("Kommandoer:") and has("/dw - åpner Dragonworks") and has("/kast - Ryddesekk: viser hvilke quest-gjenstander")
     and has("/dw boom - Boom: kaster feil") and has("/dw knapp - skjuler eller viser"), chatText())
 clearChat()
 dw("boom")
@@ -9288,7 +9288,7 @@ GetMinimapShape = nil
 
 mm.scripts.OnEnter(mm)
 check("hover tooltip is in the chosen language",
-    GameTooltip:IsShown() and GameTooltip.owner == mm and #GameTooltip.lines == 3 and GameTooltip.lines[1] == "Dragonworld" and GameTooltip.lines[2] == "Klikk for å åpne Dragonworld.",
+    GameTooltip:IsShown() and GameTooltip.owner == mm and #GameTooltip.lines == 3 and GameTooltip.lines[1] == "Dragonworks" and GameTooltip.lines[2] == "Klikk for å åpne Dragonworks.",
     table.concat(GameTooltip.lines, " / "))
 mm.scripts.OnLeave(mm)
 check("leaving hides the tooltip", not GameTooltip:IsShown())
@@ -9587,8 +9587,8 @@ end)()
     clearChat()
     verReceive("V\t0.99.0\t0.99.1", "Altine-Stormrage")
     local notice = DragonworldUpdateNotice
-    check("hearing a newer version shows 'Update Dragonworld!' at once, in the chosen language",
-        notice ~= nil and notice:IsShown() and notice.strata == "DIALOG" and notice.title.text == "Oppdater Dragonworld!"
+    check("hearing a newer version shows 'Update Dragonworks!' at once, in the chosen language",
+        notice ~= nil and notice:IsShown() and notice.strata == "DIALOG" and notice.title.text == "Oppdater Dragonworks!"
         and notice.text.text == ns.strings.nb.UP_TEXT:format("0.99.0", ns.RELEASE) and notice.how.text == ns.strings.nb.UP_HOW
         and notice.link.text == ns.DOWNLOAD_URL and notice.ok.label.text == "OK" and notice.logo.texture == ns.ICON)
     check("...says it in chat with the link", has("Versjon 0.99.0 av addonen er ute (du har " .. ns.RELEASE .. ")") and has(ns.DOWNLOAD_URL), chatText())
@@ -9633,7 +9633,7 @@ end)()
 
     win.settingsChip.scripts.OnClick(win.settingsChip)
     check("Settings shows your version, that a newer one is out, and the link",
-        settings.versionLabel.text == "Versjon" and settings.versionText.text == "Du har Dragonworld " .. ns.RELEASE .. "."
+        settings.versionLabel.text == "Versjon" and settings.versionText.text == "Du har Dragonworks " .. ns.RELEASE .. "."
         and settings.versionStatus.text == "Versjon 1.0.0 er ute - oppdater!" and settings.versionStatus.color[1] == 1.00
         and settings.link.text == ns.DOWNLOAD_URL and settings.linkHint.text == ns.strings.nb.UP_LINK_HINT)
 
@@ -9661,7 +9661,7 @@ end)()
     check("...then: it is downloaded, type /reload, with a button that does it",
         notice:IsShown() and notice.title.text == "Ny versjon er klar!" and notice.text.text == ns.strings.nb.UP_READY_RELOAD:format("2.0.0")
         and not notice.link:IsShown() and not notice.how:IsShown() and notice.ok.label.text == "Reload nå" and notice.later:IsShown() and notice.later.label.text == "Senere")
-    check("...and in chat", has("Dragonworld 2.0.0 er lastet ned. Skriv /reload"), chatText())
+    check("...and in chat", has("Dragonworks 2.0.0 er lastet ned. Skriv /reload"), chatText())
     settings:Refresh()
     check("...and in Settings", settings.versionStatus.text == "Versjon 2.0.0 er lastet ned - skriv /reload!")
     RELOADS = 0
@@ -9742,7 +9742,7 @@ end)()
     clearChat()
     DragonworldDB.update = { running = "0.1.0" }
     ns.ShowInstalledNews()
-    check("after updating, what is new is put in chat", has("Dragonworld " .. ns.RELEASE .. " er installert. Nytt: " .. ns.RELEASE_NEWS.nb)
+    check("after updating, what is new is put in chat", has("Dragonworks " .. ns.RELEASE .. " er installert. Nytt: " .. ns.RELEASE_NEWS.nb)
         and DragonworldDB.update.running == ns.RELEASE, chatText())
     clearChat()
     ns.ShowInstalledNews()
@@ -9769,7 +9769,7 @@ end)()
     notice.ok.scripts.OnClick(notice.ok)
     check("...and its button only closes it", RELOADS == 0 and not notice:IsShown() and chatText() == "", chatText())
     ns.ShowUpdatePopup()
-    check("the real window afterwards is not the example", not notice.news:IsShown() and notice.title.text == "Oppdater Dragonworld!" and notice.ok.label.text == "OK")
+    check("the real window afterwards is not the example", not notice.news:IsShown() and notice.title.text == "Oppdater Dragonworks!" and notice.ok.label.text == "OK")
     notice:Hide()
 
     -- The copy from CurseForge (DW.CURSEFORGE, written into that zip by
@@ -9780,7 +9780,7 @@ end)()
     clearChat()
     verReceive("V\t6.0.0\t6.0.0", "Altine-Stormrage")
     check("the CurseForge copy: a newer version says to update in the CurseForge app, with no link and a shorter window",
-        notice:IsShown() and notice.title.text == "Oppdater Dragonworld!" and notice.text.text == ns.strings.nb.UP_TEXT:format("6.0.0", ns.RELEASE)
+        notice:IsShown() and notice.title.text == "Oppdater Dragonworks!" and notice.text.text == ns.strings.nb.UP_TEXT:format("6.0.0", ns.RELEASE)
         and notice.how:IsShown() and notice.how.text == ns.strings.nb.UP_HOW_CF and not notice.link:IsShown() and notice.height == 206
         and notice.ok.label.text == "OK" and not notice.later:IsShown(), tostring(notice.how.text) .. " / " .. tostring(notice.height))
     check("...and in chat, without the download link",
@@ -9960,8 +9960,8 @@ end)()
     check("during a fight the macro can't be made, and the player is told why", #MACROS == 0 and CURSOR_MACRO == nil and has(ns.strings.nb.AB_COMBAT), chatText())
     inCombat = false
     source.scripts.OnDragStart(source)
-    check("dragging it makes the account macro 'Dragonworld' (/dw) with the dragon icon, and puts it on the cursor",
-        #MACROS == 1 and MACROS[1].name == "Dragonworld" and MACROS[1].body == "/dw" and MACROS[1].icon == 134153 and MACROS[1].perCharacter == false and CURSOR_MACRO == 1)
+    check("dragging it makes the account macro 'Dragonworks' (/dw) with the dragon icon, and puts it on the cursor",
+        #MACROS == 1 and MACROS[1].name == "Dragonworks" and MACROS[1].body == "/dw" and MACROS[1].icon == 134153 and MACROS[1].perCharacter == false and CURSOR_MACRO == 1)
     CURSOR_MACRO = nil
     click(source)
     check("clicking it does the same, and reuses the macro", #MACROS == 1 and CURSOR_MACRO == 1)
@@ -10066,7 +10066,7 @@ end)()
 
     buttons[7]:Fire("OnEnter")
     check("holding the mouse over the action bar button: the game's tooltip, with the list under it",
-        GameTooltip.owner == buttons[7] and GameTooltip.lines[1] == "Dragonworld" and GameTooltip.lines[3] == "Nytt:"
+        GameTooltip.owner == buttons[7] and GameTooltip.lines[1] == "Dragonworks" and GameTooltip.lines[3] == "Nytt:"
         and (GameTooltip.lines[4] or ""):find("^Altine ser etter dungeon") ~= nil and GameTooltip:IsShown(), table.concat(GameTooltip.lines, " / "))
     check("...and the blinking stops there too", not ns.IsBlinking() and not glow7:IsShown())
     local lineCount = #GameTooltip.lines
@@ -10178,7 +10178,7 @@ end)()
     window:Hide()
     fire("ADDON_LOADED", "Blizzard_Communities")
     local gt = DragonworldGuildTab
-    check("when the game loads its guild window, a Dragonworld tab is made in it, built like the game's own tabs",
+    check("when the game loads its guild window, the addon's tab is made in it, built like the game's own tabs",
         gt ~= nil and gt.parent == window and gt.width == 32 and gt.height == 32 and gt.border.texture == "Interface\\SpellBook\\SpellBook-SkillLineTab"
         and gt.border.width == 64 and gt.icon.texture == ns.ACTION_ICON and gt.icon.width == 30 and gt.level == 510 and not gt:IsShown())
 
@@ -10198,13 +10198,13 @@ end)()
     check("back on the guild, it is there again", gt:IsShown())
 
     gt.scripts.OnEnter(gt)
-    check("hovering it says what it is", GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworld" and GameTooltip.lines[2] == ns.L.GUILD_TAB_TIP,
+    check("hovering it says what it is", GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworks" and GameTooltip.lines[2] == ns.L.GUILD_TAB_TIP,
         table.concat(GameTooltip.lines, " / "))
     gt.scripts.OnLeave(gt)
 
     if win:IsShown() then ns.ToggleMainWindow() end
     click(gt)
-    check("clicking it opens Dragonworld", win:IsShown())
+    check("clicking it opens the addon", win:IsShown())
     click(gt)
     check("...and clicking it again closes it", not win:IsShown())
     check("it blinks like the action bar button (the soft square glow around it)",
@@ -10218,12 +10218,12 @@ end)()
     -- Under it, a tab for the Achievements tab.
     local at = DragonworldGuildAchievementsTab
     point, relTo, relPoint, x, y = at:GetPoint(1)
-    check("under the Dragonworld tab comes an Achievements tab, built the same way, with the guild shield in the corner",
+    check("under the addon's tab comes an Achievements tab, built the same way, with the guild shield in the corner",
         at.parent == window and at.width == 32 and at.border.texture == "Interface\\SpellBook\\SpellBook-SkillLineTab"
         and at.icon.texture == "Interface\\Icons\\Achievement_Level_60" and at.badge.texture == ns.ICON and at.level == 510
         and at:IsShown() and point == "TOPLEFT" and relTo == gt and relPoint == "BOTTOMLEFT" and x == 0 and y == -20)
     at.scripts.OnEnter(at)
-    check("hovering it says it is Dragonworld's Achievements", GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.achievements)
+    check("hovering it says it is the addon's Achievements", GameTooltip.lines[1] == "Dragonworks: " .. ns.ModuleTitle(ns.modules.achievements)
         and GameTooltip.lines[2] == ns.ModuleNotes(ns.modules.achievements), table.concat(GameTooltip.lines, " / "))
     at.scripts.OnLeave(at)
     if win:IsShown() then ns.ToggleMainWindow() end
@@ -10233,7 +10233,7 @@ end)()
     check("...and it does not blink", at.glow == nil)
     guildSelected = false
     window:UpdateCommunitiesTabs()
-    check("it is hidden along with the Dragonworld tab when another community is selected", not at:IsShown() and not gt:IsShown())
+    check("it is hidden along with the addon's tab when another community is selected", not at:IsShown() and not gt:IsShown())
     guildSelected = true
     window:UpdateCommunitiesTabs()
     check("...and back with it on the guild", at:IsShown() and gt:IsShown())
@@ -10264,7 +10264,7 @@ end)()
         for _, child in ipairs(pf.children) do if child.module == id then return child end end
     end
     local profTab, matTab = shortcut("professions"), shortcut("materialer")
-    check("when the game loads its Professions window, Dragonworld adds shortcuts to Professions and Materials, built with the game's own side tab",
+    check("when the game loads its Professions window, the addon adds shortcuts to Professions and Materials, built with the game's own side tab",
         profTab ~= nil and matTab ~= nil and profTab.template == "LargeSideTabButtonTemplate" and profTab.Icon.texture == "Interface\\Icons\\INV_Misc_Book_09"
         and matTab.Icon.texture == "Interface\\Icons\\INV_Ore_Copper_01" and profTab.Icon.width == 50 and not profTab.SelectedTexture:IsShown()
         and profTab.badge.texture == ns.ICON and profTab.level == 600 and not profTab:IsVisible() and not matTab:IsVisible())
@@ -10283,8 +10283,8 @@ end)()
     check("...or up under the overview tab when it has none", select(2, profTab:GetPoint(1)) == pf.ProfessionsOverviewTab)
 
     profTab.scripts.OnEnter(profTab)
-    check("hovering a shortcut says it is Dragonworld's, and what the tab does",
-        GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.professions)
+    check("hovering a shortcut says it is the addon's, and what the tab does",
+        GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworks: " .. ns.ModuleTitle(ns.modules.professions)
         and GameTooltip.lines[2] == ns.ModuleNotes(ns.modules.professions), table.concat(GameTooltip.lines, " / "))
     profTab.scripts.OnLeave(profTab)
 
@@ -10323,7 +10323,7 @@ end)()
     for _, child in ipairs(lfg.children) do if child.module and child ~= dgTab then others = others + 1 end end
     check("...and only that one there", others == 0)
     dgTab.scripts.OnEnter(dgTab)
-    check("hovering it says it is Dragonworld's Dungeons", GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.dungeons))
+    check("hovering it says it is the addon's Dungeons", GameTooltip.lines[1] == "Dragonworks: " .. ns.ModuleTitle(ns.modules.dungeons))
     dgTab.scripts.OnLeave(dgTab)
     if win:IsShown() then ns.ToggleMainWindow() end
     dgTab.scripts.OnMouseUp(dgTab, "LeftButton", true)
@@ -10378,7 +10378,7 @@ end)()
         and achTab.badge.texture == ns.ICON and achTab.level == 510 and achTab:IsVisible()
         and point == "TOPLEFT" and relTo == legacy.LegacyTreeTab and relPoint == "BOTTOMLEFT" and x == 0 and y == -2 and pages == 1)
     achTab.scripts.OnEnter(achTab)
-    check("hovering it says it is Dragonworld's Achievements", GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.achievements))
+    check("hovering it says it is the addon's Achievements", GameTooltip.lines[1] == "Dragonworks: " .. ns.ModuleTitle(ns.modules.achievements))
     achTab.scripts.OnLeave(achTab)
     if win:IsShown() then ns.ToggleMainWindow() end
     achTab.scripts.OnMouseUp(achTab, "LeftButton", true)
@@ -10635,10 +10635,10 @@ end)()
     mouseUp(dgTab)
     ns.SetLanguage("en")
     check("compact: a change of language rewrites the title bar, and brings nothing of the header back",
-        bar.title.text == "Dragonworld: Dungeons" and bar.full.label.text == "Open Dragonworld" and shownOf(win.statusPills) == 0
+        bar.title.text == "Dragonworld: Dungeons" and bar.full.label.text == "Open Dragonworks" and shownOf(win.statusPills) == 0
         and not win.pinned:IsShown() and shownOf(chipByID) == 0, bar.title.text)
     ns.SetLanguage("fr")
-    check("compact: ...in every language", bar.title.text == "Dragonworld: Donjons" and bar.full.label.text == "Ouvrir Dragonworld", bar.title.text)
+    check("compact: ...in every language", bar.title.text == "Dragonworld: Donjons" and bar.full.label.text == "Ouvrir Dragonworks", bar.title.text)
     ns.SetLanguage(language)
     lfg:Hide()
     check("compact: Looking For Group closing closes its Dungeons pane", not win:IsShown())
@@ -10677,7 +10677,7 @@ end)()
     check("compact: ...and is lit while it is open (the Legacy window's shortcut to the same pane is not)",
         at.checked:IsShown() and at.checked.blend == "ADD" and not achTab.SelectedTexture:IsShown())
     click(gt)
-    check("compact: the Dragonworld tab next to it still opens the whole addon", win:IsShown() and not ns.IsCompact() and win:GetWidth() == 840
+    check("compact: the addon's tab next to it still opens the whole addon", win:IsShown() and not ns.IsCompact() and win:GetWidth() == 840
         and chipByID.achievements.selected and not at.checked:IsShown())
     click(gt)
     check("compact: ...and closes it again", not win:IsShown())
@@ -13312,7 +13312,7 @@ end)()
     click(o.detail.share)
     local line = guildChat[#guildChat]
     check("Post in guild chat sends the heading and message to guild chat, at most 250 bytes", #guildChat == chatBefore + 1 and line.chatType == "GUILD"
-        and line.text:sub(1, 33) == "[Dragonworld] Del meg: Linje en x" and #line.text <= 250 and #line.text >= 240, line and line.text)
+        and line.text:sub(1, 33) == "[Dragonworks] Del meg: Linje en x" and #line.text <= 250 and #line.text >= 240, line and line.text)
     guild.rankIndex = nil
     rebuild()
     click(annRow("Festet 4"))
@@ -13694,7 +13694,7 @@ end)()
     click(pd.share)
     local said = guildChat[#guildChat]
     check("Post in guild chat says the question, the answers and when it ended", #guildChat == chatBefore + 1 and said.chatType == "GUILD"
-        and said.text == "[Dragonworld] Avstemning: Hvilken raid-dag?  1) Onsdag  2) Torsdag  3) Fredag  (stem i Forslag-fanen i addonen, sluttet DATE(" .. (T + 1000) .. "))",
+        and said.text == "[Dragonworks] Avstemning: Hvilken raid-dag?  1) Onsdag  2) Torsdag  3) Fredag  (stem i Forslag-fanen i addonen, sluttet DATE(" .. (T + 1000) .. "))",
         said and said.text)
 
     -- 9. Delete.
@@ -14551,7 +14551,7 @@ end)()
     local function craftLines(tooltip)
         local out = {}
         for i, line in ipairs(tooltip.lines) do
-            if line:find("Dragonworld - can be crafted by: ", 1, true) == 1 then out[#out + 1] = i end
+            if line:find("Dragonworks - can be crafted by: ", 1, true) == 1 then out[#out + 1] = i end
         end
         return out
     end
@@ -20077,7 +20077,7 @@ end)()
         and b.CanUseModule("ryddesekk") and not b.CanUseModule("events"), chatText())
     clearChat()
     b.Print("hei")
-    check("places: ...and its lines in chat do not carry a guild's name yet", has("|cff33ff99Dragonworld:|r hei"), chatText())
+    check("places: ...and its lines in chat do not carry a guild's name yet", has("|cff33ff99Dragonworks:|r hei"), chatText())
 
     -- 3. After the /reload.
     clearChat()
@@ -20123,7 +20123,7 @@ end)()
     local f = login(old, "Eremitt", nil)
     clearChat()
     check("places: a character without a guild has the personal tabs and no guild tabs, and is told so",
-        not f.IsMember() and f.HasAccess() and f.GuildName() == nil and f.DisplayName() == "Dragonworld" and f.NeedsReload() == nil
+        not f.IsMember() and f.HasAccess() and f.GuildName() == nil and f.DisplayName() == "Dragonworks" and f.NeedsReload() == nil
         and f.CanUseModule("ryddesekk") and not f.CanUseModule("events") and f.Guard() == false and has(ns.L.LOCKED_NO_GUILD)
         and has(ns.L.LOCKED_PERSONAL) and f.GuardPersonal() == true and old.livePlace == dragon.id and old.modules.events == events
         and f.IsHomeGuild() == false, chatText())
@@ -20143,7 +20143,7 @@ end)()
     g.Print("hei")
     check("places: leaving the guild locks the guild tabs, and the guild keeps its data",
         not g.IsMember() and g.HasAccess() and g.GuildName() == nil and old.livePlace == dragon.id and old.modules.events == events
-        and old.memberCharacters["Tester-Stormrage"] == nil and has("|cff33ff99Dragonworld:|r hei"), chatText())
+        and old.memberCharacters["Tester-Stormrage"] == nil and has("|cff33ff99Dragonworks:|r hei"), chatText())
 
     -- 7. A new install, and the game's ID for the guild.
     local n = login(nil, "Solo", "Night Watch", nil)
@@ -20484,11 +20484,11 @@ end)()
     title.GetStringWidth = nil
     setGuild(nil)
     check("guild look: without a guild the title says so, rather than the addon's own name, and the line under it names the personal tabs",
-        ns.GuildName() == nil and ns.PlaceKind() == nil and ns.DisplayName() == "Dragonworld" and title.text == "IKKE I EN GUILD"
+        ns.GuildName() == nil and ns.PlaceKind() == nil and ns.DisplayName() == "Dragonworks" and title.text == "IKKE I EN GUILD"
         and title.font[2] == 32 and win.subtitle.text == "DINE PERSONLIGE FANER", title.text .. " / " .. tostring(win.subtitle.text))
     guild.inGuild, guild.name = true, nil
     fire("PLAYER_GUILD_UPDATE", "player")
-    check("guild look: while the game has not given the guild's name yet, the addon's own name stands in", ns.PlaceLoading() and ns.DisplayName() == "Dragonworld" and title.text == "DRAGONWORLD", title.text)
+    check("guild look: while the game has not given the guild's name yet, the addon's own name stands in", ns.PlaceLoading() and ns.DisplayName() == "Dragonworks" and title.text == "DRAGONWORKS", title.text)
     setGuild("Dragon World")
     guild.name = nil
     fire("PLAYER_GUILD_UPDATE", "player")
@@ -20653,7 +20653,7 @@ end)()
     check("guild look: the intro welcomes to the guild", win.intro:IsVisible() and win.intro.title.text == "Velkommen til Dragon World!", win.intro.title.text)
     setGuild(nil)
     check("guild look: ...and to the addon without a guild, never to an empty name",
-        win.intro:IsVisible() and win.intro.title.text == "Velkommen til Dragonworld!", win.intro.title.text)
+        win.intro:IsVisible() and win.intro.title.text == "Velkommen til Dragonworks!", win.intro.title.text)
     setGuild("Dragon World")
     click(win.intro.next)
     click(win.setup.done)
@@ -20674,7 +20674,7 @@ end)()
     click(banner.button2)
     check("guild look: the whisper with the addon's address welcomes to the guild, and calls the addon by its own name",
         lastChat().chatType == "WHISPER" and lastChat().target == "Lenkemann" and lastChat().text == nb.WEL_LINK_WHISPER:format("Dragon World", PAGE)
-        and lastChat().text:find("Velkommen til Dragon World! Vi bruker guild-addonen Dragonworld.", 1, true) == 1, lastChat().text)
+        and lastChat().text:find("Velkommen til Dragon World! Vi bruker addonen Dragonworks Guild.", 1, true) == 1, lastChat().text)
     click(banner.button)
     check("guild look: the third greeting names the member, then the guild",
         lastChat().chatType == "GUILD" and lastChat().text == "Hei Lenkemann, og velkommen til Dragon World!", lastChat().text)
@@ -20730,9 +20730,9 @@ end)()
         -- whisper, and last in the third greeting; the texts themselves no
         -- longer name a guild (only the whisper names the addon).
         local order = s.WEL_BANNER_TEXT:format("<G>", "<M>"):find("<G>.*<M>") and s.WEL_CHAT_1:format("<G>", "<M>"):find("<G>.*<M>")
-            and s.WEL_CHAT_3:format("<M>", "<G>"):find("<M>.*<G>") and s.WEL_LINK_WHISPER:format("<G>", "<P>"):find("<G>.*Dragonworld.*<P>")
-        local named = s.INTRO_TITLE:find("Dragonworld", 1, true) or s.WEL_BANNER_TEXT:find("Dragonworld", 1, true) or s.WEL_CHAT_1:find("Dragonworld", 1, true)
-            or s.WEL_CHAT_2:find("Dragonworld", 1, true) or s.WEL_CHAT_3:find("Dragonworld", 1, true) or s.PLACE_NOTICE:find("Dragonworld", 1, true)
+            and s.WEL_CHAT_3:format("<M>", "<G>"):find("<M>.*<G>") and s.WEL_LINK_WHISPER:format("<G>", "<P>"):find("<G>.*Dragonworks Guild.*<P>")
+        local named = s.INTRO_TITLE:find("Dragonwor", 1, true) or s.WEL_BANNER_TEXT:find("Dragonwor", 1, true) or s.WEL_CHAT_1:find("Dragonwor", 1, true)
+            or s.WEL_CHAT_2:find("Dragonwor", 1, true) or s.WEL_CHAT_3:find("Dragonwor", 1, true) or s.PLACE_NOTICE:find("Dragonwor", 1, true)
         if not order or named or not s.INTRO_TITLE:format("Dragon World"):find("Dragon World", 1, true)
             or not s.PLACE_NOTICE:format("Dragon World"):find("Dragon World", 1, true) then
             bad[#bad + 1] = lang.code .. " texts"
@@ -21766,7 +21766,7 @@ end)()
         tostring(p) .. " " .. tostring(x) .. " " .. tostring(strip:GetHeight()))
     mat:Fire("OnEnter")
     check("bags: an icon says which tab it opens",
-        GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworld: " .. ns.ModuleTitle(ns.modules.bank)
+        GameTooltip:IsShown() and GameTooltip.lines[1] == "Dragonworks: " .. ns.ModuleTitle(ns.modules.bank)
         and GameTooltip.lines[2] == ns.ModuleNotes(ns.modules.bank), table.concat(GameTooltip.lines, " / "))
     mat:Fire("OnLeave")
 
@@ -23887,6 +23887,46 @@ local okC = pcall(function() fire("BAG_UPDATE_DELAYED"); flush() end)
 check("API error does not break the panel refresh", okC and win:IsShown() and rsPanel:IsVisible() and #visibleRows() == 0)
 questInfoThrows = false
 check("recovers once the API works again", verdict(2) == "Behold")
+
+-- The addon's name -------------------------------------------------------------
+-- The player sees "Dragonworks" (in full "Dragonworks Guild", the first of a
+-- series). The folder, /dw, the saved data, the messages between addons and the
+-- program Dragonworld Updater keep the name the addon had before.
+;(function()
+    check("name: the addon calls itself Dragonworks", ns.TITLE == "Dragonworks")
+    check("name: the game's AddOns list shows Dragonworks Guild; the folder and the saved data keep their names",
+        ADDON_TOC:find("\n## Title: Dragonworks Guild\r?\n") ~= nil and ADDON_TOC:find("\n## SavedVariables: DragonworldDB\r?\n") ~= nil
+        and ADDON_FOLDER == "Dragonworld")
+    local old, whisper = {}, {}
+    for _, lang in ipairs(ns.LANGUAGES) do
+        local s = ns.strings[lang.code]
+        for key, text in pairs(s) do
+            if type(text) == "string" and (text:gsub("Dragonworld Updater", "")):find("Dragonworld", 1, true) then
+                old[#old + 1] = lang.code .. "." .. key
+            end
+        end
+        if not s.WEL_LINK_WHISPER:find("Dragonworks Guild", 1, true) or not s.WEL_LINK_WHISPER_CF:find("Dragonworks Guild", 1, true)
+            or #s.WEL_LINK_WHISPER:format("Twelve Chars", "github.com/Samuron39/Dragonworld") > 255 then
+            whisper[#whisper + 1] = lang.code
+        end
+    end
+    check("name: no text in any language uses the old name, except for the program Dragonworld Updater", #old == 0, table.concat(old, ", "))
+    check("name: the whisper to a new member gives the addon's full name in every language, and still fits in a whisper",
+        #whisper == 0, table.concat(whisper, ", "))
+
+    -- A macro made while the addon was called Dragonworld keeps working: it is
+    -- found by its old name, and no second macro is made.
+    local macros, cursor = MACROS, CURSOR_MACRO
+    MACROS = { { name = "Other", icon = 1, body = "/x", perCharacter = false }, { name = "Dragonworld", icon = 134153, body = "/dw", perCharacter = false } }
+    CURSOR_MACRO = nil
+    local picked = not InCombatLockdown() and ns.PickupActionButton()
+    check("name: the action bar macro from before the new name is reused, not made twice",
+        picked == true and #MACROS == 2 and CURSOR_MACRO == 2 and MACROS[2].name == "Dragonworld")
+    MACROS = { { name = "Dragonworld", icon = 134153, body = "/dw", perCharacter = false }, { name = "Dragonworks", icon = 134153, body = "/dw", perCharacter = false } }
+    CURSOR_MACRO = nil
+    check("name: ...and with both, the one with the new name is used", ns.PickupActionButton() == true and CURSOR_MACRO == 2 and #MACROS == 2)
+    MACROS, CURSOR_MACRO = macros, cursor
+end)()
 
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))
 if failures > 0 then error("TESTS FAILED") end

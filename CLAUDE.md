@@ -1,8 +1,12 @@
-# Dragonworld: notes for Claude sessions
+# Dragonworks Guild (the Dragonworld addon): notes for Claude sessions
 
-Guild addon for World of Warcraft Forever (interface 16001, modern API), made by the guild Dragonworld and usable in any guild. The addon is in `Dragonworld/`, with its tabs in `Dragonworld/Modules/`. Its owner makes it for their guild and is not a programmer: talk to them in Norwegian, in plain words. In the game the owner is an ordinary member of that guild, not its guild master or an officer, so what only the owner should be able to do in the addon goes through the admin code (`/dw admin`, Admin.lua), never through guild rank.
+Guild addon for World of Warcraft Forever (interface 16001, modern API), usable in any guild; it began as the addon of the guild Dragonworld. The addon is in `Dragonworld/`, with its tabs in `Dragonworld/Modules/`. Its owner makes it for their guild and is not a programmer: talk to them in Norwegian, in plain words. In the game the owner is an ordinary member of that guild, not its guild master or an officer, so what only the owner should be able to do in the addon goes through the admin code (`/dw admin`, Admin.lua), never through guild rank.
 
-"Dragonworld" is two things: the addon's own name (folder, `/dw`, `DragonworldDB`, the names of addon messages, the updater), which never changes, and the name of one guild, which must not be written into code or texts. What the player sees carries their own guild's name (`DW.GuildName()`, `DW.DisplayName()`). The one exception is `FIRST_GUILD` in Core.lua: guild data saved before 0.28 belongs to that guild, and it is the addon's home guild (`DW.IsHomeGuild()`), where the owner alone handles the suggestions, with the admin code. In every other guild the guild master and officers do, and the admin code does nothing.
+The addon has three names to keep apart:
+
+- **Dragonworks Guild** is what players see since 2026-11-30: the title in the `.toc`, the project on CurseForge, the GitHub release and the welcome whisper. In running text, chat lines and tooltips it is just "Dragonworks" (`DW.TITLE` in Core.lua). Dragonworks is the owner's name for a series of addons, chosen so that the name follows them and not a guild. No text may call the addon Dragonworld (the tests fail if one does).
+- **Dragonworld** is the technical name the addon had before, and it never changes: the folder, `/dw`, `DragonworldDB`, the names of addon messages and frames, the GitHub repository, `Dragonworld.zip`, `Installer-Dragonworld.cmd`, and the program Dragonworld Updater (its shortcut and scheduled task, which the texts still call by that name). An action bar macro made under that name is still found (ActionButton.lua).
+- **Dragonworld** is also the name of one guild, which must not be written into code or texts. What the player sees carries their own guild's name (`DW.GuildName()`, `DW.DisplayName()`). The one exception is `FIRST_GUILD` in Core.lua: guild data saved before 0.28 belongs to that guild, and it is the addon's home guild (`DW.IsHomeGuild()`), where the owner alone handles the suggestions, with the admin code. In every other guild the guild master and officers do, and the admin code does nothing.
 
 ## Code
 
@@ -43,13 +47,13 @@ From PowerShell:
 
 The script runs the tests, writes `Version.lua` (`DW.RELEASE`, `DW.RELEASED_AT`, `DW.RESTART_RELEASE`, `DW.RELEASE_NEWS`), commits, tags, pushes to `main`, creates the GitHub release and installs the version in the game.
 
-If the script stops after "Committer og pusher" (the tag is on GitHub, but `gh release view vX.Y.Z` finds no release), do not run it again: that would make the next version number. Finish by hand with `gh release create vX.Y.Z dist\Dragonworld.zip Installer-Dragonworld.cmd Dragonworld\Updater\update.ps1 --title "Dragonworld X.Y.Z" --notes-file <file>`. Until then nobody gets the version: the updater only looks at the latest release.
+If the script stops after "Committer og pusher" (the tag is on GitHub, but `gh release view vX.Y.Z` finds no release), do not run it again: that would make the next version number. Finish by hand with `gh release create vX.Y.Z dist\Dragonworld.zip Installer-Dragonworld.cmd Dragonworld\Updater\update.ps1 --title "Dragonworks Guild X.Y.Z" --notes-file <file>`. Until then nobody gets the version: the updater only looks at the latest release.
 
 From a worktree (`.claude\worktrees\...`): the script stops if GitHub's `main` has work the worktree lacks, which happens when another session released in the meantime. Then run `git merge origin/main`, run the tests and release again; never release around it, or that work disappears from the guild's addon. Set `$env:NODE_PATH` to the main checkout's `tests\node_modules` first (a worktree has none). Afterwards the main checkout's own `main` is behind GitHub: `git pull --ff-only` there when it has no unsaved work.
 
 ## CurseForge
 
-The release script also builds `dist\Dragonworld-CurseForge.zip` (`tools\curseforge-zip.ps1`, which can be run alone with `-Ref vX.Y.Z`). The user uploads it by hand at authors.curseforge.com (Files > Add File, game version Forever, the same news as the release); a release is not on CurseForge until they have. `curseforge\` holds the project page's summary, description and logo: update the description when the addon gets a new tab.
+The release script also builds `dist\Dragonworld-CurseForge.zip` (`tools\curseforge-zip.ps1`, which can be run alone with `-Ref vX.Y.Z`). The user uploads it by hand at authors.curseforge.com (the project is named Dragonworks Guild; Files > Add File, game version 1.60.1 under Forever, the same news as the release); a release is not on CurseForge until they have. `curseforge\` holds the project page's summary, description and logo: update the description when the addon gets a new tab.
 
 That copy differs in two ways, and both must stay true or CurseForge may reject it:
 

@@ -1757,7 +1757,7 @@ end
 -- An example of the welcome banner, as the inviter sees it, with your own name.
 local function ShowWelcomeSample()
     local _, name = DW.CharacterKey()
-    return ShowWelcome({ name = name or "Dragonworld", class = MyClass(), kind = "J", value = 0, sample = true }, true)
+    return ShowWelcome({ name = name or DW.TITLE, class = MyClass(), kind = "J", value = 0, sample = true }, true)
 end
 
 -- Guild firsts ---------------------------------------------------------------------
@@ -2507,7 +2507,7 @@ function Firsts.ShowSample()
     local _, name = DW.CharacterKey()
     return Firsts.Show({
         kind = "F", sample = true, type = "R", key = "sample", boss = "Ragnaros", instance = "Molten Core",
-        names = { name or "Dragonworld" }, count = 1,
+        names = { name or DW.TITLE }, count = 1,
     }, false)
 end
 
@@ -2985,7 +2985,7 @@ local function ShowSample()
     local _, name = DW.CharacterKey()
     Enqueue({
         kind = "milestone", sample = true,
-        entry = { name = name or "Dragonworld", class = MyClass(), kind = "L", value = 60, sample = true },
+        entry = { name = name or DW.TITLE, class = MyClass(), kind = "L", value = 60, sample = true },
     })
 end
 

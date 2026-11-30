@@ -37,9 +37,13 @@ DW.MEDIA = MEDIA -- the folder with the addon's own images, for modules that hav
 DW.ICON = MEDIA .. "icon"
 DW.MINIMAP_ICON = MEDIA .. "minimap"
 
--- The addon's own name. Lines in chat start with the guild's name instead when
--- the character is in a guild (set in DW.UpdateMembership).
-local ADDON_TITLE = "Dragonworld"
+-- The addon's own name, as the player sees it. Lines in chat start with the
+-- guild's name instead when the character is in a guild (set in
+-- DW.UpdateMembership). The full name, "Dragonworks Guild", is the title in the
+-- .toc and in the welcome whisper; the folder, /dw and the saved data keep the
+-- older name Dragonworld.
+local ADDON_TITLE = "Dragonworks"
+DW.TITLE = ADDON_TITLE
 local chatName = ADDON_TITLE
 
 function DW.Print(message)

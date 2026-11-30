@@ -1,7 +1,7 @@
 ## Interface: 16001
-## Title: Dragonworld
-## Notes: Guild addon for any guild, made by the guild Dragonworld. English, Norsk, Nederlands, Deutsch, Dansk, Svenska, Français.
-## Version: 0.28.5
+## Title: Dragonworks Guild
+## Notes: Guild addon for any guild. English, Norsk, Nederlands, Deutsch, Dansk, Svenska, Français.
+## Version: 0.28.6
 ## IconTexture: Interface\AddOns\Dragonworld\Media\icon
 ## SavedVariables: DragonworldDB
 

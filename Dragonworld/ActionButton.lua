@@ -3,7 +3,7 @@
 -- An addon can't put anything on the action bar itself, but the player can
 -- drag a macro there. Under Settings (and in the first setup) there is an icon
 -- the player drags down onto the action bar. The addon then creates the macro
--- "Dragonworld" (the command /dw) if it doesn't exist, and puts it on the cursor.
+-- "Dragonworks" (the command /dw) if it doesn't exist, and puts it on the cursor.
 --
 -- The macro gets the dragon head from the game's own icons. Where it sits on
 -- the action bar, the addon puts its own logo on top, and a coloured glow
@@ -17,7 +17,12 @@
 local ADDON_NAME, DW = ...
 local L = DW.L
 
-local MACRO_NAME = "Dragonworld"
+-- The macro's name. While the addon was called Dragonworld it made the macro
+-- under that name: such a macro keeps its name and keeps working, so both
+-- names are looked for.
+local MACRO_NAME = "Dragonworks"
+local OLD_MACRO_NAME = "Dragonworld"
+local MACRO_NAMES = { MACRO_NAME, OLD_MACRO_NAME }
 local MACRO_BODY = "/dw"
 local MACRO_ICON = "Interface\\Icons\\INV_Misc_Head_Dragon_01"
 -- The glow around the button: the frame from the game's own "proc" glow (the
@@ -36,9 +41,11 @@ local function MacroIndex()
     if not GetMacroIndexByName then
         return nil
     end
-    local index = GetMacroIndexByName(MACRO_NAME)
-    if type(index) == "number" and not DW.IsSecret(index) and index > 0 then
-        return index
+    for _, name in ipairs(MACRO_NAMES) do
+        local index = GetMacroIndexByName(name)
+        if type(index) == "number" and not DW.IsSecret(index) and index > 0 then
+            return index
+        end
     end
     return nil
 end
@@ -111,7 +118,7 @@ function DW.CreateActionButtonSource(parent, size)
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Dragonworld")
+        GameTooltip:AddLine(DW.TITLE)
         GameTooltip:AddLine(L.AB_TIP, 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -222,7 +229,8 @@ local function HoldsMacro(slot, index)
     if kind ~= "macro" then
         return false
     end
-    return id == index or ActionText(slot) == MACRO_NAME
+    local text = ActionText(slot)
+    return id == index or text == MACRO_NAME or text == OLD_MACRO_NAME
 end
 
 local overlays = {} -- [button] = { logo, glow, target }
@@ -240,7 +248,7 @@ local function OnButtonEnter(button)
     end
     if not GameTooltip:IsOwned(button) then
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Dragonworld")
+        GameTooltip:AddLine(DW.TITLE)
     end
     DW.AlertsHovered(GameTooltip)
     hoverButton = button

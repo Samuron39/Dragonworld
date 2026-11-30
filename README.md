@@ -1,10 +1,12 @@
-# Dragonworld
+# Dragonworks Guild
 
-A guild addon for World of Warcraft Forever that works in any guild, made by the guild **Dragonworld**. English, Norsk, Nederlands, Deutsch, Dansk, Svenska, Français.
+A guild addon for World of Warcraft Forever that works in any guild. English, Norsk, Nederlands, Deutsch, Dansk, Svenska, Français.
+
+It was called Dragonworld before. The addon's folder, `/dw`, the files you download and the program Dragonworld Updater still carry that name.
 
 ## English
 
-Dragonworld is a guild addon for World of Warcraft Forever. It works in any guild (it was made by the guild Dragonworld, hence the name). The guild tabs show your own guild, under its own name. The personal tabs (Bags & Bank, Professions, Materials, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild, and so do your whispers.
+Dragonworks Guild is a guild addon for World of Warcraft Forever. It works in any guild. The guild tabs show your own guild, under its own name. The personal tabs (Bags & Bank, Professions, Materials, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild, and so do your whispers.
 
 **Install (first time)**
 
@@ -31,13 +33,13 @@ It downloads the same updater and runs it, and everything works as above, automa
 
 With automatic updates, the newest version is downloaded in the background (checked every 10 minutes, without any window). The game then says "New version ready!": type `/reload`, or restart the game if it says so.
 
-Without them, the addon says "Update Dragonworld!" in the game. Close the game, double-click **Dragonworld Updater** on your desktop, and start the game again.
+Without them, the addon says "Update Dragonworks!" in the game. Close the game, double-click **Dragonworld Updater** on your desktop, and start the game again.
 
 The updater only downloads the newest `Dragonworld.zip` from this page and replaces the `Dragonworld` folder in your AddOns; your settings are kept. To turn automatic updates off, double-click **Dragonworld Updater** and type **O**. They are a task named "Dragonworld Updater" in Windows' Task Scheduler.
 
 ## Norsk
 
-Dragonworld er en guild-addon for World of Warcraft Forever. Den virker i alle guilder (den er laget av guilden Dragonworld, derav navnet). Guild-fanene viser din egen guild, under guildens eget navn. De personlige fanene (Bagger og bank, Professions, Materialer, Ryddesekk, Keybinds, Taktikk) virker på alle karakterer, også en uten guild.
+Dragonworks Guild er en guild-addon for World of Warcraft Forever (den het Dragonworld før, og mappen, `/dw`, filene du laster ned og Dragonworld Updater heter fortsatt det). Den virker i alle guilder. Guild-fanene viser din egen guild, under guildens eget navn. De personlige fanene (Bagger og bank, Professions, Materialer, Ryddesekk, Keybinds, Taktikk) virker på alle karakterer, også en uten guild.
 
 **Installere (første gang)**
 
@@ -64,11 +66,11 @@ Den laster ned det samme oppdateringsprogrammet og kjører det, og alt virker so
 
 Med automatisk oppdatering lastes nyeste versjon ned i bakgrunnen (sjekkes hvert 10. minutt, uten vindu). Spillet sier da "Ny versjon er klar!": skriv `/reload`, eller start spillet på nytt hvis det står det.
 
-Uten sier addonen "Oppdater Dragonworld!" i spillet. Lukk spillet, dobbeltklikk **Dragonworld Updater** på skrivebordet, og start spillet igjen. Automatisk oppdatering slås av ved å dobbeltklikke **Dragonworld Updater** og skrive **A**.
+Uten sier addonen "Oppdater Dragonworks!" i spillet. Lukk spillet, dobbeltklikk **Dragonworld Updater** på skrivebordet, og start spillet igjen. Automatisk oppdatering slås av ved å dobbeltklikke **Dragonworld Updater** og skrive **A**.
 
 ## Nederlands
 
-Dragonworld is een guild-addon voor World of Warcraft Forever. Hij werkt in elke guild (hij is gemaakt door de guild Dragonworld, vandaar de naam). De guild-tabbladen tonen je eigen guild, onder de naam van die guild. De persoonlijke tabbladen (Tassen en bank, Beroepen, Materialen, Opruimtas, Keybinds, Tactiek) werken op elk personage, ook een zonder guild.
+Dragonworks Guild is een guild-addon voor World of Warcraft Forever (hij heette eerst Dragonworld, en de map, `/dw`, de downloadbestanden en Dragonworld Updater heten nog zo). Hij werkt in elke guild. De guild-tabbladen tonen je eigen guild, onder de naam van die guild. De persoonlijke tabbladen (Tassen en bank, Beroepen, Materialen, Opruimtas, Keybinds, Tactiek) werken op elk personage, ook een zonder guild.
 
 **Installeren (eerste keer)**
 
@@ -95,7 +97,7 @@ Hij downloadt hetzelfde updateprogramma en voert het uit, en alles werkt zoals h
 
 Met automatische updates wordt de nieuwste versie op de achtergrond gedownload (elke 10 minuten gecontroleerd, zonder venster). Het spel zegt dan "Nieuwe versie klaar!": typ `/reload`, of start het spel opnieuw als dat er staat.
 
-Zonder zegt de addon "Werk Dragonworld bij!" in het spel. Sluit het spel, dubbelklik op **Dragonworld Updater** op je bureaublad en start het spel opnieuw. Automatische updates zet je uit door **Dragonworld Updater** te dubbelklikken en **U** te typen.
+Zonder zegt de addon "Werk Dragonworks bij!" in het spel. Sluit het spel, dubbelklik op **Dragonworld Updater** op je bureaublad en start het spel opnieuw. Automatische updates zet je uit door **Dragonworld Updater** te dubbelklikken en **U** te typen.
 
 ## For developers
 
@@ -105,12 +107,12 @@ Zonder zegt de addon "Werk Dragonworld bij!" in het spel. Sluit het spel, dubbel
 - `update.ps1` must also work in PowerShell's Constrained Language Mode, which Smart App Control turns on for scripts that aren't signed: only PowerShell's own commands, and .NET or COM only with a fallback (`tar.exe` for the zip, `schtasks.exe` for the task). To test, run it from a session after `$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'`.
 - The addons in the guild tell each other their version over addon messages, since an addon cannot read the internet; the one with an older version gets the update window.
 - `tools/curseforge-zip.ps1` builds `dist/Dragonworld-CurseForge.zip`, the copy for CurseForge: the same addon without the `Updater` folder, and with `DW.CURSEFORGE = true` in its `Version.lua`, so it says "update in the CurseForge app" instead of naming the updater and the download link. `tools/release.ps1` runs it for every release; `curseforge/` has the project page's summary, description and logo.
-- The Professions tab's routes (`Dragonworld/Modules/ProfessionData.lua`) are worked out by `tools/make_profession_data.js` from three things: what the addon itself reads in the game, the game client's own tables as [wago.tools](https://wago.tools) publishes them (the skill where a recipe turns yellow, and the recipes of professions we have not opened in the game), and [Warcraft Wiki](https://warcraft.wiki.gg)'s pages of Forever recipes (which recipes a trainer teaches, and at which skill). Because that one file builds on Warcraft Wiki's text, it is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy and change it if you credit Warcraft Wiki and Dragonworld and share it under the same licence. `docs/forever-api.md` ("Profession data") tells how to work the routes out again after a game patch.
+- The Professions tab's routes (`Dragonworld/Modules/ProfessionData.lua`) are worked out by `tools/make_profession_data.js` from three things: what the addon itself reads in the game, the game client's own tables as [wago.tools](https://wago.tools) publishes them (the skill where a recipe turns yellow, and the recipes of professions we have not opened in the game), and [Warcraft Wiki](https://warcraft.wiki.gg)'s pages of Forever recipes (which recipes a trainer teaches, and at which skill). Because that one file builds on Warcraft Wiki's text, it is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy and change it if you credit Warcraft Wiki and Dragonworks and share it under the same licence. `docs/forever-api.md` ("Profession data") tells how to work the routes out again after a game patch.
 
 ## License
 
-Dragonworld is under the [MIT License](LICENSE): you may use, copy and change it, as long as the copyright notice and the licence text follow along.
+Dragonworks Guild is under the [MIT License](LICENSE): you may use, copy and change it, as long as the copyright notice and the licence text follow along.
 
-Two files are not, because they build on [Warcraft Wiki](https://warcraft.wiki.gg)'s text: `Dragonworld/Modules/ProfessionData.lua` and `tools/profession_wiki.json` are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (credit Warcraft Wiki and Dragonworld, and share under the same licence).
+Two files are not, because they build on [Warcraft Wiki](https://warcraft.wiki.gg)'s text: `Dragonworld/Modules/ProfessionData.lua` and `tools/profession_wiki.json` are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (credit Warcraft Wiki and Dragonworks, and share under the same licence).
 
-World of Warcraft, and the names and game data in the addon, belong to Blizzard Entertainment. Dragonworld is a fan-made addon and is not affiliated with Blizzard.
+World of Warcraft, and the names and game data in the addon, belong to Blizzard Entertainment. Dragonworks Guild is a fan-made addon and is not affiliated with Blizzard.

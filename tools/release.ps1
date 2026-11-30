@@ -115,7 +115,7 @@ try {
         $tocText = [regex]::Replace($tocText, '(?m)^## Version:.*$', "## Version: $version")
         Write-Utf8 $Toc $tocText
     }
-    Step "Legger ut Dragonworld $version"
+    Step "Legger ut Dragonworks Guild $version"
 
     # 2. Testene.
     Step 'Kjører testene'
@@ -161,9 +161,9 @@ try {
     Invoke-Checked git @('add', '-A')
     git diff --cached --quiet
     if ($LASTEXITCODE -ne 0) {
-        Invoke-Checked git @('commit', '--quiet', '-m', "Dragonworld $version", '-m', $CoAuthor)
+        Invoke-Checked git @('commit', '--quiet', '-m', "Dragonworks Guild $version", '-m', $CoAuthor)
     }
-    Invoke-Checked git @('tag', '-a', "v$version", '-m', "Dragonworld $version")
+    Invoke-Checked git @('tag', '-a', "v$version", '-m', "Dragonworks Guild $version")
     # To main, also from a worktree on its own branch: main is where the next
     # session and the other PC get the code from. (Checked above: nothing on
     # GitHub's main is lost by this.)
@@ -190,7 +190,7 @@ try {
     # after the tag is already pushed (0.27.0).
     $notesFile = Join-Path $Dist 'release-notes.md'
     Write-Utf8 $notesFile $Notes
-    Invoke-Checked gh @('release', 'create', "v$version", $zip, $installer, $updater, '--title', "Dragonworld $version", '--notes-file', $notesFile)
+    Invoke-Checked gh @('release', 'create', "v$version", $zip, $installer, $updater, '--title', "Dragonworks Guild $version", '--notes-file', $notesFile)
 
     # 6. Inn i spillet.
     if (-not $NoInstall -and (Test-Path -LiteralPath (Split-Path -Parent $Game))) {
@@ -220,7 +220,7 @@ try {
 
     $url = (gh release view "v$version" --json url --jq .url)
     Write-Host ''
-    Write-Host "Dragonworld $version er lagt ut: $url" -ForegroundColor Green
+    Write-Host "Dragonworks Guild $version er lagt ut: $url" -ForegroundColor Green
 } finally {
     Pop-Location
 }

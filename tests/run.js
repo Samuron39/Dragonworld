@@ -83,6 +83,9 @@ lua.lua_setglobal(L, to_luastring("REAL_FILES"));
 lua.lua_setglobal(L, to_luastring("ADDON_FILES"));
 lua.lua_pushstring(L, to_luastring(addonName));
 lua.lua_setglobal(L, to_luastring("ADDON_FOLDER"));
+// ADDON_TOC = the .toc's own text, for the checks of what it calls the addon
+lua.lua_pushstring(L, Uint8Array.from(readNoBom(tocPath)));
+lua.lua_setglobal(L, to_luastring("ADDON_TOC"));
 
 const harness = fs.readFileSync(path.join(__dirname, "harness.lua"));
 let status = lauxlib.luaL_loadbuffer(L, Uint8Array.from(harness), harness.length, to_luastring("@harness.lua"));
