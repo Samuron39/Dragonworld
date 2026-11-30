@@ -44,6 +44,11 @@ DW.MINIMAP_ICON = MEDIA .. "minimap"
 -- older name Dragonworld.
 local ADDON_TITLE = "Dragonworks"
 DW.TITLE = ADDON_TITLE
+
+-- Where players ask questions and send bugs and wishes to the addon's maker:
+-- the Dragonworks Discord. The game cannot open it, so it is shown in a field
+-- the address can be copied from (the Suggestions tab).
+DW.DISCORD_URL = "https://discord.gg/dt5xn7tGN9"
 local chatName = ADDON_TITLE
 
 function DW.Print(message)

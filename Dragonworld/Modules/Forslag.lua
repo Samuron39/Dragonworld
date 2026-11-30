@@ -2516,6 +2516,7 @@ RefreshPanel = function()
     if polls then
         panel.form:Hide()
         panel.detail:Hide()
+        panel.wish:Hide()
         PollUI.Refresh()
         return
     end
@@ -2561,6 +2562,17 @@ RefreshPanel = function()
     panel.form:SetShown(formOpen)
     panel.detail:SetShown(not formOpen and selected ~= nil)
     panel.empty:SetShown(not formOpen and selected == nil)
+    -- Where wishes for the addon itself go: under the form and under the
+    -- explanation, in every guild but the addon's first one (there the
+    -- suggestions do reach its maker). A selected suggestion has its buttons
+    -- in that place.
+    local wish = not DW.IsHomeGuild() and (formOpen or selected == nil)
+    panel.wish:SetShown(wish)
+    if wish then
+        panel.wish.text:SetText(L.SUG_WISHES)
+        panel.wish.hint:SetText(L.SUG_WISHES_HINT)
+        panel.wish.box:SetText(DW.DISCORD_URL)
+    end
     if formOpen then
         RefreshForm()
     elseif selected then
@@ -3406,6 +3418,39 @@ local function CreatePanel(parent)
         formOpen = false
         RefreshPanel()
     end)
+
+    -- Wishes for the addon itself. What is written in this tab stays in the
+    -- guild, so a player in another guild than the addon's first one is told
+    -- where the addon's maker reads: the Dragonworks Discord, with the address
+    -- in a field it can be copied from. It sits above the form's buttons.
+    local wish = CreateFrame("Frame", nil, f)
+    wish:SetPoint("BOTTOMLEFT", rightX, 54)
+    wish:SetSize(rightWidth, 66)
+    f.wish = wish
+    wish.text = wish:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    wish.text:SetPoint("TOPLEFT", 0, 0)
+    wish.text:SetWidth(rightWidth)
+    wish.text:SetJustifyH("LEFT")
+    wish.box = CreateFrame("EditBox", nil, wish, "InputBoxTemplate")
+    wish.box:SetSize(230, 22)
+    wish.box:SetPoint("BOTTOMLEFT", 6, 0)
+    wish.box:SetAutoFocus(false)
+    local function SelectAddress(self)
+        self:SetText(DW.DISCORD_URL)
+        self:HighlightText()
+    end
+    wish.box:SetScript("OnEditFocusGained", SelectAddress)
+    wish.box:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then
+            SelectAddress(self) -- the address must not be editable
+        end
+    end)
+    wish.box:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    wish.hint = wish:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    wish.hint:SetPoint("LEFT", wish.box, "RIGHT", 10, 0)
+    wish:Hide()
 
     -- The polls: their list, the selected poll and the form.
     PollUI.Create(f, rightX, rightWidth, bodyHeight)

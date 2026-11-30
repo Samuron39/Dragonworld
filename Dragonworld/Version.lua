@@ -11,11 +11,11 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.28.6"
+DW.RELEASE = "0.28.7"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1796027404
+DW.RELEASED_AT = 1796035007
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
@@ -26,7 +26,7 @@ DW.RESTART_RELEASE = "0.28.0"
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "The addon has a new name: Dragonworks Guild. Everything else is as before: /dw, your settings and Dragonworld Updater work the same.", nb = "Addonen har fått nytt navn: Dragonworks Guild. Alt annet er som før: /dw, innstillingene dine og Dragonworld Updater virker som de gjorde.", nl = "De addon heeft een nieuwe naam: Dragonworks Guild. Verder is alles als voorheen: /dw, je instellingen en Dragonworld Updater werken hetzelfde.", de = "Das Addon hat einen neuen Namen: Dragonworks Guild. Sonst bleibt alles wie bisher: /dw, deine Einstellungen und Dragonworld Updater funktionieren wie zuvor.", da = "Addonen har fået nyt navn: Dragonworks Guild. Alt andet er som før: /dw, dine indstillinger og Dragonworld Updater virker som de plejer.", sv = "Addonen har fått ett nytt namn: Dragonworks Guild. Allt annat är som förut: /dw, dina inställningar och Dragonworld Updater fungerar som vanligt.", fr = "L'addon a un nouveau nom : Dragonworks Guild. Tout le reste est comme avant : /dw, tes réglages et Dragonworld Updater fonctionnent pareil." }
+DW.RELEASE_NEWS = { en = "The addon now has a Discord for questions, bugs and wishes: discord.gg/dt5xn7tGN9. In guilds where suggestions do not reach the addon's maker, the Suggestions tab shows the address.", nb = "Addonen har fått en Discord for spørsmål, feil og ønsker: discord.gg/dt5xn7tGN9. I guilder der forslagene ikke når den som lager addonen, viser Forslag-fanen adressen.", nl = "De addon heeft nu een Discord voor vragen, bugs en wensen: discord.gg/dt5xn7tGN9. In guilds waar suggesties de maker van de addon niet bereiken, toont het tabblad Suggesties het adres.", de = "Das Addon hat jetzt einen Discord für Fragen, Fehler und Wünsche: discord.gg/dt5xn7tGN9. In Gilden, in denen Vorschläge den Entwickler nicht erreichen, zeigt der Tab Vorschläge die Adresse.", da = "Addonen har fået en Discord til spørgsmål, fejl og ønsker: discord.gg/dt5xn7tGN9. I guilder, hvor forslagene ikke når addonens udvikler, viser fanen Forslag adressen.", sv = "Addonen har fått en Discord för frågor, buggar och önskemål: discord.gg/dt5xn7tGN9. I guilder där förslagen inte når den som utvecklar addonen visar fliken Förslag adressen.", fr = "L'addon a maintenant un Discord pour les questions, les bugs et les idées : discord.gg/dt5xn7tGN9. Dans les guildes où les suggestions n'arrivent pas au créateur, l'onglet Suggestions affiche l'adresse." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by

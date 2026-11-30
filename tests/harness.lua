@@ -23888,6 +23888,60 @@ check("API error does not break the panel refresh", okC and win:IsShown() and rs
 questInfoThrows = false
 check("recovers once the API works again", verdict(2) == "Behold")
 
+-- Wishes for the addon itself ---------------------------------------------------
+-- The Suggestions tab is each guild's own box. In every guild but the addon's
+-- first one it therefore says where the addon's maker reads: the Dragonworks
+-- Discord, with the address in a field it can be copied from.
+;(function()
+    local function click(button) button.scripts.OnClick(button) end
+    local language, wasShown = ns.GetLanguage(), win:IsShown()
+    local home = ns.IsHomeGuild
+    ns.SetLanguage("nb")
+    ns.OpenModule("forslag")
+    flush()
+    local p = DragonworldForslagScroll.parent
+    click(p.modes.suggestions)
+    check("wishes: in the addon's first guild the Suggestions tab says nothing about where wishes go: there they reach its maker",
+        ns.IsHomeGuild() and p:IsVisible() and p.wish ~= nil and not p.wish:IsShown())
+
+    ns.IsHomeGuild = function() return false end
+    click(p.newButton)
+    check("wishes: in another guild the form for a new suggestion says that wishes for the addon go to the Dragonworks Discord",
+        p.form:IsShown() and p.wish:IsShown() and p.wish.text.text == ns.strings.nb.SUG_WISHES
+        and p.wish.hint.text == ns.strings.nb.SUG_WISHES_HINT, tostring(p.wish.text.text))
+    check("wishes: ...with the address in a field of its own",
+        ns.DISCORD_URL == "https://discord.gg/dt5xn7tGN9" and p.wish.box:GetText() == ns.DISCORD_URL, tostring(p.wish.box:GetText()))
+    p.wish.box:SetText("something else")
+    p.wish.box.scripts.OnTextChanged(p.wish.box, true)
+    check("wishes: ...which typing cannot change", p.wish.box:GetText() == ns.DISCORD_URL, tostring(p.wish.box:GetText()))
+    click(p.form.cancel)
+    check("wishes: with no suggestion selected the line stands under the explanation; a selected suggestion has its buttons in that place",
+        not p.form:IsShown() and p.wish:IsShown() == not p.detail:IsShown() and (p.detail:IsShown() or p.empty:IsShown()))
+    click(p.modes.polls)
+    check("wishes: the polls have no such line", not p.wish:IsShown())
+    click(p.modes.suggestions)
+    ns.SetLanguage("fr")
+    click(p.newButton)
+    check("wishes: the line follows the language", p.wish:IsShown() and p.wish.text.text == ns.strings.fr.SUG_WISHES, tostring(p.wish.text.text))
+    click(p.form.cancel)
+
+    local bad = {}
+    for _, lang in ipairs(ns.LANGUAGES) do
+        local s = ns.strings[lang.code]
+        if not s.SUG_WISHES:find("Dragonworks", 1, true) or not s.SUG_WISHES:find("Discord", 1, true) or s.SUG_WISHES:find("http", 1, true)
+            or not s.SUG_WISHES_HINT:find("Ctrl+C", 1, true) then
+            bad[#bad + 1] = lang.code
+        end
+    end
+    check("wishes: every language names the Dragonworks Discord and leaves the address to the field", #bad == 0, table.concat(bad, ", "))
+
+    ns.IsHomeGuild = home
+    ns.SetLanguage(language)
+    click(p.modes.suggestions)
+    check("wishes: afterwards the first guild's tab is as it was", ns.IsHomeGuild() and not p.wish:IsShown())
+    if not wasShown then win:Hide() end
+end)()
+
 -- The addon's name -------------------------------------------------------------
 -- The player sees "Dragonworks" (in full "Dragonworks Guild", the first of a
 -- series). The folder, /dw, the saved data, the messages between addons and the
