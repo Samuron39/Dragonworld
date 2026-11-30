@@ -59,6 +59,12 @@ The addon talks only to other players who have it, through the game's own addon 
 
 The CurseForge app updates the addon. Its folder in `Interface\AddOns` is named `Dragonworld`, the name the addon had before. The addons in a guild tell each other which version they have, so the game tells you when a newer one is out.
 
+## Questions and suggestions
+
+Found a bug, or is something missing? Join the [Dragonworks Discord](https://discord.gg/dt5xn7tGN9) and post it there. You can also write a comment on this page, or open an issue on [GitHub](https://github.com/Samuron39/Dragonworld/issues). Say which version you have (Settings shows it), and what `/dw debug` prints if something does not work.
+
+The Suggestions tab in the game is your own guild's suggestion box: what you write there is seen by your guild, and your guild master and officers answer it. It does not reach the addon's maker.
+
 ## Credits
 
 The profession routes are worked out by the addon itself, from the game client's recipe tables (as published by [wago.tools](https://wago.tools/db2/)) and the trainer lists of [Warcraft Wiki](https://warcraft.wiki.gg/). Because it builds on Warcraft Wiki's text, the data file `Modules/ProfessionData.lua` is licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The rest of the addon is under the MIT License.

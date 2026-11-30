@@ -4,6 +4,8 @@ A guild addon for World of Warcraft Forever that works in any guild. English, No
 
 It was called Dragonworld before. The addon's folder, `/dw`, the files you download and the program Dragonworld Updater still carry that name.
 
+Questions, bugs and wishes: join the [Dragonworks Discord](https://discord.gg/dt5xn7tGN9), or open an [issue](https://github.com/Samuron39/Dragonworld/issues) here.
+
 ## English
 
 Dragonworks Guild is a guild addon for World of Warcraft Forever. It works in any guild. The guild tabs show your own guild, under its own name. The personal tabs (Bags & Bank, Professions, Materials, Tidy Bag, Keybinds, Tactics) work on every character, also one without a guild, and so do your whispers.
