@@ -936,6 +936,7 @@ function FontString:SetText(text) assert(type(text) == "string", "SetText needs 
 function FontString:GetText() return self.text end
 function FontString:SetTextColor(r, g, b) assert(r and g and b); self.color = { r, g, b } end
 function FontString:SetJustifyH(j) assert(j == "LEFT" or j == "RIGHT" or j == "CENTER"); self.justifyH = j end
+function FontString:SetJustifyV(j) assert(j == "TOP" or j == "MIDDLE" or j == "BOTTOM"); self.justifyV = j end
 function FontString:SetWordWrap(wrap) end
 function FontString:SetSpacing(spacing) assert(type(spacing) == "number", "SetSpacing needs a number"); self.spacing = spacing end
 function FontString:SetFontObject(font) assert(FONTS[font] or type(font) == "table", "SetFontObject: unknown font " .. tostring(font)); self.fontTemplate = font end
@@ -23980,6 +23981,498 @@ end)()
     CURSOR_MACRO = nil
     check("name: ...and with both, the one with the new name is used", ns.PickupActionButton() == true and CURSOR_MACRO == 2 and #MACROS == 2)
     MACROS, CURSOR_MACRO = macros, cursor
+end)()
+
+-- ================== the RP page (Roleplay.lua, Profile.lua C and Y) ==================
+-- The character as it is played in roleplay: a sheet and a story, written on
+-- your own member card, read on others', shared like "about me" but taken only
+-- from the character itself, and read aloud with the game's text-to-speech.
+;(function()
+    local PF = "DragonworldPf"
+    local function click(button) button.scripts.OnClick(button) end
+    local function pfReceive(text, sender) fire("CHAT_MSG_ADDON", PF, text, "GUILD", sender) end
+    local function pfSent() return sentNow(PF) end
+    local function all(list) return table.concat(list, " ; ") end
+    local function drain()
+        for prefix in pairs(prefixes) do sentNow(prefix) end
+    end
+    local function entry(name)
+        for _, m in ipairs(ROSTER) do if m[1] == name .. "-Stormrage" then return m end end
+    end
+    local function member(name)
+        for _, m in ipairs(ns.ReadGuildRoster()) do if m.name == name then return m end end
+    end
+    -- The sheet as it is sent: every field as "<bytes>:<text>".
+    local function sheet(...)
+        local out = {}
+        for i = 1, select("#", ...) do
+            local value = select(i, ...)
+            out[i] = #value .. ":" .. value
+        end
+        return table.concat(out)
+    end
+
+    -- Keep what the rest of the tests expect.
+    local language = ns.GetLanguage()
+    ns.SetLanguage("en", true)
+    local E = ns.strings.en
+    local savedCharacter = character
+    local savedRoster, savedState = {}, {}
+    for i, m in ipairs(ROSTER) do savedRoster[i] = m; savedState[m] = { m[9], m.last } end
+    local savedVoice, savedSettings, savedWindows, savedEnum = C_VoiceChat, C_TTSSettings, IsWindowsClient, Enum.TtsVoiceType
+    C_VoiceChat, C_TTSSettings, IsWindowsClient = nil, nil, nil
+    character = { name = "Tester", realm = "Stormrage", class = "PALADIN" }
+    local altine = entry("Altine")
+    altine[9], altine.last = true, nil
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    flush()
+    drain()
+    local function prof(name) return DragonworldDB.profiles["Player-1-" .. name] or {} end
+
+    -- 1. What is kept of what you write.
+    local rp = ns.GetMyRP()
+    check("rp: nothing is written to begin with, and nobody has an RP page",
+        rp.name == "" and rp.title == "" and rp.glance == "" and rp.now == "" and rp.status == "" and rp.voice == "" and rp.story == ""
+        and ns.RPOf(member("Tester")) == nil and ns.RPOf(member("Altine")) == nil and prof("Tester").rp == nil and prof("Tester").story == nil)
+    ns.SetMyRP("name", "  Brunhild\tSteinhammer|\n")
+    ns.SetMyRP("title", ("x"):rep(100))
+    ns.SetMyRP("status", "X")
+    ns.SetMyRP("voice", "MX")
+    rp = ns.GetMyRP()
+    check("rp: a line is kept without line breaks, tabs and the game's colour code, and no longer than the page allows",
+        rp.name == "Brunhild Steinhammer" and rp.title == ("x"):rep(80) and ns.RP_LIMITS.name == 60 and ns.RP_LIMITS.title == 80
+        and ns.RP_LIMITS.glance == 200 and ns.RP_LIMITS.now == 120 and ns.RP_LIMITS.story == 3000, rp.name)
+    check("rp: a status or a voice the addon does not know is not kept", rp.status == "" and rp.voice == "")
+    ns.SetMyRP("status", "I")
+    ns.SetMyRP("voice", "FL")
+    ns.PublishProfile()
+    check("rp: a status and a voice (clicks on the page) are not sent one by one", #pfSent() == 0)
+    flushNow()
+    local sent = pfSent()
+    check("rp: ...but together a moment later, as one sheet",
+        #sent == 1 and sent[1] == "C\tPlayer-1-Tester\t" .. prof("Tester").rp.time .. "\t1/1\t" .. sheet("I", "FL", "Brunhild Steinhammer", ("x"):rep(80), "", ""), all(sent))
+    ns.SetMyRP("title", "Smith")
+    ns.SetMyRP("story", "Line one  \r\n\r\n\r\n\r\nLine two\n~end|\n\n")
+    rp = ns.GetMyRP()
+    check("rp: the story keeps its line breaks, with at most one empty line in a row",
+        rp.story == "Line one\n\nLine two\n~end" and rp.status == "I" and rp.voice == "FL", rp.story)
+    local view = ns.RPOf(member("Tester"))
+    check("rp: your own page reads back as one table", view ~= nil and view.name == "Brunhild Steinhammer" and view.title == "Smith" and view.story == rp.story and view.time > 0)
+
+    -- 2. Sending.
+    check("rp: nothing is sent while you write", #pfSent() == 0)
+    ns.PublishProfile()
+    sent = pfSent()
+    local tSheet, tStory = prof("Tester").rp.time, prof("Tester").story.time
+    check("rp: when you are done, the sheet and the story go to the guild, each as its own message",
+        #sent == 2 and sent[1] == "C\tPlayer-1-Tester\t" .. tSheet .. "\t1/1\t" .. sheet("I", "FL", "Brunhild Steinhammer", "Smith", "", "")
+        and sent[2] == "Y\tPlayer-1-Tester\t" .. tStory .. "\t1/1\tLine one~n~nLine two~n~~end", all(sent))
+    ns.PublishProfile()
+    check("rp: ...and not again when nothing changed", #pfSent() == 0)
+    ns.SetMyRP("status", "O")
+    flushNow()
+    sent = pfSent()
+    check("rp: changing the status sends the sheet alone, not the story again",
+        #sent == 1 and sent[1]:find("^C\tPlayer%-1%-Tester\t%d+\t1/1\t1:O2:FL") ~= nil and prof("Tester").rp.time > tSheet and prof("Tester").story.time == tStory, all(sent))
+
+    -- While you write, nothing goes out, not even to someone who asks.
+    ns.HoldRP(true)
+    ns.SetMyRP("story", "Half a sto")
+    ns.PublishProfile()
+    pfReceive("R", "Nykommer-Stormrage")
+    flush()
+    flush()
+    local held = {}
+    for _, message in ipairs(pfSent()) do
+        if message:find("^[CY]\t") then held[#held + 1] = message end
+    end
+    check("rp: while you write on the page it is not sent, not even to someone who asks for everything", #held == 0, all(held))
+    ns.SetMyRP("story", "A whole story.")
+    ns.HoldRP(false)
+    sent = pfSent()
+    check("rp: ...and when you are done, what the guild is missing goes out (the sheet they asked for, and the new story)",
+        #sent == 2 and sent[1]:find("^C\tPlayer%-1%-Tester\t") ~= nil and sent[2]:find("^Y\tPlayer%-1%-Tester\t%d+\t1/1\tA whole story%.$") ~= nil, all(sent))
+    pfReceive("R", "Nykommer-Stormrage")
+    flush()
+    flush()
+    local again = 0
+    for _, message in ipairs(pfSent()) do
+        if message:find("^[CY]\tPlayer%-1%-Tester\t") then again = again + 1 end
+    end
+    check("rp: a member who asks for everything gets the sheet and the story", again == 2)
+
+    -- A long story: cut to what can be sent, in pieces that are each whole text.
+    ns.SetMyRP("story", "a" .. ("æ"):rep(3000))
+    ns.PublishProfile()
+    sent = pfSent()
+    check("rp: a long story does not go out faster than the game allows (ten messages, then the rest as there is room)", #sent == 10)
+    for _ = 1, 3 do
+        flush()
+        for _, message in ipairs(pfSent()) do sent[#sent + 1] = message end
+    end
+    local whole, fine = {}, #sent > 1 and #sent <= 24
+    for index, message in ipairs(sent) do
+        local no, count, piece = message:match("^Y\tPlayer%-1%-Tester\t%d+\t(%d+)/(%d+)\t(.*)$")
+        local first = piece and piece:byte(1)
+        if not piece or tonumber(no) ~= index or tonumber(count) ~= #sent or #message > 255 or (first and first >= 128 and first < 192) then
+            fine = false
+        end
+        whole[#whole + 1] = piece or ""
+    end
+    local firstPiece = whole[1] or ""
+    whole = table.concat(whole)
+    check("rp: a long story is cut to what can be sent, and goes out in pieces that never split a letter",
+        fine and whole == ns.GetMyRP().story and #whole == 4399 and #sent == 22 and #firstPiece == 199, #sent .. " pieces, " .. #whole .. " bytes")
+    ns.SetMyRP("story", "A whole story.")
+    ns.PublishProfile()
+    drain()
+
+    -- 3. Receiving: only from the character itself.
+    local t = SERVER_NOW
+    pfReceive("C\tPlayer-1-Altine\t" .. t .. "\t1/1\t" .. sheet("I", "FH", "Altine the Wise", "Archmage of|Dalaran", "Tall, with ink on her fingers.", "Reading in the library."), "Altine-Stormrage")
+    pfReceive("Y\tPlayer-1-Altine\t" .. t .. "\t2/2\tSecond~~half.", "Altine-Stormrage")
+    check("rp: a story is not shown before all of its pieces have come", prof("Altine").story == nil and ns.RPOf(member("Altine")).story == "")
+    pfReceive("Y\tPlayer-1-Altine\t" .. t .. "\t1/2\tFirst half.~n~n", "Altine-Stormrage")
+    view = ns.RPOf(member("Altine"))
+    check("rp: another member's sheet and story are kept, cleaned",
+        view ~= nil and view.name == "Altine the Wise" and view.title == "Archmage of Dalaran" and view.glance == "Tall, with ink on her fingers."
+        and view.now == "Reading in the library." and view.status == "I" and view.voice == "FH" and view.story == "First half.\n\nSecond~half." and view.time == t,
+        view and (view.title .. " / " .. view.story))
+    pfReceive("C\tPlayer-1-Altine\t" .. (t + 50) .. "\t1/1\t" .. sheet("O", "", "Altine the Fool", "", "", ""), "Borin-Stormrage")
+    pfReceive("Y\tPlayer-1-Altine\t" .. (t + 50) .. "\t1/1\tI am a fool.", "Borin-Stormrage")
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    view = ns.RPOf(member("Altine"))
+    check("rp: nobody else can write in her name: a sheet or a story from another sender is not taken, also after the roster has been read again",
+        view.name == "Altine the Wise" and view.story == "First half.\n\nSecond~half." and view.status == "I")
+    pfReceive("C\tPlayer-1-Altine\t" .. (t - 10) .. "\t1/1\t" .. sheet("O", "", "Old name", "", "", ""), "Altine-Stormrage")
+    pfReceive("C\tPlayer-1-Altine\t" .. (t + 10) .. "\t1/1\tnot a sheet", "Altine-Stormrage")
+    pfReceive("C\tPlayer-1-Altine\t" .. (t + 10) .. "\t1/1\t1:I2:FH999:short", "Altine-Stormrage")
+    check("rp: an older sheet, or one that is not a sheet, changes nothing", ns.RPOf(member("Altine")).name == "Altine the Wise" and prof("Altine").rp.time == t)
+    pfReceive("C\tPlayer-1-Altine\t" .. (t + 20) .. "\t1/1\t" .. sheet("X", "ZZ", "Altine the Wise", "Archmage", "", "", "a field from a later version"), "Altine-Stormrage")
+    view = ns.RPOf(member("Altine"))
+    check("rp: a newer sheet replaces the old one; fields a later version adds are left alone, and unknown codes are dropped",
+        view.title == "Archmage" and view.status == "" and view.voice == "" and view.glance == "" and prof("Altine").rp.time == t + 20)
+    pfReceive("C\tPlayer-1-Altine\t" .. (t + 30) .. "\t1/1\t" .. sheet("I", "FH", "Altine the Wise", "Archmage of Dalaran", "Tall, with ink on her fingers.", "Reading in the library."), "Altine-Stormrage")
+
+    -- A character the roster does not have yet: its page waits for the roster.
+    pfReceive("C\tPlayer-1-Frida\t" .. t .. "\t1/1\t" .. sheet("I", "", "Frida", "", "", ""), "Frida-Stormrage")
+    check("rp: a sheet from a character the roster does not have yet is not taken", DragonworldDB.profiles["Player-1-Frida"] == nil)
+    ROSTER[#ROSTER + 1] = { "Frida-Stormrage", "Member", 3, 30, "Druid", "Teldrassil", "", "", true, 0, "DRUID", guid = "Player-1-Frida" }
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    check("rp: ...and is, once the roster has her", DragonworldDB.profiles["Player-1-Frida"] ~= nil and DragonworldDB.profiles["Player-1-Frida"].rp.name == "Frida")
+    pfReceive("C\tPlayer-1-Frida\t" .. (t + 5) .. "\t1/1\t" .. sheet("", "", "", "", "", ""), "Frida-Stormrage")
+    check("rp: an empty sheet and no story means the page is gone", ns.RPOf(member("Frida")) == nil)
+    ROSTER[#ROSTER] = nil
+    DragonworldDB.profiles["Player-1-Frida"] = nil
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+
+    -- 4. The roster: a book after the name of a member with an RP page.
+    ns.OpenModule("roster")
+    click(roPanel.statusChips.all)
+    local row, borin = roRow("Altine"), roRow("Borin")
+    check("rp: the roster marks a member who has an RP page with a book after the name, in colour while in character",
+        row ~= nil and row.rp:IsShown() and row.rp.icon.texture == "Interface\\Icons\\INV_Misc_Book_09" and row.rp.icon.desaturated == false
+        and row.rp.icon.alpha == 1 and row.name.width == 130 - 16 and select(2, row.rp:GetPoint()) == row.name
+        and select(4, row.rp:GetPoint()) >= #"Altine" * 6 + 4)
+    check("rp: ...and nobody else, whose name keeps its whole width", borin ~= nil and not borin.rp:IsShown() and borin.name.width == 130)
+    row.rp:Fire("OnEnter")
+    check("rp: hovering the book says who the character is",
+        table.concat(GameTooltip.lines, " / ") == "Altine the Wise / Archmage of Dalaran / " .. E.RP_IN .. " / Reading in the library. / " .. E.RO_RP_TIP
+        and colour(GameTooltip.colors[3], 0.25, 1.00, 0.25), table.concat(GameTooltip.lines, " / "))
+    row.rp:Fire("OnLeave")
+    pfReceive("C\tPlayer-1-Altine\t" .. (t + 40) .. "\t1/1\t" .. sheet("O", "FH", "Altine the Wise", "Archmage of Dalaran", "Tall, with ink on her fingers.", "Reading in the library."), "Altine-Stormrage")
+    flush()
+    row = roRow("Altine")
+    check("rp: out of character the book is grey", row.rp:IsShown() and row.rp.icon.desaturated == true and row.rp.icon.alpha == 0.6)
+    pfReceive("C\tPlayer-1-Altine\t" .. (t + 45) .. "\t1/1\t" .. sheet("I", "FH", "Altine the Wise", "Archmage of Dalaran", "Tall, with ink on her fingers.", "Reading in the library."), "Altine-Stormrage")
+    flush()
+
+    -- 5. The card: two tabs, and the page you read.
+    row = roRow("Altine")
+    click(row.rp)
+    local card = DragonworldMemberCard
+    local page = card.rpPage
+    check("rp: a click on the book opens her card on the RP page",
+        card:IsShown() and card.page == "rp" and page ~= nil and page:IsVisible() and page.view:IsShown() and not page.form:IsShown()
+        and page:GetFrameLevel() == card:GetFrameLevel() + 20 and card.tabRP:GetFrameLevel() == card:GetFrameLevel() + 40)
+    check("rp: the card has two tabs, with the RP page chosen",
+        card.tabOverview:IsShown() and card.tabRP:IsShown() and card.tabOverview.label.text == E.MC_TAB_OVERVIEW and card.tabRP.label.text == "RP"
+        and card.tabRP.selected and not card.tabOverview.selected)
+    local v = page.view
+    check("rp: the page shows her RP name and title, and which character it is",
+        v.name.text == "Altine the Wise" and v.title.text == "Archmage of Dalaran" and v.who.text == E.RP_PLAYED_BY:format("Altine"), v.who.text)
+    check("rp: ...the story, with its line breaks, in a box that scrolls",
+        v.storyLabel.text == E.RP_STORY and v.story.text == "First half.\n\nSecond~half." and colour(v.story.color, 1, 1, 1)
+        and DragonworldRPStoryScroll.scrollChild == v.storyContent and v.storyContent.height == v.story:GetStringHeight())
+    check("rp: ...and status, right now and at first glance",
+        v.statusLabel.text == E.RP_STATUS and v.status.text == E.RP_IN and colour(v.status.color, 0.25, 1.00, 0.25)
+        and v.nowLabel.text == E.RP_NOW and v.now.text == "Reading in the library." and v.glanceLabel.text == E.RP_GLANCE
+        and v.glance.text == "Tall, with ink on her fingers.")
+    check("rp: without voices on the computer there is no button for reading aloud", not ns.CanSpeak() and not v.read:IsShown())
+    click(card.tabOverview)
+    check("rp: the Overview tab brings the card's own content back", card.page == "overview" and not page:IsShown() and card.tabOverview.selected and not card.tabRP.selected)
+    click(card.tabRP)
+    check("rp: ...and the RP tab the page", page:IsShown() and card.page == "rp")
+    click(card.close)
+    roRow("Altine").scripts.OnMouseUp(roRow("Altine"), "LeftButton")
+    check("rp: a click on the row itself opens the card on the overview, as before", card:IsShown() and card.page == "overview" and not page:IsShown() and card.tabRP:IsShown())
+    click(card.close)
+    roRow("Borin").scripts.OnMouseUp(roRow("Borin"), "LeftButton")
+    check("rp: the card of a member without an RP page has no tabs", card:IsShown() and not card.tabOverview:IsShown() and not card.tabRP:IsShown() and not page:IsShown())
+    click(card.close)
+    ns.ShowMemberCard(member("Borin"), "rp")
+    check("rp: ...and cannot be opened on a page that is not there", card:IsShown() and card.page == "overview" and not page:IsShown())
+    click(card.close)
+
+    -- 6. Your own card: the page you write.
+    drain()
+    roRow("Tester").scripts.OnMouseUp(roRow("Tester"), "LeftButton")
+    check("rp: your own card always has the tabs", card.tabOverview:IsShown() and card.tabRP:IsShown() and card.page == "overview")
+    click(card.tabRP)
+    local f = page.form
+    check("rp: on your own card the page is a form, filled with what you have written",
+        page:IsShown() and f:IsShown() and not page.view:IsShown() and f.name:GetText() == "Brunhild Steinhammer" and f.title:GetText() == "Smith"
+        and f.story:GetText() == "A whole story." and f.now:GetText() == "" and f.glance:GetText() == "" and f.story.multiLine
+        and f.name.maxLetters == 60 and f.story.maxLetters == 3000 and DragonworldRPFormScroll.scrollChild == f.story)
+    check("rp: ...with its labels, the count of letters and who sees it",
+        f.nameLabel.text == E.RP_NAME and f.titleLabel.text == E.RP_TITLE and f.storyLabel.text == E.RP_STORY and f.nowLabel.text == E.RP_NOW
+        and f.glanceLabel.text == E.RP_GLANCE and f.statusLabel.text == E.RP_STATUS and f.voiceLabel.text == E.RP_VOICE
+        and f.count.text == E.RP_COUNT:format(14, 3000) and f.shared.text == E.RP_SHARED, f.count.text)
+    check("rp: ...the status and the voice as chips, with what is chosen lit",
+        f.statusChips[1].label.text == E.RP_IN and f.statusChips[2].label.text == E.RP_OUT and f.statusChips[2].selected and not f.statusChips[1].selected
+        and f.genderChips[1].label.text == E.RP_VOICE_NONE and f.genderChips[2].label.text == E.RP_VOICE_MALE and f.genderChips[3].label.text == E.RP_VOICE_FEMALE
+        and f.genderChips[3].selected and f.pitchChips[1].label.text == E.RP_PITCH_LOW and f.pitchChips[1].selected and not f.pitchChips[2].selected
+        and not f.pitchChips[1].dimmed)
+    check("rp: ...and a note that this computer cannot read aloud, with no buttons for it",
+        f.voiceNote.text == E.RP_NO_VOICES and not f.test:IsShown() and not f.read:IsShown())
+
+    f.now:Fire("OnEditFocusGained")
+    f.now:TypeText("Looking for a\nforge.")
+    check("rp: what you type is kept at once (one line), and the box is left as you typed it",
+        ns.GetMyRP().now == "Looking for a forge." and f.now:GetText() == "Looking for a\nforge.")
+    ns.PublishProfile()
+    check("rp: ...but not sent while the cursor is in a box", #pfSent() == 0)
+    f.now:Fire("OnEditFocusLost")
+    f.glance:Fire("OnEditFocusGained")
+    flushNow()
+    check("rp: moving to the next box does not send it either", #pfSent() == 0)
+    f.glance:TypeText("Soot on her hands.")
+    f.glance:Fire("OnEditFocusLost")
+    check("rp: leaving the last box sends it a moment later, not at once", #pfSent() == 0)
+    flushNow()
+    sent = pfSent()
+    check("rp: ...as one sheet with everything you changed",
+        #sent == 1 and sent[1]:find("\t1/1\t" .. sheet("O", "FL", "Brunhild Steinhammer", "Smith", "Soot on her hands.", "Looking for a forge."), 1, true) ~= nil, all(sent))
+
+    click(f.statusChips[1])
+    check("rp: a click on a status chooses it", ns.GetMyRP().status == "I" and f.statusChips[1].selected and not f.statusChips[2].selected)
+    click(f.statusChips[1])
+    check("rp: ...and a click on the chosen one takes it away", ns.GetMyRP().status == "" and not f.statusChips[1].selected)
+    click(f.statusChips[1])
+    click(f.genderChips[1])
+    check("rp: with no voice chosen the pitch cannot be chosen", ns.GetMyRP().voice == "" and f.genderChips[1].selected and f.pitchChips[1].dimmed and not f.pitchChips[1].selected)
+    click(f.pitchChips[3])
+    check("rp: ...a click on it does nothing", ns.GetMyRP().voice == "")
+    click(f.genderChips[2])
+    check("rp: a man's voice starts at the normal pitch", ns.GetMyRP().voice == "MN" and f.genderChips[2].selected and f.pitchChips[2].selected and not f.pitchChips[2].dimmed)
+    click(f.pitchChips[3])
+    click(f.genderChips[3])
+    check("rp: the pitch stays when the voice changes", ns.GetMyRP().voice == "FH" and f.genderChips[3].selected and f.pitchChips[3].selected)
+    check("rp: clicks are not sent one by one", #pfSent() == 0)
+    flushNow()
+    sent = pfSent()
+    check("rp: ...but together, a moment later", #sent == 1 and sent[1]:find("\t1/1\t1:I2:FH", 1, true) ~= nil, all(sent))
+    check("rp: your own row in the roster has the book too", roRow("Tester").rp:IsShown() and roRow("Tester").rp.icon.desaturated == false)
+
+    -- Closing the card while writing sends what was written.
+    f.story:Fire("OnEditFocusGained")
+    f.story:TypeText("Brunhild grew up by her father's forge.\n\nShe left when it burned.")
+    check("rp: the count follows the story as you write", f.count.text == E.RP_COUNT:format(65, 3000), f.count.text)
+    click(card.close)
+    sent = pfSent()
+    check("rp: closing the card while writing sends the story at once",
+        #sent == 1 and sent[1]:find("^Y\tPlayer%-1%-Tester\t%d+\t1/1\tBrunhild grew up by her father's forge%.~n~nShe left when it burned%.$") ~= nil and not page:IsShown(), all(sent))
+    flushNow()
+    check("rp: ...and only once", #pfSent() == 0)
+
+    -- 7. Reading aloud.
+    local spoken, stopped = {}, 0
+    local voices = {
+        { voiceID = 0, name = "Microsoft David Desktop - English (United States)" },
+        { voiceID = 1, name = "Microsoft Zira Desktop - English (United States)" },
+    }
+    local standard, alternate = 0, 1
+    C_VoiceChat = {
+        GetTtsVoices = function() return voices end,
+        SpeakText = function(voiceID, text, rate, volume, overlap)
+            assert(type(voiceID) == "number" and type(text) == "string" and type(rate) == "number" and type(volume) == "number" and overlap == false, "SpeakText(voiceID, text, rate, volume, overlap)")
+            spoken[#spoken + 1] = { voice = voiceID, text = text, rate = rate, volume = volume }
+        end,
+        StopSpeakingText = function() stopped = stopped + 1 end,
+    }
+    Enum.TtsVoiceType = { Standard = 0, Alternate = 1 }
+    C_TTSSettings = {
+        GetVoiceOptionID = function(kind) return kind == 0 and standard or alternate end,
+        GetSpeechRate = function() return 2 end,
+        GetSpeechVolume = function() return 80 end,
+    }
+    IsWindowsClient = function() return true end
+    local function last() return spoken[#spoken] end
+
+    check("rp: with voices on the computer the addon can read aloud", ns.CanSpeak() and not ns.IsSpeaking())
+    check("rp: a woman's low voice is the game's woman, with the pitch as a tag Windows understands, at the player's own speed and volume",
+        ns.Speak("Hello there.", "FL", "me") == true and #spoken == 1 and last().voice == 1 and last().text == "<pitch absmiddle=\"-6\">Hello there.</pitch>"
+        and last().rate == 2 and last().volume == 80 and ns.IsSpeaking() and ns.IsSpeaking("me") and not ns.IsSpeaking("other"), last() and last().text)
+    fire("VOICE_CHAT_TTS_PLAYBACK_STARTED", 7)
+    fire("VOICE_CHAT_TTS_PLAYBACK_FINISHED", 99)
+    check("rp: something else the game finished reading does not end ours", ns.IsSpeaking())
+    fire("VOICE_CHAT_TTS_PLAYBACK_FINISHED", 7)
+    check("rp: when the game says the text is done, the reading is over", not ns.IsSpeaking() and #spoken == 1)
+    ns.Speak("Tom & Jerry <audio src='x'/> said", "MN", "me")
+    check("rp: a man's normal voice is the game's man, with no tag, and '<' and '>' never reach Windows",
+        last().voice == 0 and last().text == "Tom & Jerry  audio src='x'/  said", last().text)
+    ns.Speak("Tom & Jerry", "MH", "me")
+    check("rp: ...and inside a tag an '&' is written the way a tag needs", last().text == "<pitch absmiddle=\"6\">Tom &amp; Jerry</pitch>" and stopped == 1, last().text)
+    ns.StopSpeaking()
+    check("rp: stopping tells the game to be quiet", stopped == 2 and not ns.IsSpeaking())
+    ns.Speak("No voice chosen.", "", "me")
+    check("rp: a character with no voice chosen is read with the player's own standard voice", last().voice == 0 and last().text == "No voice chosen.")
+    ns.StopSpeaking()
+
+    -- A long text goes one piece at a time.
+    local long = ("This is a sentence of the story. "):rep(20)
+    local before = #spoken
+    ns.Speak("First paragraph.\n\n" .. long .. "\nLast paragraph.", "", "me")
+    check("rp: a long text is read one piece at a time", #spoken == before + 1 and last().text == "First paragraph.")
+    fire("VOICE_CHAT_TTS_PLAYBACK_STARTED", 8)
+    fire("VOICE_CHAT_TTS_PLAYBACK_FINISHED", 8)
+    check("rp: ...a long paragraph is cut after a sentence, never in the middle of one",
+        #spoken == before + 2 and #last().text <= 400 and last().text:sub(-9) == "he story." and last().text:sub(1, 7) == "This is", #last().text .. ": ..." .. last().text:sub(-12))
+    local pieces = 2
+    while ns.IsSpeaking() and pieces < 10 do
+        fire("VOICE_CHAT_TTS_PLAYBACK_STARTED", 8 + pieces)
+        fire("VOICE_CHAT_TTS_PLAYBACK_FINISHED", 8 + pieces)
+        pieces = pieces + 1
+    end
+    local together = {}
+    for index = before + 2, #spoken - 1 do together[#together + 1] = spoken[index].text end
+    check("rp: ...and every word is read, in order, down to the last paragraph",
+        not ns.IsSpeaking() and last().text == "Last paragraph." and table.concat(together, " ") == (long:gsub("%s+$", "")), #spoken - before .. " pieces")
+    before = #spoken
+    ns.Speak("One.\nTwo.", "", "me")
+    flush()
+    check("rp: should the game never say a piece is done, the next one is read anyway after a while", #spoken == before + 2 and last().text == "Two.")
+    ns.StopSpeaking()
+
+    -- Which voice: the player's own two first, then the same language.
+    voices = { { voiceID = 4, name = "Microsoft Zira Desktop - English (United States)" } }
+    standard, alternate = 4, 9
+    ns.Speak("x", "MN", "me")
+    check("rp: with only a woman's voice installed, a man is read with it too", last().voice == 4)
+    voices = {
+        { voiceID = 0, name = "Microsoft Hedda Desktop - German" }, { voiceID = 1, name = "Microsoft Zira Desktop - English (United States)" },
+        { voiceID = 2, name = "Microsoft David Desktop - English (United States)" },
+    }
+    standard, alternate = 0, 1
+    ns.Speak("x", "MN", "me")
+    check("rp: a voice in another language than the player's own is not used: it would read the text badly", last().voice == 0)
+    voices[4] = { voiceID = 3, name = "Microsoft Stefan - German (Germany)" }
+    ns.Speak("x", "MN", "me")
+    check("rp: ...but one in the same language is", last().voice == 3)
+    voices = { { voiceID = 5, name = "Voice A" }, { voiceID = 6, name = "Anna" } }
+    standard, alternate = 5, 5
+    ns.Speak("x", "FN", "me")
+    check("rp: when the player's own voice is one we do not know, any voice of the right kind is used", last().voice == 6)
+    ns.StopSpeaking()
+    voices = {
+        { voiceID = 0, name = "Microsoft David Desktop - English (United States)" },
+        { voiceID = 1, name = "Microsoft Zira Desktop - English (United States)" },
+    }
+    standard, alternate = 0, 1
+
+    -- The buttons on the page.
+    drain()
+    click(roRow("Altine").rp)
+    v = page.view
+    check("rp: her page has a button for reading the story aloud", v.read:IsShown() and v.read.label.text == E.RP_READ)
+    v.read:Fire("OnEnter")
+    check("rp: ...which says what it does", GameTooltip.lines[1] == E.RP_READ_TIP)
+    v.read:Fire("OnLeave")
+    click(v.read)
+    check("rp: it reads her story with the voice she chose (a woman's, high), and turns into Stop",
+        ns.IsSpeaking(page) and last().voice == 1 and last().text == "<pitch absmiddle=\"6\">First half.</pitch>" and v.read.label.text == E.RP_STOP, last().text)
+    click(v.read)
+    check("rp: a second click stops the reading", not ns.IsSpeaking() and v.read.label.text == E.RP_READ)
+    click(v.read)
+    click(card.close)
+    check("rp: closing the card stops it too", not ns.IsSpeaking())
+    roRow("Tester").scripts.OnMouseUp(roRow("Tester"), "LeftButton")
+    click(card.tabRP)
+    check("rp: your own page has a button to try the voice and one to hear the story, and says whose voices are used",
+        f.test:IsShown() and f.read:IsShown() and f.test.label.text == E.RP_VOICE_TEST and f.read.label.text == E.RP_READ and f.voiceNote.text == E.RP_VOICE_NOTE)
+    click(f.test)
+    check("rp: trying the voice says a line with the character's RP name",
+        ns.IsSpeaking(f.test) and last().text == "<pitch absmiddle=\"6\">" .. E.RP_VOICE_SAMPLE:format("Brunhild Steinhammer") .. "</pitch>" and f.test.label.text == E.RP_STOP
+        and f.read.label.text == E.RP_READ, last().text)
+    click(f.read)
+    check("rp: hearing the story stops the sample and reads the story",
+        ns.IsSpeaking(f.read) and not ns.IsSpeaking(f.test) and last().text == "<pitch absmiddle=\"6\">Brunhild grew up by her father's forge.</pitch>"
+        and f.read.label.text == E.RP_STOP and f.test.label.text == E.RP_VOICE_TEST, last().text)
+    click(card.tabOverview)
+    check("rp: leaving the page stops the reading", not ns.IsSpeaking() and not page:IsShown())
+    click(card.close)
+
+    -- Outside Windows the game does not pass tags on; and a tag Windows refuses is tried once.
+    IsWindowsClient = function() return false end
+    ns.Speak("Plain.", "FL", "me")
+    check("rp: on another system the pitch is left alone: a tag would be read out loud", last().text == "Plain." and last().voice == 1)
+    ns.StopSpeaking()
+    IsWindowsClient = function() return true end
+    clearChat()
+    dw("debug")
+    check("rp: /dw debug lists the voices the game reports and what was read",
+        has("[rp]") and has("0=Microsoft David Desktop - English (United States) (M en)") and has("mann -> Microsoft David") and has("dame -> Microsoft Zira")
+        and has("fart 2, volum 80") and has("tagger feilet false") and has("FINISHED") and has("rp-siden: ark sendt"), chatText())
+    clearChat()
+    before = #spoken
+    ns.Speak("Refused.", "FL", "me")
+    fire("VOICE_CHAT_TTS_PLAYBACK_STARTED", 50)
+    fire("VOICE_CHAT_TTS_PLAYBACK_FAILED", 50, 3)
+    check("rp: a piece Windows refuses with a tag is read again without it",
+        #spoken == before + 2 and spoken[before + 1].text == "<pitch absmiddle=\"-6\">Refused.</pitch>" and last().text == "Refused." and ns.IsSpeaking())
+    fire("VOICE_CHAT_TTS_PLAYBACK_STARTED", 51)
+    fire("VOICE_CHAT_TTS_PLAYBACK_FAILED", 51, 3)
+    check("rp: ...and if that fails too, the reading ends", not ns.IsSpeaking() and #spoken == before + 2)
+    ns.Speak("Later.", "FL", "me")
+    check("rp: ...and tags are left out for the rest of the session", last().text == "Later.")
+    ns.StopSpeaking()
+
+    -- 8. The texts.
+    check("rp: the page's own words in Norwegian",
+        ns.strings.nb.RP_READ == "Les opp" and ns.strings.nb.RP_IN == "I rolle" and ns.strings.nb.RP_OUT == "Ute av rolle" and ns.strings.nb.MC_TAB_OVERVIEW == "Oversikt"
+        and ns.strings.nb.RP_GLANCE == "Ved første øyekast" and ns.strings.nb.RP_NOW == "Akkurat nå")
+
+    -- Put things back.
+    for i = #ROSTER, 1, -1 do ROSTER[i] = nil end
+    for i, m in ipairs(savedRoster) do ROSTER[i] = m; m[9], m.last = savedState[m][1], savedState[m][2] end
+    for _, profile in pairs(DragonworldDB.profiles) do
+        if type(profile) == "table" then
+            profile.rp, profile.story = nil, nil
+            if type(profile.sent) == "table" then profile.sent.C, profile.sent.Y = nil, nil end
+        end
+    end
+    C_VoiceChat, C_TTSSettings, IsWindowsClient, Enum.TtsVoiceType = savedVoice, savedSettings, savedWindows, savedEnum
+    character = savedCharacter
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    drain()
+    ns.SetLanguage(language, true)
+    clearChat()
+    click(rsChip)
 end)()
 
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))

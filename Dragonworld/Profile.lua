@@ -9,6 +9,9 @@
 --   * the role the character plays: tank, healer, dps, or two of them. It is
 --     chosen the first time (MainWindow.lua) and can be changed on your own
 --     card, and is shown with an icon in the Roster tab.
+--   * the RP page (Roleplay.lua): the character as it is played in roleplay.
+--     A sheet (RP name, title, at first glance, what it does right now, in or
+--     out of character, and the voice it is read aloud with) and a story.
 -- Each addon only sends its own, and only when something has changed. On
 -- login it asks the others for what has changed since it was last online (see
 -- "What we have received" in Comm.lua). Everyone
@@ -41,6 +44,15 @@
 --   T key time no/count text          talents: "Navn~poeng~spell-rang,...;..."
 --   A key time no/count text          the "about me" text (empty text = deleted)
 --   O key time roles                  the role: "TH" (at most two of T, H, D; empty = none)
+--   C key time no/count text          the RP sheet: six fields in a row, each as
+--                                     "<bytes>:<text>": status ("I" in character, "O"
+--                                     out of character), voice ("ML": M or F, then L, N
+--                                     or H for a low, normal or high voice), RP name,
+--                                     title, at first glance, right now. All empty =
+--                                     deleted. Fields added later come after these.
+--   Y key time no/count text          the RP story ("~n" is a line break, "~~" is "~";
+--                                     empty = deleted), in up to STORY_PARTS pieces.
+--                                     C and Y are taken only from the character itself.
 --   K guid time state list            main and alts (Alts.lua): state S (shown; list = the
 --                                     characters that belong together, main first, as GUIDs
 --                                     without "Player-", comma-separated, 1-12 including
@@ -53,8 +65,8 @@
 --                                     Accepted only from that character.
 --   R time                            send me what you have changed after time (server time)
 --   R                                 send me everything (the first time, and once a week)
--- The time in P/E/T/A/O/K is when that part was last changed. Older versions
--- do not know O and K and ignore them.
+-- The time in P/E/T/A/O/C/Y/K is when that part was last changed. Older
+-- versions do not know O, K, C and Y and ignore them.
 -- Long texts are split into pieces and put together again at the receiver.
 
 local ADDON_NAME, DW = ...
@@ -64,6 +76,7 @@ local PREFIX = "DragonworldPf" -- the name of the messages; max 16 characters
 local SEP = "\t"
 local CHUNK_BYTES = 200
 local MAX_PARTS = 8
+local STORY_PARTS = 24         -- the RP story is the one long text
 local HELLO_DELAY = 11         -- after login
 local CHANGE_DELAY = 20        -- collect changes before we send
 local GEAR_SLOTS = 19
@@ -109,9 +122,11 @@ end
 --   gear    = { time, items = { [slot] = "12345:0:0..." } },
 --   talents = { time, trees = { { name, points, talents = { { spell, rank }, ... } }, ... } },
 --   roles   = { time, text = "TH" },
+--   rp      = { time, status, voice, name, title, glance, now },   the RP sheet
+--   story   = { time, text },                                      the RP story
 -- }
 -- Your own also has gear.raw and talents.raw (the text that is sent),
--- sent = { [P/E/T/A/O] = the time of what was last sent } and rolesAsked
+-- sent = { [P/E/T/A/O/C/Y] = the time of what was last sent } and rolesAsked
 -- (true once you have been asked about the role the first time, even if you
 -- answered "later").
 local function Profiles()
@@ -477,18 +492,160 @@ local function CleanAbout(text)
     return out
 end
 
+-- The RP page ---------------------------------------------------------------------
+
+-- How many letters each text of the RP page may have (the fields on the page
+-- stop there), and how many bytes: letters outside a-z take two or more.
+DW.RP_LIMITS = { name = 60, title = 80, glance = 200, now = 120, story = 3000 }
+local RP_BYTES = { name = 120, title = 160, glance = 400, now = 240 }
+local STORY_BYTES = 4400 -- as sent: "~" and a line break count twice
+local RP_TEXTS = { "name", "title", "glance", "now" } -- the order they are sent in
+local UTF8_CHAR = "[%z\1-\127\194-\244][\128-\191]*"
+
+-- One line of the RP sheet: no line breaks, tabs or "|" (the game's colour
+-- and link code), cut without splitting a letter.
+local function CleanRPLine(field, text)
+    text = tostring(text or ""):gsub("[%c|]", " ")
+    text = text:gsub("^%s+", "")
+    text = text:gsub("%s+$", "")
+    local out, letters, bytes = {}, 0, 0
+    for char in text:gmatch(UTF8_CHAR) do
+        if letters >= DW.RP_LIMITS[field] or bytes + #char > RP_BYTES[field] then
+            break
+        end
+        out[#out + 1] = char
+        letters = letters + 1
+        bytes = bytes + #char
+    end
+    return table.concat(out)
+end
+
+local function CleanRPStatus(text)
+    return (text == "I" or text == "O") and text or ""
+end
+
+-- The voice: "M" or "F", then "L", "N" or "H" (low, normal, high). Empty = not chosen.
+local function CleanRPVoice(text)
+    return type(text) == "string" and text:find("^[MF][LNH]$") and text or ""
+end
+
+-- The story keeps its line breaks, but never more than one empty line in a
+-- row. "|" and other control characters become spaces.
+local function CleanStory(text)
+    text = tostring(text or "")
+    text = text:gsub("\r\n", "\n")
+    text = text:gsub("\r", "\n")
+    text = text:gsub("|", " ")
+    text = text:gsub("[%z\1-\9\11-\31\127]", " ")
+    text = text:gsub("[ ]+\n", "\n")
+    text = text:gsub("\n\n\n+", "\n\n")
+    text = text:gsub("^%s+", "")
+    text = text:gsub("%s+$", "")
+    local out, letters, bytes = {}, 0, 0
+    for char in text:gmatch(UTF8_CHAR) do
+        local size = (char == "~" or char == "\n") and 2 or #char
+        if letters >= DW.RP_LIMITS.story or bytes + size > STORY_BYTES then
+            break
+        end
+        out[#out + 1] = char
+        letters = letters + 1
+        bytes = bytes + size
+    end
+    return (table.concat(out):gsub("%s+$", ""))
+end
+
+-- A message cannot carry a line break safely, so the story is sent with "~n"
+-- for each (and "~~" for "~"), as the announcements are.
+local function EncodeStory(text)
+    text = text:gsub("~", "~~")
+    text = text:gsub("\n", "~n")
+    return text
+end
+
+local function DecodeStory(text)
+    return (text:gsub("~(.?)", function(code)
+        if code == "n" then
+            return "\n"
+        end
+        return code -- "~~" gives "~"; a lone "~" at the end disappears
+    end))
+end
+
+-- The sheet as it is sent: each field as "<bytes>:<text>", so no character
+-- has to be kept out of the texts to separate them.
+local function SheetText(rp)
+    local parts = { rp.status or "", rp.voice or "" }
+    for _, field in ipairs(RP_TEXTS) do
+        parts[#parts + 1] = rp[field] or ""
+    end
+    for index, value in ipairs(parts) do
+        parts[index] = #value .. ":" .. value
+    end
+    return table.concat(parts)
+end
+
+-- The fields of a received sheet, cleaned, or nil when it is not a sheet.
+-- Fields a newer version adds after ours are left alone.
+local function ParseSheet(text)
+    local values, at = {}, 1
+    while #values < 2 + #RP_TEXTS do
+        local digits = text:match("^(%d+):", at)
+        local size = digits and #digits <= 4 and tonumber(digits)
+        if not size or at + #digits + size > #text then
+            return nil
+        end
+        values[#values + 1] = text:sub(at + #digits + 1, at + #digits + size)
+        at = at + #digits + 1 + size
+    end
+    local rp = { status = CleanRPStatus(values[1]), voice = CleanRPVoice(values[2]) }
+    for index, field in ipairs(RP_TEXTS) do
+        rp[field] = CleanRPLine(field, values[2 + index])
+    end
+    return rp
+end
+
+local function SheetIsEmpty(rp)
+    if type(rp) ~= "table" then
+        return true
+    end
+    if (rp.status or "") ~= "" or (rp.voice or "") ~= "" then
+        return false
+    end
+    for _, field in ipairs(RP_TEXTS) do
+        if (rp[field] or "") ~= "" then
+            return false
+        end
+    end
+    return true
+end
+
 -- Sharing -----------------------------------------------------------------------
 
 local Send = DW.CreateSender(PREFIX)
 local rolesQueued = false -- the role was just changed and is sent shortly (DW.SetMyRoles)
+local rpHeld = false      -- the player is writing on the RP page: it is sent when they are done
+local rpMissed            -- ...and someone asked meanwhile, for changes after this time (0 = everything)
+local rpClicking = false  -- a status or voice was just clicked and is sent shortly (DW.SetMyRP)
 
--- Sends a text, split into pieces that fit in a message.
-local function SendText(kind, key, when, text)
-    local chunks = {}
-    for start = 1, math.max(1, #text), CHUNK_BYTES do
-        chunks[#chunks + 1] = text:sub(start, start + CHUNK_BYTES - 1)
-    end
-    if #chunks > MAX_PARTS then
+-- Sends a text, split into pieces that fit in a message. A piece never ends
+-- in the middle of a letter, so each message is whole text by itself.
+local function SendText(kind, key, when, text, maxParts)
+    local chunks, start = {}, 1
+    repeat
+        local stop = math.min(#text, start + CHUNK_BYTES - 1)
+        if stop < #text then
+            local first = stop
+            while stop > start and text:byte(stop + 1) >= 128 and text:byte(stop + 1) < 192 do
+                stop = stop - 1
+            end
+            if stop == start then
+                stop = first -- not text as we know it: cut where it falls
+            end
+        end
+        chunks[#chunks + 1] = text:sub(start, stop)
+        start = stop + 1
+    until start > #text
+    if #chunks > (maxParts or MAX_PARTS) then
         return
     end
     for index, chunk in ipairs(chunks) do
@@ -638,6 +795,40 @@ local function Publish(since)
         sent.O = roles.time
         Send(table.concat({ "O", key, ("%d"):format(roles.time), roles.text }, SEP))
     end
+    -- The RP page: written by the player themselves (DW.SetMyRP), sent as for
+    -- "about me". While the player is writing on it (rpHeld) it waits, also
+    -- for someone who asks: the story is many messages, and a half-written
+    -- one should not go out. Whoever asked meanwhile is remembered (rpMissed)
+    -- and gets it with the first send after the writing. An empty sheet or
+    -- story means it was deleted.
+    local rp, story = profile.rp, profile.story
+    if rpHeld then
+        if since ~= nil then
+            rpMissed = math.min(rpMissed or since, since)
+        end
+    else
+        local from = since
+        if rpMissed ~= nil then
+            from = math.min(from or rpMissed, rpMissed)
+            rpMissed = nil
+        end
+        local function DueRP(kind, part)
+            if type(part) ~= "table" or type(part.time) ~= "number" then
+                return false
+            end
+            return sent[kind] ~= part.time or (from ~= nil and part.time > from)
+        end
+        -- While the player is clicking on the page (rpClicking) the sheet
+        -- waits until the clicks are done, unless someone has asked for it.
+        if DueRP("C", rp) and not (rpClicking and since == nil) and not (from == 0 and SheetIsEmpty(rp) and sent.C == rp.time) then
+            sent.C = rp.time
+            SendText("C", key, rp.time, SheetText(rp))
+        end
+        if DueRP("Y", story) and type(story.text) == "string" and not (from == 0 and story.text == "" and sent.Y == story.time) then
+            sent.Y = story.time
+            SendText("Y", key, story.time, EncodeStory(story.text), STORY_PARTS)
+        end
+    end
     -- Main and alts: only this character can send its record. It goes out at
     -- the first send of each character's session (its login), after a change,
     -- and in answers to R: for everything, when newer than asked for, or when
@@ -684,6 +875,97 @@ local function Store(kind, key, when, text)
         profile.about = { time = when, text = CleanAbout(text) }
     end
     Changed()
+end
+
+-- The RP page is taken only from the character it is about: the game sets a
+-- message's sender, and it must be that character in the roster. So nobody
+-- can write a story in someone else's name. A sheet or story whose sender
+-- could not be checked (the roster does not have the character yet) waits
+-- here and is tried again when the roster changes; at most 30, each for 120
+-- seconds, one per character and part.
+local MAX_PENDING_RP = 30
+local PENDING_RP_SECONDS = 120
+local pendingRP = {} -- [key .. tab .. kind] = { kind, key, when, text, sender, at = GetTime() }
+
+local function SenderIsCharacter(key, sender)
+    if type(sender) ~= "string" or DW.IsSecret(sender) then
+        return false
+    end
+    if key:find("^Player%-") then
+        return DW.AltSenderMatches ~= nil and DW.AltSenderMatches(key, sender) == true
+    end
+    return key == "name:" .. DW.NameKey(sender)
+end
+
+local function DropOldPendingRP()
+    local now = GetTime()
+    for slot, entry in pairs(pendingRP) do
+        if now - entry.at > PENDING_RP_SECONDS then
+            pendingRP[slot] = nil
+        end
+    end
+end
+
+local function StoreRP(kind, key, when, text, sender)
+    local slot = key .. SEP .. kind
+    if not SenderIsCharacter(key, sender) then
+        DropOldPendingRP()
+        if not pendingRP[slot] then
+            local count, oldest = 0, nil
+            for other, entry in pairs(pendingRP) do
+                count = count + 1
+                if not oldest or entry.at < pendingRP[oldest].at or (entry.at == pendingRP[oldest].at and other < oldest) then
+                    oldest = other
+                end
+            end
+            if count >= MAX_PENDING_RP and oldest then
+                pendingRP[oldest] = nil
+            end
+        end
+        pendingRP[slot] = { kind = kind, key = key, when = when, text = text, sender = sender, at = GetTime() }
+        return
+    end
+    pendingRP[slot] = nil
+    local profile = ProfileFor(key)
+    if kind == "C" then
+        if profile and type(profile.rp) == "table" and (profile.rp.time or 0) >= when then
+            return
+        end
+        local rp = ParseSheet(text)
+        if not rp then
+            return
+        end
+        rp.time = when
+        ProfileFor(key, true).rp = rp
+    else
+        if profile and type(profile.story) == "table" and (profile.story.time or 0) >= when then
+            return
+        end
+        ProfileFor(key, true).story = { time = when, text = CleanStory(DecodeStory(text)) }
+    end
+    Changed()
+end
+
+-- The roster has changed: try what waited for it again.
+local function RetryPendingRP()
+    DropOldPendingRP()
+    if not next(pendingRP) then
+        return
+    end
+    if DW.InvalidateAltRoster then
+        DW.InvalidateAltRoster()
+    end
+    local waiting = {}
+    for slot, entry in pairs(pendingRP) do
+        waiting[#waiting + 1] = { slot = slot, entry = entry }
+    end
+    table.sort(waiting, function(a, b) return a.slot < b.slot end)
+    for _, item in ipairs(waiting) do
+        local entry = item.entry
+        if SenderIsCharacter(entry.key, entry.sender) then
+            StoreRP(entry.kind, entry.key, entry.when, entry.text, entry.sender)
+        end
+    end
 end
 
 -- Main and alts: K messages whose sender could not be checked yet, because
@@ -851,10 +1133,11 @@ DW.OnGuildMessage(PREFIX, function(text, sender)
                 Changed()
             end
         end
-    elseif kind == "E" or kind == "T" or kind == "A" then
+    elseif kind == "E" or kind == "T" or kind == "A" or kind == "C" or kind == "Y" then
         local index, count = (fields[4] or ""):match("^(%d+)/(%d+)$")
         index, count = tonumber(index), tonumber(count)
-        if not index or not count or count < 1 or count > MAX_PARTS or index < 1 or index > count or not fields[5] then
+        local most = kind == "Y" and STORY_PARTS or MAX_PARTS
+        if not index or not count or count < 1 or count > most or index < 1 or index > count or not fields[5] then
             return
         end
         local slot = sender .. SEP .. kind
@@ -869,7 +1152,12 @@ DW.OnGuildMessage(PREFIX, function(text, sender)
         end
         if entry.got == entry.count then
             incoming[slot] = nil
-            Store(kind, key, when, table.concat(entry.parts, "", 1, entry.count))
+            local whole = table.concat(entry.parts, "", 1, entry.count)
+            if kind == "C" or kind == "Y" then
+                StoreRP(kind, key, when, whole, sender)
+            else
+                Store(kind, key, when, whole)
+            end
         end
     end
 end)
@@ -943,6 +1231,145 @@ function DW.SetMyAbout(text)
         return
     end
     profile.about = { text = text, time = math.max(Now(), old and ((old.time or 0) + 1) or 0) }
+end
+
+-- The RP page (Roleplay.lua) ------------------------------------------------------
+
+local RP_FIELDS = { "status", "voice", "name", "title", "glance", "now" }
+
+-- A profile's RP page as one table of texts: status ("I", "O" or ""), voice
+-- ("ML", ... or ""), name, title, glance, now, story, and time (when the
+-- sheet or the story last changed). Nothing in it is nil.
+local function RPView(profile)
+    local rp = profile and type(profile.rp) == "table" and profile.rp or {}
+    local story = profile and type(profile.story) == "table" and profile.story or {}
+    local view = { story = type(story.text) == "string" and story.text or "" }
+    for _, field in ipairs(RP_FIELDS) do
+        view[field] = type(rp[field]) == "string" and rp[field] or ""
+    end
+    view.time = math.max(tonumber(rp.time) or 0, tonumber(story.time) or 0)
+    return view
+end
+
+-- What you have written on your own RP page.
+function DW.GetMyRP()
+    local key = MyKey()
+    return RPView(key and ProfileFor(key))
+end
+
+-- A member's RP page (a row from DW.ReadGuildRoster()), or nil when the
+-- member has written nothing. For yourself it is your own.
+function DW.RPOf(member)
+    if type(member) ~= "table" then
+        return nil
+    end
+    local key = IsMe(member) and MyKey() or MemberKey(member)
+    local profile = key and ProfileFor(key)
+    if not profile then
+        return nil
+    end
+    local view = RPView(profile)
+    if view.story == "" and SheetIsEmpty(view) then
+        return nil
+    end
+    return view
+end
+
+-- Saves one text of your RP page: "status", "voice", "name", "title",
+-- "glance", "now" or "story". The texts are sent with DW.PublishProfile(),
+-- and not while DW.HoldRP(true) is on; a status or a voice goes by itself.
+function DW.SetMyRP(field, value)
+    local key = MyKey()
+    if not key then
+        return
+    end
+    local profile = ProfileFor(key, true)
+    local sent = type(profile.sent) == "table" and profile.sent or {}
+    -- Newer than what the guild has. A change that has not gone out yet keeps
+    -- its time, so writing a long text does not push the time ahead of the clock.
+    local function Stamp(old, kind)
+        local before = old and tonumber(old.time) or 0
+        if old and sent[kind] ~= old.time then
+            return math.max(Now(), before)
+        end
+        return math.max(Now(), before + 1)
+    end
+    if field == "story" then
+        local text = CleanStory(value)
+        local old = type(profile.story) == "table" and profile.story or nil
+        if (old and old.text == text) or (not old and text == "") then
+            return
+        end
+        profile.story = { text = text, time = Stamp(old, "Y") }
+        return
+    end
+    local clean
+    if field == "status" then
+        clean = CleanRPStatus(value)
+    elseif field == "voice" then
+        clean = CleanRPVoice(value)
+    elseif RP_BYTES[field] then
+        clean = CleanRPLine(field, value)
+    else
+        return
+    end
+    local old = type(profile.rp) == "table" and profile.rp or nil
+    if (old and (type(old[field]) == "string" and old[field] or "") == clean) or (not old and clean == "") then
+        return
+    end
+    local rp = {}
+    for _, name in ipairs(RP_FIELDS) do
+        rp[name] = old and type(old[name]) == "string" and old[name] or ""
+    end
+    rp[field] = clean
+    rp.time = Stamp(old, "C")
+    profile.rp = rp
+    -- A click (status, voice) shows at once, in the roster too, and is sent a
+    -- little later, so several clicks right after each other become one
+    -- message. The send is scheduled before the views are updated: the card
+    -- reads the profile again (DW.ProfileOf), and it must not send the sheet
+    -- in the middle of the clicking. The texts are being written: the views
+    -- are told when the player is done (DW.HoldRP).
+    if field == "status" or field == "voice" then
+        if not rpClicking and C_Timer and C_Timer.After then
+            rpClicking = true
+            C_Timer.After(2, function()
+                rpClicking = false
+                if DW.IsMember() then
+                    Publish()
+                end
+            end)
+        end
+        Changed()
+    end
+end
+
+-- The player is writing on the RP page (true), or is done (false). While it
+-- is on, the page is not sent; when it goes off, what changed is sent.
+function DW.HoldRP(held)
+    held = held and true or false
+    if rpHeld == held then
+        return
+    end
+    rpHeld = held
+    if not held then
+        if DW.IsMember() then
+            Publish()
+        end
+        Changed()
+    end
+end
+
+-- For /dw debug: how many RP sheets and stories wait for the roster.
+function DW.RPProfileStats()
+    local key = MyKey()
+    local profile = key and ProfileFor(key)
+    local waiting = 0
+    for _ in pairs(pendingRP) do
+        waiting = waiting + 1
+    end
+    local sent = profile and type(profile.sent) == "table" and profile.sent or {}
+    return sent.C, sent.Y, waiting, rpHeld
 end
 
 -- Main and alts: the record a character has published ({ time, state, list
@@ -1166,8 +1593,14 @@ end
 
 -- Its own frame: the events above plan a send, this one must not.
 local function OnRosterChanged()
-    if next(pendingK) and DW.IsMember() then
+    if not DW.IsMember() then
+        return
+    end
+    if next(pendingK) then
         RetryPendingK()
+    end
+    if next(pendingRP) then
+        RetryPendingRP()
     end
 end
 local rosterFrame = CreateFrame("Frame")

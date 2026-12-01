@@ -11,6 +11,10 @@
 --   * your own notes about the member. They are only saved on your side and not shared.
 --   * the member's other characters, when the player has linked them
 --     (Alts.lua): "Also plays: ...", and last online covers all of them.
+-- The card has a second page, the RP page (Roleplay.lua): the character as it
+-- is played in roleplay, with a story that can be read aloud. Two tabs at the
+-- top right switch between the pages. Your own card always has them; another
+-- member's card has them when that member has written an RP page.
 -- Buttons: Inspect (the game's own window, when the member is your target or in
 -- the group and nearby), Whisper and Invite. On your own card: My characters,
 -- which opens the picker for linking your characters (Alts.lua).
@@ -470,6 +474,24 @@ local function RefreshCard()
     card.inspect:SetShown(not me)
     card.whisper:SetShown(not me and member.online)
     card.invite:SetShown(not me and member.online)
+
+    -- The two pages. Without an RP page to show, the card is the overview only.
+    local hasRP = DW.CreateRPPage ~= nil and (me or (DW.RPOf ~= nil and DW.RPOf(member) ~= nil))
+    if not hasRP then
+        card.page = "overview"
+    end
+    card.tabOverview.label:SetText(L.MC_TAB_OVERVIEW)
+    card.tabRP.label:SetText(L.MC_TAB_RP)
+    card.tabOverview:SetSelected(card.page ~= "rp")
+    card.tabRP:SetSelected(card.page == "rp")
+    card.tabOverview:SetShown(hasRP)
+    card.tabRP:SetShown(hasRP)
+    if card.page == "rp" then
+        card.rpPage = card.rpPage or DW.CreateRPPage(card)
+        card.rpPage:Display(member, me)
+    elseif card.rpPage then
+        card.rpPage:Dismiss()
+    end
 end
 
 local function CreateCard(window)
@@ -684,6 +706,8 @@ local function CreateCard(window)
     c.gearLabel = Heading(c, RIGHT_X, -14)
     c.gearWhen = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     c.gearWhen:SetPoint("LEFT", c.gearLabel, "RIGHT", 10, 0)
+    c.gearWhen:SetJustifyH("LEFT")
+    c.gearWhen:SetWordWrap(false)
     c.noGear = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     c.noGear:SetPoint("TOPLEFT", RIGHT_X, -40)
     c.noGear:SetWidth(c:GetWidth() - RIGHT_X - 16)
@@ -691,6 +715,33 @@ local function CreateCard(window)
 
     local closeX = CreateFrame("Button", nil, c, "UIPanelCloseButton")
     closeX:SetPoint("TOPRIGHT", -2, -2)
+
+    -- The tabs for the two pages, left of the close button. The RP page lies
+    -- over the rest of the card (Roleplay.lua, 20 levels up), so the tabs and
+    -- the close button are lifted above it.
+    local function Tab(width, page)
+        local tab = DW.CreateChip(c, width, 22)
+        tab.label:SetFontObject("GameFontHighlightSmall")
+        tab.label:ClearAllPoints()
+        tab.label:SetPoint("LEFT", 4, 0)
+        tab.label:SetPoint("RIGHT", -4, 0)
+        tab.label:SetJustifyH("CENTER")
+        tab:SetFrameLevel(c:GetFrameLevel() + 40)
+        tab:SetScript("OnClick", function()
+            if c.page ~= page then
+                c.page = page
+                RefreshCard()
+            end
+        end)
+        return tab
+    end
+    c.page = "overview"
+    c.tabRP = Tab(44, "rp")
+    c.tabRP:SetPoint("TOPRIGHT", -34, -8)
+    c.tabOverview = Tab(78, "overview")
+    c.tabOverview:SetPoint("RIGHT", c.tabRP, "LEFT", -4, 0)
+    closeX:SetFrameLevel(c:GetFrameLevel() + 40)
+    c.gearWhen:SetPoint("RIGHT", c.tabOverview, "LEFT", -8, 0)
 
     -- Buttons at the bottom.
     c.inspect = DW.CreateChip(c, 110, 26)
@@ -732,16 +783,22 @@ local function CreateCard(window)
         c:Hide()
     end)
 
-    -- When the card is closed, what you wrote about yourself is sent (if anything changed).
+    -- When the card is closed, what you wrote about yourself is sent (if
+    -- anything changed), and a story being read aloud stops.
     c:SetScript("OnHide", function()
+        if c.rpPage then
+            c.rpPage:Dismiss()
+        end
         DW.PublishProfile()
     end)
 
     return c
 end
 
--- Shows the card for a member (a row from the Roster tab, or from DW.ReadGuildRoster()).
-function DW.ShowMemberCard(member)
+-- Shows the card for a member (a row from the Roster tab, or from
+-- DW.ReadGuildRoster()). With page "rp" it opens on the RP page, when the
+-- member has one.
+function DW.ShowMemberCard(member, page)
     local window = _G.DragonworldFrame
     if not window or type(member) ~= "table" then
         return
@@ -758,6 +815,7 @@ function DW.ShowMemberCard(member)
     card.notes:SetText(Notes()[NoteKey(member)] or "")
     card.aboutBox:SetText(IsMe(member) and DW.GetMyAbout() or "")
     card.loadingNote = false
+    card.page = page == "rp" and "rp" or "overview"
     card:Show()
     RefreshCard()
 end

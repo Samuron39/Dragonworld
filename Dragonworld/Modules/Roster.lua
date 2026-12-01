@@ -1202,6 +1202,7 @@ local ROLE_WIDTH = 34     -- the role icons (one or two), right after rank
 local RANK_LEFT = 4 + NAME_WIDTH + 4 + LEVEL_WIDTH + 6 + LEGACY_WIDTH + 10
 local ROLE_LEFT = RANK_LEFT + RANK_WIDTH + 6
 local PROFESSIONS_LEFT = ROLE_LEFT + ROLE_WIDTH + 6
+local RP_MARK = 14        -- the book after the name of a member with an RP page (Roleplay.lua)
 local PROFESSIONS_RIGHT = 6 + LAST_WIDTH + 8
 local PROFESSION_GAP = 10 -- space between two professions
 local MORE_WIDTH = 22     -- room for "+2" when not all fit
@@ -1634,6 +1635,50 @@ local function GetRow(index)
     row.roles:SetJustifyH("LEFT")
     row.roles:SetWordWrap(false)
 
+    -- A book after the name of a member who has written an RP page
+    -- (Roleplay.lua): in full colour while the player is in character, grey
+    -- otherwise. Hold over it for who the character is; a click opens the
+    -- card on that page. Placed when the row is filled, as the status icon is.
+    row.rp = CreateFrame("Button", nil, row)
+    row.rp:SetSize(RP_MARK, RP_MARK)
+    row.rp.icon = row.rp:CreateTexture(nil, "ARTWORK")
+    row.rp.icon:SetAllPoints(row.rp)
+    row.rp.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    row.rp.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    row.rp:SetScript("OnClick", function()
+        if row.member and DW.ShowMemberCard then
+            GameTooltip:Hide()
+            DW.ShowMemberCard(row.member, "rp")
+        end
+    end)
+    row.rp:SetScript("OnEnter", function(self)
+        local member = row.member
+        local rp = member and DW.RPOf and DW.RPOf(member)
+        if not rp then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(rp.name ~= "" and rp.name or member.name, 1.00, 0.82, 0.00)
+        if rp.title ~= "" then
+            GameTooltip:AddLine(rp.title, 1, 1, 1, true)
+        end
+        local status = DW.RPStatusText and DW.RPStatusText(rp.status)
+        if status and rp.status == "I" then
+            GameTooltip:AddLine(status, 0.25, 1.00, 0.25)
+        elseif status then
+            GameTooltip:AddLine(status, 0.75, 0.75, 0.75)
+        end
+        if rp.now ~= "" then
+            GameTooltip:AddLine(rp.now, 0.75, 0.75, 0.75, true)
+        end
+        GameTooltip:AddLine(L.RO_RP_TIP, 0.60, 0.60, 0.60, true)
+        GameTooltip:Show()
+    end)
+    row.rp:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    row.rp:Hide()
+
     row.last = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.last:SetPoint("RIGHT", -6, 0)
     row.last:SetWidth(LAST_WIDTH)
@@ -1767,7 +1812,8 @@ RefreshPanel = function()
         -- A linked character under its head is moved in a little; a head
         -- leaves room for its "+2".
         local indent = member.altChild and 12 or 0
-        local nameWidth = NAME_WIDTH - indent - (member.altGroup and 26 or 0)
+        local rp = DW.RPOf and DW.RPOf(member)
+        local nameWidth = NAME_WIDTH - indent - (member.altGroup and 26 or 0) - (rp and RP_MARK + 2 or 0)
         row.name:ClearAllPoints()
         row.name:SetPoint("LEFT", 4 + indent, 0)
         row.name:SetWidth(nameWidth)
@@ -1792,6 +1838,14 @@ RefreshPanel = function()
             row.statusIcon:Hide()
         end
         row.statusCode = status and statusCode or nil
+        if rp then
+            row.rp.icon:SetDesaturated(rp.status ~= "I")
+            row.rp.icon:SetAlpha(rp.status == "I" and 1 or 0.6)
+            row.rp:ClearAllPoints()
+            row.rp:SetPoint("LEFT", row.name, "LEFT", afterName, 0)
+            afterName = afterName + RP_MARK + 2
+        end
+        row.rp:SetShown(rp ~= nil)
         local group = member.altGroup
         if group then
             local count = #group.members - 1

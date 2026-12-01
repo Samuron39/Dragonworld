@@ -15,7 +15,7 @@ Each feature is a tab in the addon's window.
 ### For the guild
 
 - **Home**: what has happened since you last played. New announcements, events and polls, milestones, who levelled up, joined or left, and who is online now.
-- **Roster**: the whole guild in one list, also members who are offline, with level, rank, legacy points, professions and last online. Click a name for a member card with gear, talents, an "About me" and your own private notes.
+- **Roster**: the whole guild in one list, also members who are offline, with level, rank, legacy points, professions and last online. Click a name for a member card with gear, talents, an "About me" and your own private notes. For roleplayers the card has an RP page: the character's RP name, title and story, whether you are in character, and a button that reads the story aloud.
 - **Who can craft it?**: search everything guild members can make, and see who can craft it and how many of them are online. An item's tooltip can show it too.
 - **Dungeons**: say which dungeons you want to run and why (quest, loot or xp), see who else is open for what, and whisper or invite from the list. **Lead a group** tells members with a fitting role and level that a group needs them, and they can ask to join with one click.
 - **Quest together**: the guild members in your zone, with those on the same quests as you at the top.
@@ -49,7 +49,7 @@ The addon learns from what you open in the game. Do this once:
 
 The addon talks only to other players who have it, through the game's own addon messages: in your guild, and in your group for Tactics. Nothing leaves the game.
 
-- Your guild sees your status, your professions and recipes, and the gear, talents and legacy points on your member card.
+- Your guild sees your status, your professions and recipes, the gear, talents and legacy points on your member card, and what you write on your RP page.
 - Quest together sends your zone and the quests in your log to guild members with the addon. Nothing of it is saved, and one box turns it off.
 - Your alts are shown as yours only if you tick them under My characters.
 - Bags & Bank, Materials, your gold and your whispers are shown only to you.
