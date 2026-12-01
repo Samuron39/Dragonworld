@@ -11,11 +11,11 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.28.7"
+DW.RELEASE = "0.28.8"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1796035007
+DW.RELEASED_AT = 1796073617
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
@@ -26,7 +26,7 @@ DW.RESTART_RELEASE = "0.28.0"
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "The addon now has a Discord for questions, bugs and wishes: discord.gg/dt5xn7tGN9. In guilds where suggestions do not reach the addon's maker, the Suggestions tab shows the address.", nb = "Addonen har fått en Discord for spørsmål, feil og ønsker: discord.gg/dt5xn7tGN9. I guilder der forslagene ikke når den som lager addonen, viser Forslag-fanen adressen.", nl = "De addon heeft nu een Discord voor vragen, bugs en wensen: discord.gg/dt5xn7tGN9. In guilds waar suggesties de maker van de addon niet bereiken, toont het tabblad Suggesties het adres.", de = "Das Addon hat jetzt einen Discord für Fragen, Fehler und Wünsche: discord.gg/dt5xn7tGN9. In Gilden, in denen Vorschläge den Entwickler nicht erreichen, zeigt der Tab Vorschläge die Adresse.", da = "Addonen har fået en Discord til spørgsmål, fejl og ønsker: discord.gg/dt5xn7tGN9. I guilder, hvor forslagene ikke når addonens udvikler, viser fanen Forslag adressen.", sv = "Addonen har fått en Discord för frågor, buggar och önskemål: discord.gg/dt5xn7tGN9. I guilder där förslagen inte når den som utvecklar addonen visar fliken Förslag adressen.", fr = "L'addon a maintenant un Discord pour les questions, les bugs et les idées : discord.gg/dt5xn7tGN9. Dans les guildes où les suggestions n'arrivent pas au créateur, l'onglet Suggestions affiche l'adresse." }
+DW.RELEASE_NEWS = { en = "When a guild member without the addon reaches level 20, 30, 40, 50 or 60, everyone now gets the milestone banner at the same time. Before, it could come a minute or two later for some.", nb = "Når et guildmedlem uten addonen når level 20, 30, 40, 50 eller 60, får alle nå milepæl-banneret samtidig. Før kunne det komme et minutt eller to senere hos noen.", nl = "Als een guildlid zonder de addon level 20, 30, 40, 50 of 60 bereikt, krijgt iedereen de mijlpaalbanner nu tegelijk. Eerder kon die bij sommigen een minuut of twee later komen.", de = "Erreicht ein Gildenmitglied ohne das Addon Stufe 20, 30, 40, 50 oder 60, sehen jetzt alle das Meilenstein-Banner gleichzeitig. Bisher kam es bei manchen ein bis zwei Minuten später.", da = "Når et guildmedlem uden addonen når level 20, 30, 40, 50 eller 60, får alle nu milepælsbanneret samtidig. Før kunne det komme et minut eller to senere hos nogle.", sv = "När en guildmedlem utan addonen når level 20, 30, 40, 50 eller 60 får alla nu milstolpsbannern samtidigt. Tidigare kunde den komma en minut eller två senare för vissa.", fr = "Quand un membre de la guilde sans l'addon atteint le niveau 20, 30, 40, 50 ou 60, tout le monde voit désormais la bannière de jalon en même temps. Avant, certains la voyaient une ou deux minutes plus tard." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by

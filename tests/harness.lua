@@ -11035,12 +11035,20 @@ end)()
     check("a member online who passes a milestone in the roster gets a banner too, also without the addon",
         banner:IsShown() and banner.text.text:find("Anna Berg", 1, true) and banner.text.text:find("level 40", 1, true)
         and annaEntry ~= nil and not annaEntry.exact, banner.text.text)
+    -- Each player's game updates the roster at its own time, so the first
+    -- addon that sees it tells the others (S at the end: seen in the roster).
+    flush()
+    sent = achSent()
+    check("...and a moment later the other addons are told, so they show it now and not when their own game updates the roster",
+        #sent == 1 and sent[1] == "M\tname:annaberg\t" .. SERVER_NOW .. "\tL\t40\tAnna Berg\tPALADIN\t\t\tS" and annaEntry.time == SERVER_NOW, all(sent))
     click(banner.close)
     ROSTER[4][4] = 31                       -- Cedric is offline
     fire("GUILD_ROSTER_UPDATE")
     flush()
     check("someone offline who passed one goes into the list, but gets no banner (it happened while you were away)",
         not banner:IsShown() and achDB().feed["name:cedric:L30"] ~= nil and achDB().feed["name:cedric:L20"] == nil)
+    flush()
+    check("...and that is not told to the others", #achSent() == 0)
     table.insert(ROSTER, { "Nyfrelst-Stormrage", "Initiate", 4, 60, "Mage", "Orgrimmar", "", "", true, 0, "MAGE", guid = "Player-1-Nyfrelst" })
     fire("GUILD_ROSTER_UPDATE")
     flush()
@@ -11153,6 +11161,43 @@ end)()
     ns.PrintDebug()
     check("/dw debug tells about milestones, sound and banner", has("[prestasjoner]") and has("guild-prestasjoner: 3 av 15") and has("utfordringer: 3 i 2 kategorier | fullført av deg: 1, 1 poeng") and has("kit 12891"), chatText())
     clearChat()
+
+    -- A milestone seen in the roster, told between the addons. Borin's addon
+    -- saw Anna reach 50 before this game updated its roster (she is 41 in it).
+    achSent()
+    ach("M\tname:annaberg\t" .. SERVER_NOW .. "\tL\t50\tAnna Berg\tPALADIN\t\t\tS", "Borin-Stormrage")
+    local toldEntry = achDB().feed["name:annaberg:L50"]
+    check("a milestone another addon saw in the roster gives the banner at once, before your own game has updated the roster; the line counts as seen in the roster",
+        banner:IsShown() and banner.text.text == "|cfff58cbaAnna Berg|r nådde " .. GOLD .. "level 50|r!"
+        and toldEntry ~= nil and toldEntry.time == SERVER_NOW and toldEntry.exact == false, banner.text.text)
+    click(banner.close)
+    anna[4] = 50
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    flush()
+    check("...and when your own roster catches up, there is no second banner, and you do not tell it again", not banner:IsShown() and #achSent() == 0)
+    -- You see one first, but another addon tells it before you do.
+    anna[4] = 60
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    check("(Anna passes 60 in your roster: the banner)", banner:IsShown() and banner.text.text:find("level 60", 1, true) ~= nil, banner.text.text)
+    ach("M\tname:annaberg\t" .. SERVER_NOW .. "\tL\t60\tAnna Berg\tPALADIN\t\t\tS", "Altine-Stormrage")
+    click(banner.close)
+    flush()
+    flush()
+    check("if another addon tells it before you do, you say nothing, and there is still only the one banner", not banner:IsShown() and #achSent() == 0)
+    ach("M\tPlayer-1-Dagny\t" .. SERVER_NOW .. "\tP\t300\tDagny\tPRIEST\t171\tAlchemy\tS", "Borin-Stormrage")
+    ach("M\tPlayer-1-Tester\t" .. SERVER_NOW .. "\tL\t50\tTester\tPALADIN\t\t\tS", "Borin-Stormrage")
+    flush()
+    check("only a level can be told that way, and never your own (your own addon tells those)",
+        not banner:IsShown() and achDB().feed["Player-1-Dagny:P171"] == nil and achDB().feed["Player-1-Tester:L50"] == nil)
+    ach("M\tname:annaberg\t" .. (SERVER_NOW - 30) .. "\tL\t50\tAnna Berg\tPALADIN\t\t", "Anna Berg-Stormrage")
+    flush()
+    check("if the member's own addon tells it after all, the line gets the time from that, with no second banner",
+        not banner:IsShown() and toldEntry.exact == true and toldEntry.time == SERVER_NOW - 30)
+    achDB().feed["name:annaberg:L50"], achDB().feed["name:annaberg:L60"] = nil, nil
+    anna[4] = 41
+    achDB().levels["name:annaberg"] = 41
 
     -- Put things back for the sections after this one.
     C_Traits = savedTraits
@@ -23378,6 +23423,13 @@ end)()
         check("community modules: ...the button only closes it: nothing is posted in the real guild's chat, and no error is said",
             not banner:IsShown() and #guildChat == linesBefore and milestone ~= nil and milestone.gratz == nil and #chat == 0, chatText())
         flush()
+        local toldOn
+        for _, m in ipairs(wire) do
+            if m.prefix == "DragonworldAch" and m.message:find("^M\tPlayer%-1%-Komnull\t%d+\tL\t40\tKomnull\tHUNTER\t\t\tS$") then toldOn = m.chatType end
+        end
+        check("community modules: ...and the other addons in the community are told what was seen in the member list, on the community's channel",
+            toldOn == "CHANNEL", tostring(toldOn))
+        sentBy("DragonworldAch")
         ns.OpenModule("achievements")
         local achPanel = DragonworldAchievementsScroll.parent
         if not achPanel.feedChip.selected then click(achPanel.feedChip) end
