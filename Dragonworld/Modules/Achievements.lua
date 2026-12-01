@@ -81,8 +81,14 @@
 -- F about a kill in the last 15 minutes must come from one of the names; an
 -- older one is a catch-up answer to R, sent by anyone who has it.
 --
--- The guild achievements are calculated from the roster (all members) and
--- from professions shared by those who have the addon (the Roster tab).
+-- The guild achievements are calculated from the roster (all members), from
+-- professions shared by those who have the addon (the Roster tab), and, for
+-- the ones about roleplay, from the RP pages the members have shared
+-- (Profile.lua, DW.RPStats): how many have one, how many have written a
+-- story, couples who have confirmed each other as spouse, their children,
+-- the largest family tree, and how many are in character at once. A wedding
+-- (two members who confirm each other as spouse) also gets a banner of its
+-- own: see CheckWeddings.
 -- They are not sent; each addon calculates them itself. If one is completed
 -- while you are online, and it happened just now (a milestone, a new member),
 -- the banner appears. Anything already completed the first time the addon
@@ -1058,6 +1064,7 @@ end
 local function GuildStats()
     local members = DW.ReadGuildRoster()
     local stats = { members = #members, at60 = 0, at40 = 0, masters = {}, challenges = 0 }
+    stats.rp = DW.RPStats and DW.RPStats() or {}
 
     local function AddMaster(line, name)
         if not line or Text(name) == "" then
@@ -1186,7 +1193,33 @@ end
 AddLegacy("legacy_25", "ACH_G_LEGACY25", 25)
 AddLegacy("legacy_100", "ACH_G_LEGACY100", 100)
 
+-- Roleplay: what the guild has made of the RP page. field is the number in
+-- DW.RPStats() that counts toward the goal.
+local function AddRoleplay(id, name, description, field, goal, icon)
+    GUILD[#GUILD + 1] = {
+        id = id, name = name, goal = goal, icon = icon, roleplay = true,
+        value = function(stats) return stats.rp[field] or 0 end,
+        Describe = function() return L[description]:format(goal) end,
+    }
+end
+AddRoleplay("rp_cast", "ACH_G_RP_CAST", "ACH_G_RP_CAST_D", "pages", 5, "Interface\\Icons\\INV_Misc_Book_09")
+AddRoleplay("rp_tales", "ACH_G_RP_TALES", "ACH_G_RP_TALES_D", "stories", 3, "Interface\\Icons\\INV_Misc_Book_11")
+AddRoleplay("rp_wed", "ACH_G_RP_WED", "ACH_G_RP_WED_D", "marriages", 1, "Interface\\Icons\\INV_Jewelry_Ring_03")
+AddRoleplay("rp_child", "ACH_G_RP_CHILD", "ACH_G_RP_CHILD_D", "families", 1, "Interface\\Icons\\INV_Misc_Gift_01")
+AddRoleplay("rp_tree", "ACH_G_RP_TREE", "ACH_G_RP_TREE_D", "tree", 8, "Interface\\Icons\\INV_Scroll_03")
+AddRoleplay("rp_night", "ACH_G_RP_NIGHT", "ACH_G_RP_NIGHT_D", "inCharacter", 5, "Interface\\Icons\\INV_Drink_03")
+-- ...and the same goals further on, for a guild where many take part.
+AddRoleplay("rp_cast_10", "ACH_G_RP_CAST10", "ACH_G_RP_CAST_D", "pages", 10, "Interface\\Icons\\INV_Misc_Book_09")
+AddRoleplay("rp_cast_25", "ACH_G_RP_CAST25", "ACH_G_RP_CAST_D", "pages", 25, "Interface\\Icons\\INV_Misc_Book_09")
+AddRoleplay("rp_tales_10", "ACH_G_RP_TALES10", "ACH_G_RP_TALES_D", "stories", 10, "Interface\\Icons\\INV_Misc_Book_11")
+AddRoleplay("rp_wed_5", "ACH_G_RP_WED5", "ACH_G_RP_WEDS_D", "marriages", 5, "Interface\\Icons\\INV_Jewelry_Ring_03")
+AddRoleplay("rp_wed_10", "ACH_G_RP_WED10", "ACH_G_RP_WEDS_D", "marriages", 10, "Interface\\Icons\\INV_Jewelry_Ring_03")
+AddRoleplay("rp_child_5", "ACH_G_RP_CHILD5", "ACH_G_RP_CHILDREN_D", "families", 5, "Interface\\Icons\\INV_Misc_Gift_01")
+AddRoleplay("rp_child_10", "ACH_G_RP_CHILD10", "ACH_G_RP_CHILDREN_D", "families", 10, "Interface\\Icons\\INV_Misc_Gift_01")
+AddRoleplay("rp_night_10", "ACH_G_RP_NIGHT10", "ACH_G_RP_NIGHT_D", "inCharacter", 10, "Interface\\Icons\\INV_Drink_03")
+
 local liveUntil = 0 -- GetTime() until when a completed guild achievement gives a banner
+local rpLiveUntil = 0 -- the same for the ones about roleplay: they are reached when an RP page changes
 
 -- Checks whether any guild achievements have been reached. What is reached the
 -- first time the addon looks counts as reached "before the addon". Otherwise
@@ -1199,8 +1232,8 @@ local function Evaluate()
     if stats.members == 0 then
         return -- the roster is not loaded yet
     end
-    local live = GetTime() <= liveUntil
     for _, achievement in ipairs(GUILD) do
+        local live = GetTime() <= (achievement.roleplay and rpLiveUntil or liveUntil)
         if not db.guild[achievement.id] and achievement.value(stats) >= achievement.goal then
             if not db.guildInit then
                 db.guild[achievement.id] = { before = true }
@@ -3037,6 +3070,112 @@ QueueRefresh = function()
     end)
 end
 
+-- An RP page has changed (Profile.lua): one of the guild achievements about
+-- roleplay may be reached. It happened just now, unless the addon has only
+-- just started: then it is the pages of those who were online coming in,
+-- with changes made while you were away.
+local loadedAt = GetTime()
+local rpQueued = false
+
+-- A wedding: two members have confirmed each other as spouse (Profile.lua,
+-- DW.RPCouples). Every addon sees it by itself when the second of the two
+-- trees arrives, so nothing is sent: everyone online gets the banner at the
+-- same moment, with a button that congratulates in guild chat. The couples
+-- are remembered (db.weddings), so each wedding is announced once; a couple
+-- that parts is forgotten, and may marry again. The tune is the addon's own
+-- sound file (Media\wedding.mp3: the opening of the Bridal Chorus from
+-- Wagner's Lohengrin, made by tools\make_wedding_tune.js); should the game
+-- not play it, the fanfare.
+local WEDDING_TUNE = "Interface\\AddOns\\Dragonworld\\Media\\wedding.mp3"
+local WEDDING_ICON = "Interface\\Icons\\INV_Jewelry_Ring_03"
+
+local function PlayWeddingTune()
+    if db.sound == false then
+        return
+    end
+    local played = false
+    if type(PlaySoundFile) == "function" then
+        local ok, will = pcall(PlaySoundFile, WEDDING_TUNE, "Master")
+        played = ok and will and true or false
+    end
+    if not played and type(PlaySound) == "function" then
+        pcall(PlaySound, FanfareKit())
+    end
+end
+
+local function CheckWeddings(live)
+    if type(db.weddings) ~= "table" then
+        db.weddings = {}
+    end
+    local first = not db.weddingsInit
+    local now = {}
+    for _, couple in ipairs(DW.RPCouples and DW.RPCouples() or {}) do
+        now[couple.key] = true
+        if not db.weddings[couple.key] then
+            db.weddings[couple.key] = Now()
+            if live and not first then
+                local one, other = couple.one.name, couple.other.name
+                DW.ShowBanner({
+                    key = "wedding:" .. couple.key,
+                    title = function() return L.ACH_WEDDING_TITLE end,
+                    text = function() return L.ACH_WEDDING_TEXT:format(Gold(one), Gold(other)) end,
+                    button = function() return L.ACH_GRATZ end,
+                    buttonActive = function() return not DW.IsCommunity() end,
+                    onClick = function() SendGuildChat(L.ACH_WEDDING_CHAT:format(one, other)) end,
+                    icon = WEDDING_ICON,
+                    sound = false,
+                    onShow = PlayWeddingTune,
+                })
+            end
+        end
+    end
+    for key in pairs(db.weddings) do
+        if not now[key] then
+            db.weddings[key] = nil
+        end
+    end
+    db.weddingsInit = true
+end
+
+-- An example of the wedding banner ("/dw achievements wedding"), with your
+-- own name and a made-up one, so you see and hear what it is like. Gratz!
+-- sends nothing.
+local function ShowWeddingSample()
+    local _, name = DW.CharacterKey()
+    DW.ShowBanner({
+        key = "wedding:sample",
+        title = function() return L.ACH_WEDDING_TITLE end,
+        text = function() return L.ACH_WEDDING_TEXT:format(Gold(name or DW.TITLE), Gold("Brunhild")) end,
+        button = function() return L.ACH_GRATZ end,
+        icon = WEDDING_ICON,
+        sound = false,
+        onShow = PlayWeddingTune,
+        always = true,
+    })
+end
+
+if DW.OnRPChanged then
+    DW.OnRPChanged(function()
+        if rpQueued or not (C_Timer and C_Timer.After) then
+            return
+        end
+        rpQueued = true
+        C_Timer.After(2, function()
+            rpQueued = false
+            if not DW.CanUseModule(MODULE_ID) or not DW.IsMember() then
+                return
+            end
+            local live = GetTime() - loadedAt > 60
+            if live then
+                rpLiveUntil = GetTime() + LIVE_WINDOW
+            end
+            CheckWeddings(live)
+            Evaluate()
+            QueueRefresh()
+        end)
+    end)
+end
+
 -- An example of the banner, with your own name, so you see what it looks like.
 local function ShowSample()
     local _, name = DW.CharacterKey()
@@ -3441,6 +3580,7 @@ end)
 -- Module -------------------------------------------------------------------------
 
 local SAMPLE_WORDS = { test = true, eksempel = true, voorbeeld = true, example = true }
+local WEDDING_WORDS = { wedding = true, bryllup = true, bruiloft = true, hochzeit = true, mariage = true }
 local WELCOME_WORDS = { welcome = true, velkommen = true, welkom = true, willkommen = true, ["välkommen"] = true, bienvenue = true }
 
 DW.RegisterModule({
@@ -3503,6 +3643,8 @@ DW.RegisterModule({
         local word = (message or ""):lower()
         if WELCOME_WORDS[word] then
             ShowWelcomeSample()
+        elseif WEDDING_WORDS[word] then
+            ShowWeddingSample()
         elseif Firsts.WORDS[word] then
             Firsts.ShowSample()
         elseif SAMPLE_WORDS[word] then

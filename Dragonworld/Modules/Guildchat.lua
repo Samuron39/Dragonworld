@@ -15,10 +15,25 @@
 --              opened in its own small window that can be moved and resized
 --              (Hviskevinduer, the whisper windows).
 --              The last 50 conversations with up to 200 messages each are kept.
+--              The list shows seven at a time, with buttons to the next and
+--              the previous seven: the newest first, or, when the player
+--              chooses that, the most used (after those with unread
+--              whispers, so a new one is not lost far down). A box above
+--              the list finds a conversation by the name of the one you
+--              talked with.
 --   Logg (log): the game's guild log: who has been invited, joined, left, been
 --              kicked out, promoted or demoted, and how long ago. The game
 --              sends the log when asked (QueryGuildEventLog), and announces
 --              with GUILD_EVENT_LOG_UPDATE.
+--
+-- Read aloud (Roleplay.lua, "Chat read aloud"): the Chat view has a button
+-- that makes the game read new lines aloud as they come, also while the
+-- window is closed: each character with its own voice, and never your own
+-- lines. It is off until the player turns it on, and the choice is the
+-- player's own, for the whole account. The whispers have theirs per person:
+-- a button that reads what the person wrote last, a voice the player can
+-- save for that person, and a box that makes that person's whispers be read
+-- the moment they arrive.
 --
 -- Chat and whispers are kept only on this PC (in SavedVariables), and are
 -- never shared with anyone. Only what arrived while the addon was on is
@@ -70,14 +85,25 @@ local ROW_HEIGHT = 40
 --                over Battle.net; name is then the part before the "#",
 --       last   = the time of the last message, unread = number of unread,
 --       messages = { { t, out = true if you sent it, me = your name, text }, ... },
+--       guid   = the game's ID for the character, when a whisper came with one,
+--       voice  = the voice you have saved for this person ("ML", ...; Roleplay.lua),
+--       speak  = true when this person's whispers are read aloud as they arrive,
 --   }   (key = the name without realm and spaces, lowercase; "bn:" and the
 --        BattleTag in lowercase for a Battle.net friend)
 --   db.popouts[key] = { point, relativePoint, x, y, w, h, open = true } for own whisper windows
-local db = { messages = {}, whispers = {}, popouts = {} }
+--   db.speak = { chat = true } when the chat is read aloud (the account's too)
+--   db.own   = the account's table itself (DragonworldDB.chat), for the single
+--              choices in it: sort = "used" when the list has the most used
+--              conversations first (otherwise the newest)
+local db = { messages = {}, whispers = {}, popouts = {}, speak = {}, own = {} }
 
 local panel
 local chosenView = "chat" -- the view the player chose: "chat", "whisper" or "log" (what shows: View below)
 local selectedKey    -- the conversation shown under Hvisking
+local PAGE_ROWS = 7        -- conversations in the list at a time
+local whisperFilter = ""   -- what is typed in the search box, in lower case
+local whisperPage = 1      -- which seven are shown
+local pagedFor             -- the conversation the page was last turned to (see RefreshWhispers)
 local popouts = {}   -- [key] = a separate window with the conversation (see Hviskevinduer)
 local UpdatePopout, ClosePopout
 
@@ -125,6 +151,18 @@ end
 
 local function ShortName(name)
     return name:match("^([^-]+)") or name
+end
+
+-- Who asked for a reading (Roleplay.lua): the chat that is read as it comes,
+-- the whispers that are, and the button that reads a conversation.
+local SPEAK_OWNER = { chat = "guildchat.chat", whisper = "guildchat.whisper", read = "guildchat.read" }
+
+-- Reads a new line of the chat aloud, when the player has turned that on.
+-- guid: the game's ID for the one who wrote it, when the game gave one.
+local function Narrate(view, name, guid, text)
+    if db.speak[view] and DW.SpeakChat then
+        DW.SpeakChat(SPEAK_OWNER[view], name, guid, text)
+    end
 end
 
 -- A member's class, from the member list (re-read at most every 30 seconds).
@@ -585,6 +623,10 @@ local function OnClubEvent(event, clubId, streamId, messageId)
         local ok, info = pcall(C_Club.GetMessageInfo, clubId, streamId, messageId)
         if ok and TakeClubLines({ info }) then
             ClubChatChanged()
+            local line = event == "CLUB_MESSAGE_ADDED" and ClubLine(info)
+            if line and not line.gone and not line.own then
+                Narrate("chat", line.from, Plain(info.author.guid), line.text)
+            end
         end
     elseif event == "CLUB_STREAM_SUBSCRIBED" then
         -- The watch is on now: a request for history made before that may
@@ -664,6 +706,33 @@ local function SortedConversations()
     return list
 end
 
+-- The conversations as the list shows them: those whose name has what is
+-- typed in the search box, the newest first. When the player has chosen the
+-- most used, the ones with the most whispers come first instead, after
+-- those with unread whispers.
+local function ListedConversations()
+    local list = {}
+    for _, entry in ipairs(SortedConversations()) do
+        if whisperFilter == "" or NameOf(entry.conversation):lower():find(whisperFilter, 1, true) then
+            entry.order = #list + 1 -- the newest first
+            list[#list + 1] = entry
+        end
+    end
+    if db.own.sort == "used" then
+        table.sort(list, function(a, b)
+            local unreadA, unreadB = (a.conversation.unread or 0) > 0, (b.conversation.unread or 0) > 0
+            if unreadA ~= unreadB then
+                return unreadA
+            end
+            if #a.conversation.messages ~= #b.conversation.messages then
+                return #a.conversation.messages > #b.conversation.messages
+            end
+            return a.order < b.order
+        end)
+    end
+    return list
+end
+
 local function UnreadTotal()
     local total = 0
     for _, conversation in pairs(db.whispers) do
@@ -683,11 +752,12 @@ local function IsShowing(key)
 end
 
 -- Stores a whisper, incoming (out = false) or outgoing (out = true). tag: the
--- friend's BattleTag when it came over Battle.net.
-local function AddWhisper(name, text, out, tag)
+-- friend's BattleTag when it came over Battle.net. guid: the game's ID for
+-- the other character, when the game gave one. Returns the conversation's key.
+local function AddWhisper(name, text, out, tag, guid)
     local key = tag and (BN_PREFIX .. tag:lower()) or DW.NameKey(name)
     if key == "" then
-        return
+        return nil
     end
     if DW.QueueAlertRefresh then
         DW.QueueAlertRefresh()
@@ -701,6 +771,7 @@ local function AddWhisper(name, text, out, tag)
     local now = time()
     conversation.name = name
     conversation.bn = tag
+    conversation.guid = guid or conversation.guid
     conversation.last = now
     conversation.messages[#conversation.messages + 1] = {
         t = now, at = DW.AlertNow and DW.AlertNow() or now, out = out or nil, me = out and me or nil, text = text,
@@ -730,6 +801,73 @@ local function AddWhisper(name, text, out, tag)
             panel.views.whisper.label:SetText(WhisperChipText())
         end
     end
+    return key
+end
+
+-- Read aloud, per person. A whisper that just came is read when the player
+-- has ticked that for the one who wrote it, with the voice the player saved
+-- for that person, or else the character's own (Roleplay.lua).
+local function SpeakWhisper(key, text)
+    local conversation = key and db.whispers[key]
+    if conversation and conversation.speak and DW.SpeakChat then
+        DW.SpeakChat(SPEAK_OWNER.whisper, conversation.name, conversation.guid, text, conversation.voice)
+    end
+end
+
+-- The button: reads what the selected person wrote last (their lines since
+-- your own last one, at most five), or stops that reading.
+local function ReadSelected()
+    local conversation = selectedKey and db.whispers[selectedKey]
+    if not (conversation and DW.ReadChat) then
+        return
+    end
+    if DW.IsSpeaking(SPEAK_OWNER.read) then
+        DW.StopSpeaking(SPEAK_OWNER.read)
+        return
+    end
+    local lines, index = {}, #conversation.messages
+    while index >= 1 and conversation.messages[index].out do
+        index = index - 1
+    end
+    while index >= 1 and not conversation.messages[index].out and #lines < 5 do
+        table.insert(lines, 1, conversation.messages[index].text)
+        index = index - 1
+    end
+    DW.ReadChat(SPEAK_OWNER.read, conversation.name, conversation.guid, lines, conversation.voice)
+end
+
+-- The voice the player saves for the selected person: a menu with
+-- "Automatic" (the character's own) and the six voices of the RP page.
+local function ChooseVoice(owner)
+    local conversation = selectedKey and db.whispers[selectedKey]
+    if not conversation then
+        return
+    end
+    local function IsSelected(voice)
+        return (conversation.voice or "") == voice
+    end
+    local function Select(voice)
+        conversation.voice = voice ~= "" and voice or nil
+        RefreshWhispers()
+    end
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            root:CreateTitle(L.RP_VOICE)
+            root:CreateRadio(L.GC_VOICE_AUTO, IsSelected, Select, "")
+            for _, voice in ipairs(DW.VOICES) do
+                root:CreateRadio(DW.VoiceName(voice), IsSelected, Select, voice)
+            end
+        end)
+        return
+    end
+    -- Without a menu: the next voice in the list, and back to automatic.
+    local nextVoice = DW.VOICES[1]
+    for index, voice in ipairs(DW.VOICES) do
+        if conversation.voice == voice then
+            nextVoice = DW.VOICES[index + 1] or ""
+        end
+    end
+    Select(nextVoice)
 end
 
 -- One line in a conversation: [21.11 20:15] [Name]: text. A character's name
@@ -802,24 +940,60 @@ RefreshWhispers = function()
         selected.unread = 0 -- is shown now, so it is read
     end
 
+    -- The list: seven at a time, of those the search box lets through.
     local today = date("%d.%m.%Y", time())
-    for index, entry in ipairs(list) do
-        local row = GetRow(index)
-        local conversation = entry.conversation
-        row.key = entry.key
-        local unread = conversation.unread or 0
-        row.label:SetText((unread > 0 and ("|cffffd100(" .. unread .. ")|r ") or "") .. NameOf(conversation))
-        local lastMessage = conversation.messages[#conversation.messages]
-        local when = date("%d.%m.%Y", conversation.last) == today and date("%H:%M", conversation.last) or date("%d.%m", conversation.last)
-        local preview = lastMessage and ((lastMessage.out and L.GC_YOU or "") .. lastMessage.text) or ""
-        row.sub:SetText(when .. "  " .. preview)
-        row:SetSelected(entry.key == selectedKey)
-        row:Show()
+    local shown = ListedConversations()
+    -- Another conversation was opened (from a flashing button, say): turn to
+    -- the page it is on. The player's own paging is left alone.
+    if selectedKey ~= pagedFor then
+        pagedFor = selectedKey
+        for index, entry in ipairs(shown) do
+            if entry.key == selectedKey then
+                whisperPage = math.ceil(index / PAGE_ROWS)
+            end
+        end
     end
-    for index = #list + 1, #panel.whisperRows do
+    local pages = math.max(1, math.ceil(#shown / PAGE_ROWS))
+    whisperPage = math.max(1, math.min(whisperPage, pages))
+    local first = (whisperPage - 1) * PAGE_ROWS
+    for index = 1, PAGE_ROWS do
+        local entry = shown[first + index]
+        if entry then
+            local row = GetRow(index)
+            local conversation = entry.conversation
+            row.key = entry.key
+            local unread = conversation.unread or 0
+            row.label:SetText((unread > 0 and ("|cffffd100(" .. unread .. ")|r ") or "") .. NameOf(conversation))
+            local lastMessage = conversation.messages[#conversation.messages]
+            local when = date("%d.%m.%Y", conversation.last) == today and date("%H:%M", conversation.last) or date("%d.%m", conversation.last)
+            local preview = lastMessage and ((lastMessage.out and L.GC_YOU or "") .. lastMessage.text) or ""
+            row.sub:SetText(when .. "  " .. preview)
+            row:SetSelected(entry.key == selectedKey)
+            row:Show()
+        elseif panel.whisperRows[index] then
+            panel.whisperRows[index]:Hide()
+        end
+    end
+    for index = PAGE_ROWS + 1, #panel.whisperRows do
         panel.whisperRows[index]:Hide()
     end
-    panel.whisperContent:SetHeight(math.max(1, #list * ROW_HEIGHT))
+    panel.whisperContent:SetHeight(PAGE_ROWS * ROW_HEIGHT)
+    -- Which seven, and the buttons to the others, when there are more.
+    panel.whisperPrev:SetShown(pages > 1)
+    panel.whisperNext:SetShown(pages > 1)
+    panel.whisperPageText:SetShown(pages > 1)
+    if pages > 1 then
+        panel.whisperPageText:SetText(L.GC_PAGE:format(first + 1, math.min(first + PAGE_ROWS, #shown), #shown))
+        panel.whisperPrev:SetDimmed(whisperPage <= 1)
+        panel.whisperNext:SetDimmed(whisperPage >= pages)
+    end
+    panel.whisperNone:SetText(L.GC_SEARCH_NONE)
+    panel.whisperNone:SetShown(#shown == 0 and whisperFilter ~= "")
+    panel.whisperSearch.hint:SetText(L.GC_SEARCH)
+    panel.whisperSort.new.label:SetText(L.GC_SORT_NEW)
+    panel.whisperSort.used.label:SetText(L.GC_SORT_USED)
+    panel.whisperSort.new:SetSelected(db.own.sort ~= "used")
+    panel.whisperSort.used:SetSelected(db.own.sort == "used")
 
     local frame = panel.whisperChat
     frame:Clear()
@@ -829,6 +1003,18 @@ RefreshWhispers = function()
     panel.whisperPopout:SetShown(selected ~= nil)
     panel.whisperInput:SetShown(selected ~= nil)
     panel.whisperInput.button:SetShown(selected ~= nil)
+    -- Read aloud: only on a computer that has voices.
+    local canSpeak = selected ~= nil and DW.CanSpeak ~= nil and DW.CanSpeak()
+    panel.whisperRead:SetShown(canSpeak)
+    panel.whisperVoice:SetShown(canSpeak)
+    panel.whisperAuto:SetShown(canSpeak)
+    panel.whisperAuto.label:SetShown(canSpeak)
+    if canSpeak then
+        panel.whisperRead.label:SetText(DW.IsSpeaking(SPEAK_OWNER.read) and L.RP_STOP or L.GC_SPEAK)
+        panel.whisperVoice.label:SetText(L.GC_VOICE:format(DW.VoiceName(selected.voice) or L.GC_VOICE_AUTO))
+        panel.whisperAuto.label:SetText(L.GC_SPEAK_AUTO)
+        panel.whisperAuto:SetChecked(selected.speak == true)
+    end
     if selected then
         ShowConversation(frame, selected)
     else
@@ -1137,11 +1323,24 @@ local function RefreshPanel()
     panel.whisperDelete.label:SetText(L.GC_DELETE_CONVERSATION)
     panel.whisperPopout.label:SetText(L.GC_POPOUT)
     panel.refresh.label:SetText(L.GC_REFRESH)
+    local canSpeak = DW.CanSpeak ~= nil and DW.CanSpeak()
+    panel.speak.chat.label:SetText(L.GC_SPEAK)
+    panel.speak.chat:SetSelected(canSpeak and db.speak.chat == true)
+    panel.speak.chat:SetDimmed(not canSpeak)
+    for _, chip in pairs(panel.voices) do
+        chip.label:SetText(L.GC_VOICES)
+    end
 
     -- Each view has its own parts; show only the selected one.
     for name, parts in pairs(panel.parts) do
         for _, part in ipairs(parts) do
             part:SetShown(current == name)
+        end
+    end
+    -- Which voices read: only on a computer that has any.
+    if not canSpeak then
+        for _, chip in pairs(panel.voices) do
+            chip:Hide()
         end
     end
     -- What is shown now has been seen (the flashing, Alerts.lua).
@@ -1202,10 +1401,16 @@ local function CreatePanel(parent)
     f.chatInput.button:SetPoint("BOTTOMRIGHT", -14, 12)
 
     -- Whisper: the conversations on the left, the selected one on the right.
+    -- Above the list a box that finds a conversation by name and two chips
+    -- that choose its order; under it the buttons to the next and the
+    -- previous seven. The list itself never scrolls: it shows one page.
     local scroll = CreateFrame("ScrollFrame", "DragonworldWhisperScroll", f, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 14, -48)
-    scroll:SetPoint("BOTTOMLEFT", 14, 14)
+    scroll:SetPoint("TOPLEFT", 14, -100)
+    scroll:SetPoint("BOTTOMLEFT", 14, 42)
     scroll:SetWidth(LIST_WIDTH)
+    if scroll.ScrollBar and scroll.ScrollBar.SetHideIfUnscrollable then
+        pcall(scroll.ScrollBar.SetHideIfUnscrollable, scroll.ScrollBar, true)
+    end
     f.whisperContent = CreateFrame("Frame", nil, scroll)
     f.whisperContent:SetSize(LIST_WIDTH, 1)
     scroll:SetScrollChild(f.whisperContent)
@@ -1244,8 +1449,138 @@ local function CreatePanel(parent)
         GameTooltip:Hide()
     end)
 
+    -- Read aloud, for the one you talk with: a button that reads what they
+    -- wrote last, the voice you have saved for them, and a box that makes
+    -- their whispers be read the moment they arrive.
+    -- (The texts by their names: the language can change while the panel lives.)
+    local function Tip(owner, title, text, more)
+        owner:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(L[title])
+            GameTooltip:AddLine(L[text], 1, 1, 1, true)
+            if more then
+                GameTooltip:AddLine(L[more], 0.75, 0.75, 0.75, true)
+            end
+            GameTooltip:Show()
+        end)
+        owner:HookScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+    end
+    local function Small(width)
+        local chip = DW.CreateChip(f, width, 22)
+        chip.label:SetFontObject("GameFontHighlightSmall")
+        chip.label:ClearAllPoints()
+        chip.label:SetPoint("LEFT", 4, 0)
+        chip.label:SetPoint("RIGHT", -4, 0)
+        chip.label:SetJustifyH("CENTER")
+        return chip
+    end
+    f.whisperRead = Small(80)
+    f.whisperRead:SetPoint("TOPLEFT", rightX, -98)
+    f.whisperRead:SetScript("OnClick", ReadSelected)
+    Tip(f.whisperRead, "GC_SPEAK", "GC_READ_TIP")
+    f.whisperVoice = Small(140)
+    f.whisperVoice:SetPoint("LEFT", f.whisperRead, "RIGHT", 6, 0)
+    f.whisperVoice:SetScript("OnClick", function(self)
+        ChooseVoice(self)
+    end)
+    Tip(f.whisperVoice, "RP_VOICE", "GC_VOICE_TIP")
+    f.whisperAuto = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    f.whisperAuto:SetSize(24, 24)
+    f.whisperAuto:SetPoint("LEFT", f.whisperVoice, "RIGHT", 6, 0)
+    f.whisperAuto:SetScript("OnClick", function(self)
+        local conversation = selectedKey and db.whispers[selectedKey]
+        if conversation then
+            conversation.speak = self:GetChecked() and true or nil
+            if not conversation.speak then
+                DW.StopSpeaking(SPEAK_OWNER.whisper)
+            end
+        end
+    end)
+    f.whisperAuto.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.whisperAuto.label:SetPoint("LEFT", f.whisperAuto, "RIGHT", 2, 0)
+    f.whisperAuto.label:SetPoint("RIGHT", -14, 0)
+    f.whisperAuto.label:SetJustifyH("LEFT")
+    f.whisperAuto.label:SetWordWrap(false)
+    Tip(f.whisperAuto, "GC_SPEAK_AUTO", "GC_SPEAK_AUTO_TIP")
+
+    -- The list's search box: what is typed is looked for in the names.
+    local searchHolder = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    searchHolder:SetPoint("TOPLEFT", 14, -46)
+    searchHolder:SetSize(LIST_WIDTH, 24)
+    searchHolder:SetBackdrop(DW.PANEL_BACKDROP)
+    searchHolder:SetBackdropColor(0, 0, 0, 0.6)
+    searchHolder:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
+    f.whisperSearch = CreateFrame("EditBox", nil, searchHolder)
+    f.whisperSearch:SetFontObject(ChatFontNormal or "ChatFontNormal")
+    f.whisperSearch:SetPoint("TOPLEFT", 8, -4)
+    f.whisperSearch:SetSize(LIST_WIDTH - 16, 16)
+    f.whisperSearch:SetAutoFocus(false)
+    f.whisperSearch:SetMaxLetters(30)
+    f.whisperSearch.holder = searchHolder
+    f.whisperSearch.hint = searchHolder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.whisperSearch.hint:SetPoint("LEFT", 8, 0)
+    f.whisperSearch:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+    f.whisperSearch:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+    end)
+    f.whisperSearch:HookScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        whisperFilter = text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+        whisperPage = 1
+        self.hint:SetShown(text == "")
+        RefreshWhispers()
+    end)
+    searchHolder:EnableMouse(true)
+    searchHolder:SetScript("OnMouseDown", function()
+        f.whisperSearch:SetFocus()
+    end)
+    -- The order: the newest first, or the most used.
+    f.whisperSort = {}
+    for _, sort in ipairs({ "new", "used" }) do
+        local chip = Small(sort == "new" and 70 or 106)
+        chip:SetSize(sort == "new" and 70 or 106, 20)
+        chip:SetPoint("TOPLEFT", sort == "new" and 14 or 88, -74)
+        chip:SetScript("OnClick", function()
+            db.own.sort = sort == "used" and "used" or nil
+            whisperPage = 1
+            RefreshWhispers()
+        end)
+        Tip(chip, sort == "used" and "GC_SORT_USED" or "GC_SORT_NEW", "GC_SORT_TIP")
+        f.whisperSort[sort] = chip
+    end
+    -- The next and the previous seven.
+    f.whisperPrev = Small(28)
+    f.whisperPrev:SetPoint("BOTTOMLEFT", 14, 14)
+    f.whisperPrev.label:SetText("<")
+    f.whisperPrev:SetScript("OnClick", function()
+        if whisperPage > 1 then
+            whisperPage = whisperPage - 1
+            RefreshWhispers()
+        end
+    end)
+    f.whisperNext = Small(28)
+    f.whisperNext:SetPoint("BOTTOMLEFT", 14 + LIST_WIDTH - 28, 14)
+    f.whisperNext.label:SetText(">")
+    f.whisperNext:SetScript("OnClick", function()
+        whisperPage = whisperPage + 1 -- RefreshWhispers keeps it within what there is
+        RefreshWhispers()
+    end)
+    f.whisperPageText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.whisperPageText:SetPoint("LEFT", f.whisperPrev, "RIGHT", 4, 0)
+    f.whisperPageText:SetPoint("RIGHT", f.whisperNext, "LEFT", -4, 0)
+    f.whisperPageText:SetJustifyH("CENTER")
+    f.whisperNone = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.whisperNone:SetPoint("TOPLEFT", 20, -108)
+    f.whisperNone:SetWidth(LIST_WIDTH - 12)
+    f.whisperNone:SetJustifyH("LEFT")
+
     f.whisperChat = CreateMessageFrame(f, MAX_WHISPERS + 20)
-    f.whisperChat:SetPoint("TOPLEFT", rightX, -100)
+    f.whisperChat:SetPoint("TOPLEFT", rightX, -126)
     f.whisperChat:SetPoint("BOTTOMRIGHT", -14, 46)
 
     f.whisperInput = CreateInput(f, function(text)
@@ -1266,9 +1601,92 @@ local function CreatePanel(parent)
     f.refresh.label:SetJustifyH("CENTER")
     f.refresh:SetScript("OnClick", RequestLog)
 
+    -- Read aloud: a button at the top right of the Chat view (where the Log
+    -- view has Refresh). Lit while it is on. The three view chips end 386
+    -- from the left and the pane is a little over 600 wide, so this one and
+    -- Voices beside it are narrow, with the text close to their edges.
+    local function Narrow(chip)
+        chip.label:ClearAllPoints()
+        chip.label:SetPoint("LEFT", 4, 0)
+        chip.label:SetPoint("RIGHT", -4, 0)
+        chip.label:SetJustifyH("CENTER")
+    end
+    f.speak = {}
+    for _, view in ipairs({ "chat" }) do
+        local chip = DW.CreateChip(f, 114, 26)
+        chip:SetPoint("TOPRIGHT", -14, -12)
+        Narrow(chip)
+        chip:SetScript("OnClick", function()
+            if not (DW.CanSpeak and DW.CanSpeak()) then
+                return
+            end
+            db.speak[view] = not db.speak[view] or nil
+            if not db.speak[view] then
+                DW.StopSpeaking(SPEAK_OWNER[view])
+            end
+            RefreshPanel()
+        end)
+        chip:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(L.GC_SPEAK)
+            if DW.CanSpeak and DW.CanSpeak() then
+                GameTooltip:AddLine(L.GC_SPEAK_CHAT_TIP, 1, 1, 1, true)
+            else
+                GameTooltip:AddLine(L.RP_NO_VOICES, 1, 1, 1, true)
+            end
+            GameTooltip:Show()
+        end)
+        chip:HookScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        f.speak[view] = chip
+    end
+
+    -- Voices: which of the computer's voices reads men, and which reads
+    -- women (Roleplay.lua). One button in the Chat view, beside Read aloud,
+    -- and one at the top right of the Whisper view; both open the same menu.
+    local function ChooseVoices(owner)
+        local names = DW.SpeechVoices and DW.SpeechVoices() or {}
+        if not (MenuUtil and MenuUtil.CreateContextMenu) or #names == 0 then
+            return
+        end
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            for index, gender in ipairs({ "M", "F" }) do
+                local function IsSelected(name)
+                    return (DW.GetSpeechVoice(gender) or "") == name
+                end
+                local function Select(name)
+                    DW.SetSpeechVoice(gender, name)
+                end
+                if index > 1 then
+                    root:CreateDivider()
+                end
+                root:CreateTitle(gender == "M" and L.GC_VOICES_MALE or L.GC_VOICES_FEMALE)
+                root:CreateRadio(L.GC_VOICE_AUTO, IsSelected, Select, "")
+                for _, name in ipairs(names) do
+                    root:CreateRadio(name, IsSelected, Select, name)
+                end
+            end
+        end)
+    end
+    f.voices = {}
+    for _, view in ipairs({ "chat", "whisper" }) do
+        -- In the Chat view it stands left of Read aloud, clear of the Log chip.
+        local chip = DW.CreateChip(f, view == "chat" and 80 or 100, 26)
+        chip:SetPoint("TOPRIGHT", view == "chat" and -134 or -14, -12)
+        Narrow(chip)
+        chip:SetScript("OnClick", function(self)
+            ChooseVoices(self)
+        end)
+        Tip(chip, "GC_VOICES", "GC_VOICES_TIP", "GC_VOICES_HOW") -- and how a language is added in Windows
+        f.voices[view] = chip
+    end
+
     f.parts = {
-        chat = { f.motd, f.chat, f.chatInput, f.chatInput.button },
-        whisper = { scroll, f.whisperName, f.whisperChat, f.whisperDelete, f.whisperPopout, f.whisperInput, f.whisperInput.button },
+        chat = { f.motd, f.chat, f.chatInput, f.chatInput.button, f.speak.chat, f.voices.chat },
+        whisper = { scroll, f.whisperName, f.whisperChat, f.whisperDelete, f.whisperPopout, f.whisperInput, f.whisperInput.button,
+            f.whisperRead, f.whisperVoice, f.whisperAuto, f.whisperAuto.label, f.voices.whisper,
+            searchHolder, f.whisperSort.new, f.whisperSort.used, f.whisperPrev, f.whisperNext, f.whisperPageText, f.whisperNone },
         log = { f.log, f.refresh },
     }
 
@@ -1295,16 +1713,22 @@ frame:SetScript("OnEvent", function(self, event, ...)
     if event == "CHAT_MSG_GUILD" then
         if text and name and not community then
             AddMessage({ t = time(), at = DW.AlertNow and DW.AlertNow() or time(), from = name, text = text })
+            if not DW.IsMe(name) then
+                Narrate("chat", name, Plain((select(12, ...))), text) -- the 12th value is the writer's GUID
+            end
         end
     elseif event == "CHAT_MSG_BN_WHISPER" or event == "CHAT_MSG_BN_WHISPER_INFORM" then
         -- Over Battle.net: the 13th value is the game's number for the friend.
         local tag = BattleTagOf((select(13, ...)))
         if text and tag then
-            AddWhisper(tag:match("^([^#]+)") or tag, text, event == "CHAT_MSG_BN_WHISPER_INFORM", tag)
+            local key = AddWhisper(tag:match("^([^#]+)") or tag, text, event == "CHAT_MSG_BN_WHISPER_INFORM", tag)
+            if event == "CHAT_MSG_BN_WHISPER" then
+                SpeakWhisper(key, text)
+            end
         end
     elseif event == "CHAT_MSG_WHISPER" then
         if text and name then
-            AddWhisper(name, text, false)
+            SpeakWhisper(AddWhisper(name, text, false, nil, Plain((select(12, ...)))), text) -- the 12th value is the writer's GUID
         end
     elseif event == "CHAT_MSG_WHISPER_INFORM" then
         if text and name then
@@ -1364,6 +1788,15 @@ end)
 DW.OnLanguageChanged(function()
     RefreshPanel()
 end)
+
+-- The button that reads a conversation says "Stop" while it does.
+if DW.OnSpeechChanged then
+    DW.OnSpeechChanged(function()
+        if panel and panel:IsVisible() and View() == "whisper" and panel.whisperRead:IsShown() then
+            panel.whisperRead.label:SetText(DW.IsSpeaking(SPEAK_OWNER.read) and L.RP_STOP or L.GC_SPEAK)
+        end
+    end)
+end
 
 DW.AddDebug("guildchat", function(add)
     local conversations = 0
@@ -1542,6 +1975,14 @@ DW.RegisterModule({
                             table.remove(conversation.messages, index)
                         end
                     end
+                    -- Read aloud: the saved voice, the box and the character's ID.
+                    if type(conversation.voice) ~= "string" or not conversation.voice:find("^[MF][LNH]$") then
+                        conversation.voice = nil
+                    end
+                    conversation.speak = conversation.speak == true or nil
+                    if type(conversation.guid) ~= "string" then
+                        conversation.guid = nil
+                    end
                 end
             end
         end
@@ -1557,6 +1998,14 @@ DW.RegisterModule({
         end
         if type(own.popouts) ~= "table" then
             own.popouts = {}
+        end
+        if type(own.speak) ~= "table" then
+            own.speak = {}
+        end
+        for view, on in pairs(own.speak) do
+            if view ~= "chat" or on ~= true then
+                own.speak[view] = nil
+            end
         end
         Clean(own.whispers)
         for key, popout in pairs(own.popouts) do
@@ -1600,7 +2049,10 @@ DW.RegisterModule({
         end
         saved.whispers, saved.popouts = nil, nil
 
-        db = { messages = saved.messages, whispers = own.whispers, popouts = own.popouts }
+        if own.sort ~= "used" then
+            own.sort = nil
+        end
+        db = { messages = saved.messages, whispers = own.whispers, popouts = own.popouts, speak = own.speak, own = own }
     end,
 
     CreatePanel = function(self, parent)

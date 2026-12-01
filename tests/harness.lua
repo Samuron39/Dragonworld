@@ -9449,7 +9449,7 @@ rsChip.scripts.OnClick(rsChip)
             return np == "TOPLEFT" and nx == 224 and ny == -50 and np2 == "RIGHT" and nx2 == -14
                 and dp == "TOPRIGHT" and dx == -14 and dy == -72 and dy <= ny - 20
                 and pp == "RIGHT" and prel == gc.whisperDelete and prelPoint == "LEFT"
-                and cp == "TOPLEFT" and cx == 224 and cy == -100 and cy <= dy - gc.whisperDelete:GetHeight()
+                and cp == "TOPLEFT" and cx == 224 and cy == -126 and cy <= dy - gc.whisperDelete:GetHeight() -- under the read-aloud row at -98
         end)())
     gc.whisperPopout:Fire("OnEnter")
     check("...which explains itself", GameTooltip.lines[2] == ns.strings.nb.GC_POPOUT_TIP)
@@ -10861,7 +10861,7 @@ end)()
         not state("lvl60_5").done and state("lvl60_5").value == 2 and state("lvl60_5").goal == 5, state("lvl60_5").value)
     check("Altine's Alchemy at 300 (shared in the roster) makes the guild's first master crafter, and counts towards the six crafts",
         state("prof_1").done ~= nil and state("prof_1").value == 1 and state("prof_craft").value == 1 and state("prof_craft").goal == 6
-        and state("size_25").value == #ROSTER and #ns.GuildAchievements() == 15)
+        and state("size_25").value == #ROSTER and #ns.GuildAchievements() == 29) -- 15, and fourteen about roleplay
 
     -- A guildmate reaches level 60.
     local t = SERVER_NOW
@@ -11068,7 +11068,7 @@ end)()
     end
     check("the tab shows the milestones, newest first, in the chosen language",
         panel:IsVisible() and panel.title.text == nb.ACH_PANEL_TITLE and panel.feedChip.selected and panel.feedChip.label.text == "Milepæler"
-        and panel.guildChip.label.text == "Guild-prestasjoner (3/15)" and feedRow("Player-1-Dagny:L50") ~= nil and not panel.empty:IsShown(), panel.guildChip.label.text)
+        and panel.guildChip.label.text == "Guild-prestasjoner (3/29)" and feedRow("Player-1-Dagny:L50") ~= nil and not panel.empty:IsShown(), panel.guildChip.label.text)
     local altineRow, borinRow, ownRow, dagnyRow = feedRow("Player-1-Altine:L60"), feedRow("Player-1-Borin:L60"), feedRow("Player-1-Tester:L40"), feedRow("Player-1-Dagny:L50")
     check("each line has an icon, who (in the class colour) and what, and when",
         altineRow.icon.texture == "Interface\\Icons\\Achievement_Level_60" and altineRow.text.text == "|cff40c7ebAltine|r nådde " .. GOLD .. "level 60|r"
@@ -11159,7 +11159,7 @@ end)()
 
     clearChat()
     ns.PrintDebug()
-    check("/dw debug tells about milestones, sound and banner", has("[prestasjoner]") and has("guild-prestasjoner: 3 av 15") and has("utfordringer: 3 i 2 kategorier | fullført av deg: 1, 1 poeng") and has("kit 12891"), chatText())
+    check("/dw debug tells about milestones, sound and banner", has("[prestasjoner]") and has("guild-prestasjoner: 3 av 29") and has("utfordringer: 3 i 2 kategorier | fullført av deg: 1, 1 poeng") and has("kit 12891"), chatText())
     clearChat()
 
     -- A milestone seen in the roster, told between the addons. Borin's addon
@@ -23153,13 +23153,25 @@ end)()
         fire("CLUB_MESSAGE_HISTORY_RECEIVED", 9002, 1, {}, {})
         check("community chat: the same history again adds nothing: a line is never kept twice", #kept == 3 and #shown() == 3)
 
-        -- A new line, while the view is open.
+        -- A new line, while the view is open. (With Read aloud on, it is read.)
+        local heard, realVoice = {}, C_VoiceChat
+        C_VoiceChat = {
+            GetTtsVoices = function() return { { voiceID = 0, name = "A voice" } } end,
+            SpeakText = function(voiceID, text) heard[#heard + 1] = text end,
+            StopSpeakingText = function() end,
+        }
+        DragonworldDB.chat.speak.chat = true
         CLUB_CHAT.lines[4] = line(4, "Altine Stormrage", "Da går vi")
         CLUB_CHAT.have = 4
         fire("CLUB_MESSAGE_ADDED", 9002, 1, CLUB_CHAT.lines[4].messageId)
         l = shown()
         check("community chat: a new line shows up at once, last",
             #kept == 4 and #l == 4 and l[4]:find("Da går vi", 1, true) ~= nil, table.concat(l, " / "))
+        check("community chat: with Read aloud on, a new line is read, with the first name of the one who wrote it",
+            #heard == 1 and heard[1] == "Altine: Da går vi", table.concat(heard, " / "))
+        ns.StopSpeaking()
+        DragonworldDB.chat.speak.chat = nil
+        C_VoiceChat = realVoice
         fire("CLUB_MESSAGE_ADDED", 9002, 5, CLUB_CHAT.lines[4].messageId)
         fire("CLUB_MESSAGE_ADDED", 9001, 1, CLUB_CHAT.lines[4].messageId)
         check("community chat: a line in another stream, or in another community, is not taken", #kept == 4)
@@ -24035,6 +24047,411 @@ end)()
     MACROS, CURSOR_MACRO = macros, cursor
 end)()
 
+-- ================== chat read aloud (Guildchat.lua, Roleplay.lua) ==================
+-- The Chat and the Whisper view each have a button that makes the game read
+-- new lines aloud as they come: each character with a voice of its own, the
+-- name first when the one who writes changes, and never your own lines.
+;(function()
+    local PF = "DragonworldPf"
+    local function click(button) button.scripts.OnClick(button) end
+    local function pfReceive(text, sender) fire("CHAT_MSG_ADDON", PF, text, "GUILD", sender) end
+    local function drain()
+        for prefix in pairs(prefixes) do sentNow(prefix) end
+    end
+    local function entry(name)
+        for _, m in ipairs(ROSTER) do if m[1] == name .. "-Stormrage" then return m end end
+    end
+    local function sheet(...)
+        local out = {}
+        for i = 1, select("#", ...) do
+            local value = select(i, ...)
+            out[i] = #value .. ":" .. value
+        end
+        return table.concat(out)
+    end
+    -- A line in guild chat, and a whisper to you: the 12th value is the writer's GUID.
+    local function guild(text, name, guid)
+        fire("CHAT_MSG_GUILD", text, name .. "-Stormrage", "Common", "", name, "", 0, 0, "", 7, 1234, guid)
+    end
+    local function whisper(text, name, guid)
+        fire("CHAT_MSG_WHISPER", text, name, "Common", "", name, "", 0, 0, "", 7, 1234, guid)
+    end
+
+    -- Keep what the rest of the tests expect.
+    local language = ns.GetLanguage()
+    ns.SetLanguage("en", true)
+    local E = ns.strings.en
+    local savedCharacter = character
+    local savedRoster, savedState = {}, {}
+    for i, m in ipairs(ROSTER) do savedRoster[i] = m; savedState[m] = { m[9], m.last } end
+    local savedVoice, savedSettings, savedWindows, savedEnum, savedInfo = C_VoiceChat, C_TTSSettings, IsWindowsClient, Enum.TtsVoiceType, GetPlayerInfoByGUID
+    character = { name = "Tester", realm = "Stormrage", class = "PALADIN" }
+    local altine = entry("Altine")
+    altine[9], altine.last = true, nil
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    flush()
+    drain()
+
+    local spoken, stopped = {}, 0
+    C_VoiceChat = {
+        GetTtsVoices = function()
+            return {
+                { voiceID = 0, name = "Microsoft David Desktop - English (United States)" },
+                { voiceID = 1, name = "Microsoft Zira Desktop - English (United States)" },
+            }
+        end,
+        SpeakText = function(voiceID, text) spoken[#spoken + 1] = { voice = voiceID, text = text } end,
+        StopSpeakingText = function() stopped = stopped + 1 end,
+    }
+    Enum.TtsVoiceType = { Standard = 0, Alternate = 1 }
+    C_TTSSettings = { GetVoiceOptionID = function(kind) return kind end, GetSpeechRate = function() return 0 end, GetSpeechVolume = function() return 100 end }
+    IsWindowsClient = function() return true end
+    -- What the game knows of a character from its GUID: class, race and sex (2 a man, 3 a woman).
+    local people = { ["Player-1-Borin"] = { "Dwarf", 2 }, ["Player-1-Dagny"] = { "NightElf", 3 }, ["Player-9-Quill"] = { "Gnome", 3 } }
+    GetPlayerInfoByGUID = function(guid)
+        local person = people[guid]
+        if person then
+            return "Class", "CLASS", person[1], person[1], person[2], "Name", ""
+        end
+    end
+    local function last() return spoken[#spoken] end
+    local utterance = 500
+    -- The game says the piece being read is done.
+    local function done()
+        utterance = utterance + 1
+        fire("VOICE_CHAT_TTS_PLAYBACK_STARTED", utterance)
+        fire("VOICE_CHAT_TTS_PLAYBACK_FINISHED", utterance)
+    end
+    local function low(text) return "<pitch absmiddle=\"-6\">" .. text .. "</pitch>" end
+    local function high(text) return "<pitch absmiddle=\"6\">" .. text .. "</pitch>" end
+
+    ns.OpenModule("guildchat")
+    local gc
+    for _, child in ipairs(win.content.children) do
+        if child.chat and child.log and child.views then gc = child end
+    end
+    click(gc.views.chat)
+    local chip = gc.speak.chat
+
+    -- 1. The button, off until the player turns it on.
+    check("read chat: the Chat view has a Read aloud button at the top right, off to begin with",
+        chip:IsShown() and chip.label.text == E.GC_SPEAK and not chip.selected and not chip.dimmed and gc.speak.whisper == nil
+        and select(1, chip:GetPoint()) == "TOPRIGHT" and select(4, chip:GetPoint()) == -14 and select(5, chip:GetPoint()) == -12
+        and (DragonworldDB.chat.speak or {}).chat == nil)
+    chip:Fire("OnEnter")
+    check("read chat: ...which says what it does", GameTooltip.lines[1] == E.GC_SPEAK and GameTooltip.lines[2] == E.GC_SPEAK_CHAT_TIP)
+    chip:Fire("OnLeave")
+    guild("Nobody hears this", "Borin", "Player-1-Borin")
+    check("read chat: while it is off, nothing is read", #spoken == 0 and not ns.IsSpeaking())
+    click(chip)
+    check("read chat: a click turns it on, lit, and the choice is kept for the account", chip.selected and DragonworldDB.chat.speak.chat == true)
+
+    -- 2. A voice for each character.
+    guild("Hello there", "Borin", "Player-1-Borin")
+    check("read chat: a new line is read with the writer's name first, in a voice after the character: a dwarf man is the man's voice, low",
+        #spoken == 1 and last().voice == 0 and last().text == low("Borin: Hello there") and ns.IsSpeaking("guildchat.chat"), last() and last().text)
+    guild("Second line", "Borin", "Player-1-Borin")
+    check("read chat: a line that comes while another is read waits for it", #spoken == 1)
+    done()
+    check("read chat: ...and the name is not said again when the same one goes on", #spoken == 2 and last().text == low("Second line"), last().text)
+    done()
+    check("read chat: when nothing waits, the reading is over", not ns.IsSpeaking() and #spoken == 2)
+
+    pfReceive("C\tPlayer-1-Altine\t" .. SERVER_NOW .. "\t1/1\t" .. sheet("I", "FH", "Altine the Wise", "", "", ""), "Altine-Stormrage")
+    guild("Hi |cffff0000all|r, see |Hitem:7::::::::60|h[Iron Sword]|h {star} https://example.com/x now", "Altine", "Player-1-Altine")
+    check("read chat: a member who chose a voice on the RP page is read with it, and the game's colour, link and icon codes and web addresses are left out",
+        #spoken == 3 and last().voice == 1 and last().text == high("Altine: Hi all, see [Iron Sword] now"), last().text)
+    done()
+    guild("Good evening", "Dagny", "Player-1-Dagny")
+    check("read chat: a night elf woman is the woman's voice at its normal pitch", last().voice == 1 and last().text == "Dagny: Good evening", last().text)
+    done()
+    guild("Hi", "Eira", "Player-1-Eira")
+    check("read chat: a character the game tells nothing about is read with the player's own standard voice", last().voice == 0 and last().text == "Eira: Hi", last().text)
+    done()
+    local before = #spoken
+    guild("My own line", "Tester", "Player-1-Tester")
+    guild("https://example.com", "Borin", "Player-1-Borin")
+    guild("{skull}", "Borin", "Player-1-Borin")
+    check("read chat: your own lines are not read, nor a line with nothing to say in it", #spoken == before and not ns.IsSpeaking())
+
+    -- 3. Chat that piles up: the oldest lines that wait go.
+    for i = 1, 20 do guild("m" .. i, "Borin", "Player-1-Borin") end
+    check("read chat: twenty lines at once: the first is read", #spoken == before + 1 and last().text == low("Borin: m1"), last().text)
+    done()
+    check("read chat: ...and of the rest only the twelve newest wait", last().text == low("m9"), last().text)
+    local count = 1
+    while ns.IsSpeaking() and count < 30 do
+        done()
+        count = count + 1
+    end
+    check("read chat: ...down to the last one", not ns.IsSpeaking() and last().text == low("m20") and #spoken == before + 13, #spoken - before .. " read")
+
+    -- 4. Beside a story that is read aloud.
+    before = #spoken
+    ns.Speak("A story.", "", "story")
+    guild("Wait for me", "Borin", "Player-1-Borin")
+    check("read chat: a line that comes while a story is read waits behind it", #spoken == before + 1 and last().text == "A story." and ns.IsSpeaking("story"))
+    done()
+    check("read chat: ...and is read when the story is done", #spoken == before + 2 and last().text == low("Wait for me") and ns.IsSpeaking("guildchat.chat") and not ns.IsSpeaking("story"))
+    local stops = stopped
+    ns.Speak("Another story.", "", "story")
+    check("read chat: asking for a story stops the chat that is being read", stopped == stops + 1 and last().text == "Another story." and ns.IsSpeaking("story"))
+    guild("Still here", "Borin", "Player-1-Borin")
+    stops = stopped
+    click(chip)
+    check("read chat: turning it off takes the waiting lines away and leaves the story alone",
+        not chip.selected and DragonworldDB.chat.speak.chat == nil and stopped == stops and ns.IsSpeaking("story"))
+    done()
+    check("read chat: ...so nothing follows the story", not ns.IsSpeaking() and last().text == "Another story.")
+    click(chip)
+    guild("Reading this", "Borin", "Player-1-Borin")
+    guild("And this", "Borin", "Player-1-Borin")
+    stops = stopped
+    click(chip)
+    check("read chat: turning it off while a line is read stops it at once", stopped == stops + 1 and not ns.IsSpeaking() and not chip.selected)
+    before = #spoken
+    guild("Not read", "Borin", "Player-1-Borin")
+    check("read chat: ...and nothing more is read", #spoken == before)
+
+    -- 5. The whispers: read aloud per person. (Only the 50 newest conversations are
+    -- kept, and the tests before have filled the list: it is put aside meanwhile.)
+    local savedWhispers = {}
+    for key, conversation in pairs(DragonworldDB.chat.whispers) do
+        savedWhispers[key] = conversation
+        DragonworldDB.chat.whispers[key] = nil
+    end
+    click(gc.views.whisper)
+    whisper("Psst", "Quill-Otherrealm", "Player-9-Quill")
+    for _, row in ipairs(gc.whisperRows) do
+        if row:IsShown() and row.key == "quill" then click(row) end
+    end
+    local quill = DragonworldDB.chat.whispers.quill
+    check("read chat: the conversation you look at has a Read aloud button, the voice it is read with and a box for reading at once",
+        gc.whisperRead:IsShown() and gc.whisperRead.label.text == E.GC_SPEAK and gc.whisperVoice:IsShown()
+        and gc.whisperVoice.label.text == E.GC_VOICE:format(E.GC_VOICE_AUTO) and gc.whisperAuto:IsShown() and not gc.whisperAuto:GetChecked()
+        and gc.whisperAuto.label.text == E.GC_SPEAK_AUTO and select(5, gc.whisperChat:GetPoint()) == -126 and select(5, gc.whisperRead:GetPoint()) == -98)
+    check("read chat: a whisper is not read by itself while the box is not ticked, and the character's ID is kept for later",
+        #spoken == before and quill ~= nil and quill.guid == "Player-9-Quill" and quill.speak == nil and quill.voice == nil)
+    gc.whisperRead:Fire("OnEnter")
+    check("read chat: the button says what it does", GameTooltip.lines[1] == E.GC_SPEAK and GameTooltip.lines[2] == E.GC_READ_TIP)
+    gc.whisperRead:Fire("OnLeave")
+    click(gc.whisperRead)
+    check("read chat: Read aloud reads what they wrote last, in their voice (a gnome woman: the woman's voice, high), and turns into Stop",
+        #spoken == before + 1 and last().voice == 1 and last().text == high("Psst") and ns.IsSpeaking("guildchat.read")
+        and gc.whisperRead.label.text == E.RP_STOP, last().text)
+    local stops = stopped
+    click(gc.whisperRead)
+    check("read chat: a second click stops it", stopped == stops + 1 and not ns.IsSpeaking() and gc.whisperRead.label.text == E.GC_SPEAK)
+    whisper("One", "Quill-Otherrealm", "Player-9-Quill")
+    whisper("Two", "Quill-Otherrealm", "Player-9-Quill")
+    fire("CHAT_MSG_WHISPER_INFORM", "My answer", "Quill-Otherrealm")
+    before = #spoken
+    click(gc.whisperRead)
+    done()
+    done()
+    check("read chat: after your own answer it still reads their lines before it, one at a time, and never what you wrote",
+        #spoken == before + 3 and spoken[before + 1].text == high("Psst") and spoken[before + 2].text == high("One") and last().text == high("Two"), last().text)
+    done()
+    check("read chat: ...and then it is done", not ns.IsSpeaking() and #spoken == before + 3)
+
+    -- A voice saved for the person.
+    lastMenu = nil
+    click(gc.whisperVoice)
+    check("read chat: a click on the voice opens a menu: automatic, and the six voices of the RP page",
+        lastMenu ~= nil and lastMenu.owner == gc.whisperVoice and lastMenu.titles[1] == E.RP_VOICE and #lastMenu.radios == 7
+        and lastMenu.radios[1].text == E.GC_VOICE_AUTO and lastMenu.radios[1].selected() and lastMenu.radios[2].text == "Man, low"
+        and lastMenu.radios[7].text == "Woman, high" and not lastMenu.radios[2].selected())
+    lastMenu.radios[2].click()
+    check("read chat: the voice you pick is saved on that person and shown on the button",
+        quill.voice == "ML" and gc.whisperVoice.label.text == E.GC_VOICE:format("Man, low") and lastMenu.radios[2].selected() and not lastMenu.radios[1].selected())
+    click(gc.whisperRead)
+    check("read chat: ...and is the one their whispers are read with from then on", last().voice == 0 and last().text == low("Psst"), last().text)
+    ns.StopSpeaking()
+    do
+        local savedMenu = MenuUtil
+        MenuUtil = nil
+        click(gc.whisperVoice)
+        check("read chat: without the game's menu a click takes the next voice", quill.voice == "MN" and gc.whisperVoice.label.text == E.GC_VOICE:format("Man, normal"))
+        MenuUtil = savedMenu
+    end
+    lastMenu = nil
+    click(gc.whisperVoice)
+    lastMenu.radios[1].click()
+    check("read chat: Automatic gives the character its own voice back", quill.voice == nil and gc.whisperVoice.label.text == E.GC_VOICE:format(E.GC_VOICE_AUTO))
+    lastMenu.radios[2].click()
+
+    -- Read the moment they arrive.
+    before = #spoken
+    gc.whisperAuto:SetChecked(true)
+    click(gc.whisperAuto)
+    gc.whisperAuto:Fire("OnEnter")
+    check("read chat: the box says what it does", GameTooltip.lines[1] == E.GC_SPEAK_AUTO and GameTooltip.lines[2] == E.GC_SPEAK_AUTO_TIP)
+    gc.whisperAuto:Fire("OnLeave")
+    whisper("Now you hear me", "Quill-Otherrealm", "Player-9-Quill")
+    check("read chat: with the box ticked, that person's whispers are read the moment they arrive, with the saved voice and the name first",
+        quill.speak == true and #spoken == before + 1 and last().voice == 0 and last().text == low("Quill: Now you hear me")
+        and ns.IsSpeaking("guildchat.whisper") and gc.whisperAuto:GetChecked(), last().text)
+    whisper("Hello", "Other-Otherrealm")
+    fire("CHAT_MSG_WHISPER_INFORM", "My second answer", "Quill-Otherrealm")
+    check("read chat: ...but nobody else's, and never what you whisper yourself", #spoken == before + 1)
+    for _, row in ipairs(gc.whisperRows) do
+        if row:IsShown() and row.key == "quill" then click(row) end
+    end
+    stops = stopped
+    gc.whisperAuto:SetChecked(false)
+    click(gc.whisperAuto)
+    check("read chat: unticking the box stops the whisper that is being read", quill.speak == nil and stopped == stops + 1 and not ns.IsSpeaking())
+    before = #spoken
+    whisper("Quiet again", "Quill-Otherrealm", "Player-9-Quill")
+    guild("Chat is off", "Borin", "Player-1-Borin")
+    check("read chat: ...and nothing is read after that", #spoken == before)
+
+    -- The list of conversations: seven at a time, a box that finds one by
+    -- name, and the newest or the most used first.
+    click(gc.views.whisper)
+    local function listed()
+        local out = {}
+        for _, row in ipairs(gc.whisperRows) do
+            if row:IsShown() then out[#out + 1] = row.key end
+        end
+        return out
+    end
+    check("whisper list: above the list a search box and two chips for the order, with the newest first to begin with",
+        gc.whisperSearch:IsVisible() and gc.whisperSearch.hint:IsShown() and gc.whisperSearch.hint.text == E.GC_SEARCH
+        and select(5, gc.whisperSearch.holder:GetPoint()) == -46 and gc.whisperSort.new.label.text == E.GC_SORT_NEW
+        and gc.whisperSort.used.label.text == E.GC_SORT_USED and gc.whisperSort.new.selected and not gc.whisperSort.used.selected
+        and select(5, DragonworldWhisperScroll:GetPoint(1)) == -100 and DragonworldDB.chat.sort == nil)
+    check("whisper list: with a few conversations there are no page buttons",
+        #listed() == 2 and not gc.whisperPrev:IsShown() and not gc.whisperNext:IsShown() and not gc.whisperPageText:IsShown() and not gc.whisperNone:IsShown())
+    for i = 1, 9 do whisper("hello " .. i, "Person" .. i .. "-Somewhere") end
+    check("whisper list: with more than seven, the list shows seven and says which",
+        #listed() == 7 and gc.whisperPrev:IsShown() and gc.whisperNext:IsShown() and gc.whisperPageText.text == E.GC_PAGE:format(1, 7, 11)
+        and gc.whisperPrev.dimmed and not gc.whisperNext.dimmed, gc.whisperPageText.text)
+    local firstPage = table.concat(listed(), ",")
+    click(gc.whisperNext)
+    check("whisper list: the arrow goes to the next seven (here the last four)",
+        #listed() == 4 and gc.whisperPageText.text == E.GC_PAGE:format(8, 11, 11) and gc.whisperNext.dimmed and not gc.whisperPrev.dimmed
+        and table.concat(listed(), ","):find("quill", 1, true) == nil == (firstPage:find("quill", 1, true) ~= nil), table.concat(listed(), ","))
+    click(gc.whisperNext)
+    check("whisper list: ...and no further than there are", #listed() == 4 and gc.whisperPageText.text == E.GC_PAGE:format(8, 11, 11))
+    click(gc.whisperPrev)
+    check("whisper list: the other arrow goes back", table.concat(listed(), ",") == firstPage and gc.whisperPrev.dimmed)
+
+    gc.whisperSearch:TypeText("PERSON3")
+    check("whisper list: typing in the box finds a conversation by name, whatever the case of the letters",
+        table.concat(listed(), ",") == "person3" and not gc.whisperSearch.hint:IsShown() and not gc.whisperPrev:IsShown() and not gc.whisperNone:IsShown(),
+        table.concat(listed(), ","))
+    gc.whisperSearch:TypeText("person")
+    check("whisper list: ...or every conversation whose name has those letters", #listed() == 7 and gc.whisperPageText.text == E.GC_PAGE:format(1, 7, 9))
+    gc.whisperSearch:TypeText("nobody by that name")
+    check("whisper list: a name nobody has says so", #listed() == 0 and gc.whisperNone:IsShown() and gc.whisperNone.text == E.GC_SEARCH_NONE)
+    gc.whisperSearch:Fire("OnEscapePressed")
+    check("whisper list: Escape empties the box and brings all of them back",
+        gc.whisperSearch:GetText() == "" and gc.whisperSearch.hint:IsShown() and #listed() == 7 and gc.whisperPageText.text == E.GC_PAGE:format(1, 7, 11))
+
+    -- The most used first.
+    for _ = 1, 3 do whisper("more", "Person5-Somewhere") end
+    for _, conversation in pairs(DragonworldDB.chat.whispers) do conversation.unread = 0 end
+    gc.whisperSort.used:Fire("OnEnter")
+    check("whisper list: the chips say what they do", GameTooltip.lines[1] == E.GC_SORT_USED and GameTooltip.lines[2] == E.GC_SORT_TIP)
+    gc.whisperSort.used:Fire("OnLeave")
+    click(gc.whisperSort.used)
+    check("whisper list: Most used puts the conversations with the most whispers on top, and the choice is kept",
+        listed()[1] == "quill" and listed()[2] == "person5" and gc.whisperSort.used.selected and not gc.whisperSort.new.selected
+        and DragonworldDB.chat.sort == "used" and #DragonworldDB.chat.whispers.quill.messages > #DragonworldDB.chat.whispers.person5.messages, table.concat(listed(), ","))
+    whisper("anyone there?", "Person9-Somewhere")
+    check("whisper list: ...but a conversation with an unread whisper goes before them, so it is not lost far down",
+        listed()[1] == "person9" and listed()[2] == "quill" and DragonworldDB.chat.whispers.person9.unread == 1, table.concat(listed(), ","))
+    click(gc.whisperSort.new)
+    -- (In the tests every whisper has the same time, so the newest-first order is the one from before.)
+    check("whisper list: Newest is the order it always had",
+        DragonworldDB.chat.sort == nil and gc.whisperSort.new.selected and not gc.whisperSort.used.selected and table.concat(listed(), ",") == firstPage,
+        table.concat(listed(), ","))
+    for _, row in ipairs(gc.whisperRows) do
+        if row:IsShown() and row.key == "quill" then click(row) end
+    end
+
+    -- Which of the computer's voices reads men, and which reads women.
+    click(gc.views.chat)
+    local vchip = gc.voices.chat
+    check("read chat: a Voices button stands beside Read aloud, and the Whisper view has one too",
+        vchip:IsShown() and vchip.label.text == E.GC_VOICES and select(4, vchip:GetPoint()) == -134 and not gc.voices.whisper:IsShown()
+        and select(4, gc.voices.whisper:GetPoint()) == -14)
+    -- (The pane is 612 wide in the tests: where each chip starts and ends, from the left.)
+    check("read chat: ...and neither of the two covers the Log chip or the other",
+        select(4, gc.views.log:GetPoint()) + gc.views.log.width <= win.content:GetWidth() - 134 - vchip.width - 6
+        and win.content:GetWidth() - 134 <= win.content:GetWidth() - 14 - chip.width - 6 and vchip.width == 80 and chip.width == 114,
+        (select(4, gc.views.log:GetPoint()) + gc.views.log.width) .. " / " .. (win.content:GetWidth() - 134 - vchip.width))
+    vchip:Fire("OnEnter")
+    check("read chat: ...which says what it is for, and how a voice for another language is added in Windows",
+        GameTooltip.lines[1] == E.GC_VOICES and GameTooltip.lines[2] == E.GC_VOICES_TIP and GameTooltip.lines[3] == E.GC_VOICES_HOW
+        and E.GC_VOICES_HOW:find("Settings > Time & language > Speech > Manage voices", 1, true) ~= nil
+        and ns.strings.nb.GC_VOICES_HOW:find("Innstillinger > Tid og språk > Tale", 1, true) ~= nil and #GameTooltip.lines == 3)
+    vchip:Fire("OnLeave")
+    lastMenu = nil
+    click(vchip)
+    check("read chat: it lists the computer's voices twice: for men, and for women",
+        lastMenu ~= nil and lastMenu.owner == vchip and lastMenu.titles[1] == E.GC_VOICES_MALE and lastMenu.titles[2] == E.GC_VOICES_FEMALE and #lastMenu.radios == 6
+        and lastMenu.radios[1].text == E.GC_VOICE_AUTO and lastMenu.radios[1].selected() and lastMenu.radios[4].selected()
+        and lastMenu.radios[3].text == "Microsoft Zira Desktop - English (United States)" and lastMenu.dividers[1] == 3)
+    lastMenu.radios[3].click()
+    check("read chat: the voice chosen for men is kept for the account",
+        DragonworldDB.speech.M == "Microsoft Zira Desktop - English (United States)" and lastMenu.radios[3].selected() and not lastMenu.radios[1].selected()
+        and lastMenu.radios[4].selected() and DragonworldDB.speech.F == nil)
+    click(chip)
+    before = #spoken
+    guild("Hello again", "Borin", "Player-1-Borin")
+    check("read chat: ...and reads the men from then on, at the pitch of each character",
+        #spoken == before + 1 and last().voice == 1 and (last().text == low("Hello again") or last().text == low("Borin: Hello again")), last().text)
+    ns.StopSpeaking()
+    lastMenu.radios[1].click()
+    guild("And once more", "Borin", "Player-1-Borin")
+    check("read chat: Automatic gives the choice back to the addon", DragonworldDB.speech.M == nil and last().voice == 0)
+    ns.StopSpeaking()
+    click(chip)
+    click(gc.views.whisper)
+    check("read chat: in the Whisper view the Voices button is the one at the top right", gc.voices.whisper:IsShown() and not vchip:IsShown())
+
+    -- 6. A computer without voices.
+    C_VoiceChat = nil
+    click(gc.views.whisper)
+    check("read chat: ...where a computer without voices has none", not gc.voices.whisper:IsShown())
+    check("read chat: without voices on the computer a conversation has no buttons for reading",
+        not gc.whisperRead:IsShown() and not gc.whisperVoice:IsShown() and not gc.whisperAuto:IsShown() and not gc.whisperAuto.label:IsShown())
+    click(gc.views.chat)
+    check("read chat: ...and the chat's button is grey", chip:IsShown() and chip.dimmed and not chip.selected)
+    chip:Fire("OnEnter")
+    check("read chat: ...and says why", GameTooltip.lines[2] == E.RP_NO_VOICES)
+    chip:Fire("OnLeave")
+    click(chip)
+    check("read chat: ...and a click changes nothing", DragonworldDB.chat.speak.chat == nil)
+
+    -- Put things back.
+    DragonworldDB.chat.speak.chat = nil
+    DragonworldDB.chat.sort = nil
+    DragonworldDB.speech = nil
+    for key in pairs(DragonworldDB.chat.whispers) do DragonworldDB.chat.whispers[key] = nil end
+    for key, conversation in pairs(savedWhispers) do DragonworldDB.chat.whispers[key] = conversation end
+    for i = #ROSTER, 1, -1 do ROSTER[i] = nil end
+    for i, m in ipairs(savedRoster) do ROSTER[i] = m; m[9], m.last = savedState[m][1], savedState[m][2] end
+    for _, profile in pairs(DragonworldDB.profiles) do
+        if type(profile) == "table" then
+            profile.rp, profile.story = nil, nil
+            if type(profile.sent) == "table" then profile.sent.C, profile.sent.Y = nil, nil end
+        end
+    end
+    C_VoiceChat, C_TTSSettings, IsWindowsClient, Enum.TtsVoiceType, GetPlayerInfoByGUID = savedVoice, savedSettings, savedWindows, savedEnum, savedInfo
+    character = savedCharacter
+    click(gc.views.chat)
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    drain()
+    ns.SetLanguage(language, true)
+    clearChat()
+    click(rsChip)
+end)()
+
 -- ================== the RP page (Roleplay.lua, Profile.lua C and Y) ==================
 -- The character as it is played in roleplay: a sheet and a story, written on
 -- your own member card, read on others', shared like "about me" but taken only
@@ -24521,6 +24938,360 @@ end)()
     character = savedCharacter
     fire("GUILD_ROSTER_UPDATE")
     flush()
+    drain()
+    ns.SetLanguage(language, true)
+    clearChat()
+    click(rsChip)
+end)()
+
+-- ================== the family tree of the RP page (Profile.lua F, Roleplay.lua) ==================
+-- Up to twelve people a character is related to, each a name with what they
+-- are. A member's name is tied to that member. A spouse who is a member
+-- counts only when both have put the other in; until then it waits, and the
+-- other is asked. The guild achievements about roleplay are worked out from
+-- the pages the members have shared.
+;(function()
+    local PF = "DragonworldPf"
+    local function click(button) button.scripts.OnClick(button) end
+    local function pfReceive(text, sender) fire("CHAT_MSG_ADDON", PF, text, "GUILD", sender) end
+    local function all(list) return table.concat(list, " ; ") end
+    local function drain()
+        for prefix in pairs(prefixes) do sentNow(prefix) end
+    end
+    -- The family trees this client has sent since last asked.
+    local function fSent()
+        local out = {}
+        for _, message in ipairs(sentNow(PF)) do
+            if message:sub(1, 2) == "F\t" then out[#out + 1] = message end
+        end
+        return out
+    end
+    local function entry(name)
+        for _, m in ipairs(ROSTER) do if m[1] == name .. "-Stormrage" then return m end end
+    end
+    local function member(name)
+        for _, m in ipairs(ns.ReadGuildRoster()) do if m.name == name then return m end end
+    end
+    -- Fields as they are sent: each as "<bytes>:<text>".
+    local function fields(...)
+        local out = {}
+        for i = 1, select("#", ...) do
+            local value = select(i, ...)
+            out[i] = #value .. ":" .. value
+        end
+        return table.concat(out)
+    end
+    -- A tree in one line: "SP=Altine*(confirmed),FR=Old Tom" (* = tied to a member).
+    local function names(list)
+        local out = {}
+        for i, e in ipairs(list or {}) do
+            out[i] = e.rel .. "=" .. e.name .. (e.guid and "*" or "") .. (e.state and ("(" .. e.state .. ")") or "")
+        end
+        return table.concat(out, ",")
+    end
+    local function ach(id)
+        for _, achievement in ipairs(ns.GuildAchievements()) do
+            if achievement.id == id then return achievement end
+        end
+    end
+    local function boxNamed(tree, name)
+        for index = 1, tree.used or 0 do
+            if tree.boxes[index].name.text == name then return tree.boxes[index] end
+        end
+    end
+
+    -- Keep what the rest of the tests expect.
+    local language = ns.GetLanguage()
+    ns.SetLanguage("en", true)
+    local E = ns.strings.en
+    local savedCharacter = character
+    local savedRoster, savedState = {}, {}
+    for i, m in ipairs(ROSTER) do savedRoster[i] = m; savedState[m] = { m[9], m.last } end
+    character = { name = "Tester", realm = "Stormrage", class = "PALADIN" }
+    for _, name in ipairs({ "Altine", "Borin" }) do
+        entry(name)[9], entry(name).last = true, nil
+    end
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    flush()
+    DrainBanners()
+    drain()
+    clearChat()
+    local MINE = { { rel = "FA", name = "Torgrim Steinhammer" }, { rel = "SP", name = "Altine" }, { rel = "SO", name = "Tester" } }
+
+    -- 1. What is kept of a tree.
+    check("family: nobody has a family tree to begin with, and no goal about roleplay is reached",
+        #ns.GetMyKin() == 0 and ns.KinOf(member("Tester")) == nil and ns.RPOf(member("Tester")) == nil and #ns.KIN == 12 and ns.KIN_MAX == 12
+        and not ach("rp_wed").done and not ach("rp_child").done and not ach("rp_cast").done)
+    ns.SetMyKin({ { rel = "FA", name = " Torgrim|Steinhammer\n" }, { rel = "SP", name = "altine" }, { rel = "XX", name = "Nobody" }, { rel = "FR", name = "" },
+        { rel = "SO", name = "Tester" } })
+    local mine = ns.GetMyKin()
+    check("family: a tree keeps what each person is and a clean name; what is not a relation, or has no name, is left out",
+        #mine == 3 and mine[1].rel == "FA" and mine[1].name == "Torgrim Steinhammer" and mine[1].guid == nil, names(mine))
+    check("family: a name that is a member's is tied to that member, however it was typed, but never to yourself",
+        mine[2].rel == "SP" and mine[2].name == "Altine" and mine[2].guid == "Player-1-Altine" and mine[3].rel == "SO" and mine[3].name == "Tester" and mine[3].guid == nil, names(mine))
+    check("family: a change is not sent at once", #fSent() == 0)
+    flushNow()
+    local sent = fSent()
+    check("family: ...but a moment later, as one message",
+        #sent == 1 and sent[1] == "F\tPlayer-1-Tester\t" .. DragonworldDB.profiles["Player-1-Tester"].kin.time .. "\t1/1\t"
+        .. fields("FA", "", "Torgrim Steinhammer", "SP", "1-Altine", "Altine", "SO", "", "Tester"), all(sent))
+    local shown = ns.KinOf(member("Tester"))
+    check("family: a spouse who is a member waits until that member has put you in too",
+        #shown == 3 and shown[2].state == "waiting" and shown[2].member ~= nil and shown[2].member.name == "Altine" and shown[1].state == nil and shown[1].member == nil, names(shown))
+    check("family: a tree alone makes an RP page", ns.RPOf(member("Tester")) ~= nil and ns.RPOf(member("Tester")).kin == 3)
+    local many = {}
+    for i = 1, 15 do many[i] = { rel = "FR", name = "Friend " .. i } end
+    ns.SetMyKin(many)
+    check("family: at most twelve people", #ns.GetMyKin() == 12)
+    ns.SetMyKin(MINE)
+    flushNow()
+    drain()
+
+    -- 2. Receiving: only from the character itself; a spouse is confirmed when both say so.
+    local t = SERVER_NOW
+    pfReceive("F\tPlayer-1-Altine\t" .. t .. "\t1/1\t" .. fields("SP", "1-Tester", "Tester", "BR", "1-Borin", "Borin", "FR", "", "Old Tom"), "Altine-Stormrage")
+    check("family: another member's tree is kept", names(ns.KinOf(member("Altine"))) == "SP=Tester*(confirmed),BR=Borin*,FR=Old Tom", names(ns.KinOf(member("Altine"))))
+    check("family: when both have put the other in as spouse, it is confirmed for both", ns.KinOf(member("Tester"))[2].state == "confirmed")
+    check("family: ...and no question is asked of the one who already said so", not has("Altine"), chatText())
+    -- A wedding: every addon sees the two trees agree, and shows the banner.
+    local tune
+    PlaySoundFile = function(path, channel) tune = path .. "@" .. tostring(channel); return true end
+    local soundsBefore = #SOUNDS_PLAYED
+    flushNow()
+    local banner = DragonworldMilestoneBanner
+    check("family: a wedding gets a banner for everyone online: who married, a ring, and a button that congratulates",
+        banner ~= nil and banner:IsShown() and banner.title.text == E.ACH_WEDDING_TITLE
+        and banner.text.text == E.ACH_WEDDING_TEXT:format(ns.BannerGold("Altine"), ns.BannerGold("Tester")) and banner.button.label.text == E.ACH_GRATZ
+        and banner.shield.texture == "Interface\\Icons\\INV_Jewelry_Ring_03" and ns.strings.nb.ACH_WEDDING_TITLE == "BRYLLUP!", banner and banner.text.text)
+    check("family: ...with the addon's own wedding tune in place of the fanfare",
+        tune == "Interface\\AddOns\\Dragonworld\\Media\\wedding.mp3@Master" and #SOUNDS_PLAYED == soundsBefore, tostring(tune))
+    local chatBefore = #guildChat
+    click(banner.button)
+    check("family: the button congratulates the two in guild chat",
+        #guildChat == chatBefore + 1 and guildChat[#guildChat].text == E.ACH_WEDDING_CHAT:format("Altine", "Tester") and guildChat[#guildChat].chatType == "GUILD",
+        guildChat[#guildChat] and guildChat[#guildChat].text)
+    flushNow()
+    check("family: the guild achievement it gave comes as the next banner",
+        banner:IsShown() and banner.title.text == E.ACH_GUILD_BANNER and banner.text.text:find(E.ACH_G_RP_WED, 1, true) ~= nil, banner.title.text .. " / " .. banner.text.text)
+    DrainBanners()
+    tune = nil
+    dw("achievements wedding")
+    check("family: /dw achievements wedding shows an example of the banner, with your own name, and plays the tune",
+        banner:IsShown() and banner.title.text == E.ACH_WEDDING_TITLE
+        and banner.text.text == E.ACH_WEDDING_TEXT:format(ns.BannerGold("Tester"), ns.BannerGold("Brunhild"))
+        and tune == "Interface\\AddOns\\Dragonworld\\Media\\wedding.mp3@Master", banner.text.text)
+    chatBefore = #guildChat
+    click(banner.button)
+    check("family: ...and its button sends nothing", #guildChat == chatBefore)
+    PlaySoundFile = nil
+    DrainBanners()
+    pfReceive("F\tPlayer-1-Altine\t" .. (t + 50) .. "\t1/1\t" .. fields("RI", "", "Nobody"), "Borin-Stormrage")
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    check("family: nobody else can change her tree", names(ns.KinOf(member("Altine"))) == "SP=Tester*(confirmed),BR=Borin*,FR=Old Tom")
+    pfReceive("F\tPlayer-1-Altine\t" .. (t - 10) .. "\t1/1\t" .. fields("RI", "", "Older"), "Altine-Stormrage")
+    pfReceive("F\tPlayer-1-Altine\t" .. (t + 10) .. "\t1/1\tnot a tree", "Altine-Stormrage")
+    pfReceive("F\tPlayer-1-Altine\t" .. (t + 10) .. "\t1/1\t" .. fields("SP", "1-Tester"), "Altine-Stormrage")
+    check("family: an older tree, or one that is not a tree, changes nothing",
+        names(ns.KinOf(member("Altine"))) == "SP=Tester*(confirmed),BR=Borin*,FR=Old Tom" and DragonworldDB.profiles["Player-1-Altine"].kin.time == t)
+    pfReceive("F\tPlayer-1-Altine\t" .. (t + 20) .. "\t1/1\t" .. fields("ZZ", "", "Unknown", "FR", "", "Old Tom"), "Altine-Stormrage")
+    check("family: a newer tree replaces the old one, and when she takes you out the two of you are not confirmed any more",
+        names(ns.KinOf(member("Altine"))) == "FR=Old Tom" and ns.KinOf(member("Tester"))[2].state == "waiting")
+    pfReceive("F\tPlayer-1-Altine\t" .. (t + 30) .. "\t1/1\t"
+        .. fields("SP", "1-Tester", "Tester", "SP", "1-Eira", "Eira", "BR", "1-Borin", "Borin", "FR", "", "Old Tom"), "Altine-Stormrage")
+    check("family: a spouse who has not said so waits",
+        names(ns.KinOf(member("Altine"))) == "SP=Tester*(confirmed),SP=Eira*(waiting),BR=Borin*,FR=Old Tom", names(ns.KinOf(member("Altine"))))
+
+    -- 3. The guild achievements about roleplay.
+    flushNow()
+    check("family: the first couple to confirm each other gives the guild Started a Family, and a child in a tree A Growing Family",
+        ach("rp_wed").done ~= nil and ach("rp_wed").done.before == nil and ach("rp_wed").value == 1 and ach("rp_wed").goal == 1
+        and ach("rp_child").done ~= nil and ach("rp_child").value == 1 and E.ACH_G_RP_WED == "Started a Family" and ns.strings.nb.ACH_G_RP_WED == "Stiftet familie"
+        and ns.strings.nb.ACH_G_RP_CHILD == "Familieforøkelse")
+    DrainBanners()
+    check("family: the same goals go on for a guild where many take part: five and ten couples, more pages, stories and people in character",
+        ach("rp_wed_5").goal == 5 and ach("rp_wed_5").value == 1 and not ach("rp_wed_5").done and ach("rp_wed_10").goal == 10 and ach("rp_child_5").goal == 5
+        and ach("rp_child_5").value == 1 and ach("rp_child_10").goal == 10 and ach("rp_cast_10").goal == 10 and ach("rp_cast_25").goal == 25
+        and ach("rp_tales_10").goal == 10 and ach("rp_night_10").goal == 10 and ns.strings.nb.ACH_G_RP_WED5 == "Bryllupssesong"
+        and E.ACH_G_RP_WEDS_D:format(5) == "5 couples have confirmed each other as spouse in their family trees.")
+    check("family: the other goals show how far the guild has come",
+        ach("rp_cast").value == 2 and ach("rp_cast").goal == 5 and not ach("rp_cast").done and ach("rp_tree").value == 4 and ach("rp_tree").goal == 8
+        and ach("rp_tales").value == 0 and ach("rp_tales").goal == 3 and ach("rp_night").value == 0 and ach("rp_night").goal == 5,
+        ach("rp_cast").value .. "/" .. ach("rp_tree").value)
+
+    -- 4. A member puts you in as spouse: you are asked.
+    clearChat()
+    pfReceive("F\tPlayer-1-Borin\t" .. t .. "\t1/1\t" .. fields("SP", "1-Tester", "Tester"), "Borin-Stormrage")
+    check("family: a member who puts you in as spouse is announced in chat, and waits for your answer",
+        has(E.RP_SPOUSE_ASKED:format("Borin")) and #ns.KinRequests() == 1 and ns.KinRequests()[1].name == "Borin", chatText())
+    clearChat()
+    pfReceive("F\tPlayer-1-Borin\t" .. (t + 1) .. "\t1/1\t" .. fields("SP", "1-Tester", "Tester", "FR", "", "Someone"), "Borin-Stormrage")
+    check("family: ...once, however often that member changes the tree", not has("Borin") and #ns.KinRequests() == 1)
+
+    -- 5. Your own card: the list.
+    ns.OpenModule("roster")
+    click(roPanel.statusChips.all)
+    flush()
+    roRow("Tester").scripts.OnMouseUp(roRow("Tester"), "LeftButton")
+    local card = DragonworldMemberCard
+    click(card.tabRP)
+    local page = card.rpPage
+    local f = page.form
+    local k = f.kin
+    check("family: your own page opens on the story, with two chips that choose between the story and the family",
+        f.sides.story:IsShown() and f.sides.family:IsShown() and f.sides.story.selected and not f.sides.family.selected and f.sides.story.label.text == E.RP_STORY
+        and f.sides.family.label.text == E.RP_FAMILY and f.storyHolder:IsShown() and not k:IsShown() and not f.storyLabel:IsShown() and f.count:IsShown())
+    click(f.sides.family)
+    check("family: Family shows your list in place of the story",
+        k:IsShown() and not f.storyHolder:IsShown() and not f.count:IsShown() and f.sides.family.selected and not f.sides.story.selected
+        and k.add.label.text == E.RP_KIN_ADD and not k.add.dimmed and DragonworldRPKinScroll.scrollChild == k.content and k.altsLabel.text == "" and not k.altChips[1]:IsShown())
+    local rows = k.rows
+    check("family: one line for each person: what they are, the name, and how a spouse stands",
+        rows[1]:IsShown() and rows[1].rel.label.text == E.RP_KIN_FATHER and rows[1].name:GetText() == "Torgrim Steinhammer" and rows[1].state.text == ""
+        and rows[2].rel.label.text == E.RP_KIN_SPOUSE and rows[2].name:GetText() == "Altine" and rows[2].state.text == E.RP_KIN_CONFIRMED
+        and colour(rows[2].state.color, 0.25, 1.00, 0.25) and rows[3].rel.label.text == E.RP_KIN_SON and rows[4] == nil and not k.empty:IsShown()
+        and rows[1].name.maxLetters == 40, rows[2].state.text)
+    check("family: the member who put you in as spouse waits at the top for your answer",
+        k.ask:IsShown() and k.ask.text == E.RP_SPOUSE_REQUEST:format("Borin") and k.yes:IsShown() and k.yes.label.text == E.RP_CONFIRM and k.no:IsShown()
+        and k.no.label.text == E.RP_DECLINE and select(5, k.scroll:GetPoint(1)) == -60, k.ask.text)
+    click(k.no)
+    check("family: saying no takes the question away, and changes nothing in your list",
+        not k.ask:IsShown() and not k.yes:IsShown() and #ns.KinRequests() == 0 and select(5, k.scroll:GetPoint(1)) == -34 and #ns.GetMyKin() == 3)
+    pfReceive("F\tPlayer-1-Borin\t" .. (t + 2) .. "\t1/1\t" .. fields("FR", "", "Someone"), "Borin-Stormrage")
+    clearChat()
+    pfReceive("F\tPlayer-1-Borin\t" .. (t + 3) .. "\t1/1\t" .. fields("SP", "1-Tester", "Tester"), "Borin-Stormrage")
+    check("family: when the other takes you out and puts you in again later, it is a new question",
+        has(E.RP_SPOUSE_ASKED:format("Borin")) and #ns.KinRequests() == 1 and k.ask:IsShown(), chatText())
+    flushNow()
+    drain()
+    DrainBanners()
+    local soundsBeforeYes = #SOUNDS_PLAYED
+    click(k.yes)
+    mine = ns.GetMyKin()
+    check("family: saying yes puts that member in your own list as spouse, which confirms it for both",
+        #mine == 4 and mine[4].rel == "SP" and mine[4].guid == "Player-1-Borin" and not k.ask:IsShown() and rows[4] ~= nil and rows[4]:IsShown()
+        and rows[4].name:GetText() == "Borin" and rows[4].state.text == E.RP_KIN_CONFIRMED and ns.KinOf(member("Borin"))[1].state == "confirmed", names(mine))
+    flushNow()
+    check("family: ...and the guild is told", #fSent() == 1)
+    check("family: your own wedding gets the banner too; without the tune's file the fanfare plays",
+        banner:IsShown() and banner.title.text == E.ACH_WEDDING_TITLE
+        and banner.text.text == E.ACH_WEDDING_TEXT:format(ns.BannerGold("Borin"), ns.BannerGold("Tester"))
+        and #SOUNDS_PLAYED == soundsBeforeYes + 1 and SOUNDS_PLAYED[#SOUNDS_PLAYED] == 12891, banner.text.text)
+    DrainBanners()
+
+    click(k.add)
+    check("family: Add gives a new line, a friend until you say otherwise, which is not kept before it has a name",
+        rows[5] ~= nil and rows[5]:IsShown() and rows[5].rel.label.text == E.RP_KIN_FRIEND and rows[5].name:GetText() == "" and #ns.GetMyKin() == 4)
+    rows[5].name:Fire("OnEditFocusGained")
+    rows[5].name:TypeText("Old Tom")
+    check("family: the name is kept as you type", #ns.GetMyKin() == 5 and ns.GetMyKin()[5].name == "Old Tom" and ns.GetMyKin()[5].guid == nil)
+    ns.PublishProfile()
+    flushNow()
+    check("family: ...and not sent while the cursor is in the box", #fSent() == 0)
+    rows[5].name:Fire("OnEditFocusLost")
+    flushNow()
+    sent = fSent()
+    check("family: leaving the box sends the list", #sent == 1 and sent[1]:find("2:FR0:7:Old Tom", 1, true) ~= nil, all(sent))
+    lastMenu = nil
+    click(rows[5].rel)
+    check("family: a click on what the person is opens the choices",
+        lastMenu ~= nil and lastMenu.owner == rows[5].rel and lastMenu.titles[1] == E.RP_FAMILY and #lastMenu.radios == 12
+        and lastMenu.radios[1].text == E.RP_KIN_FATHER and lastMenu.radios[6].text == E.RP_KIN_SPOUSE and lastMenu.radios[12].text == E.RP_KIN_RIVAL
+        and lastMenu.radios[11].selected() and not lastMenu.radios[12].selected())
+    lastMenu.radios[12].click()
+    check("family: ...and choosing one changes the line", ns.GetMyKin()[5].rel == "RI" and rows[5].rel.label.text == E.RP_KIN_RIVAL and rows[5].name:GetText() == "Old Tom")
+    do
+        local savedMenu = MenuUtil
+        MenuUtil = nil
+        click(rows[5].rel)
+        check("family: without the game's menu a click takes the next one in the list", ns.GetMyKin()[5].rel == "FA" and rows[5].rel.label.text == E.RP_KIN_FATHER)
+        MenuUtil = savedMenu
+    end
+    click(rows[5].remove)
+    check("family: the x takes a line away", #ns.GetMyKin() == 4 and not rows[5]:IsShown() and rows[4]:IsShown())
+    for _ = 1, 10 do click(k.add) end
+    check("family: twelve lines is the most: then Add is grey and gives no more", k.add.dimmed and rows[12] ~= nil and rows[12]:IsShown() and rows[13] == nil)
+    for index = 12, 5, -1 do click(rows[index].remove) end
+    check("family: lines without a name were never kept", #ns.GetMyKin() == 4 and not k.add.dimmed and not rows[5]:IsShown())
+    click(f.sides.story)
+    check("family: Story brings the story's box back", f.storyHolder:IsShown() and not k:IsShown() and f.count:IsShown() and f.sides.story.selected)
+    flushNow()
+    drain()
+    click(card.close)
+
+    -- 6. Someone else's card: the tree.
+    flush()
+    check("family: a member with nothing but a family tree has the book in the roster", roRow("Altine").rp:IsShown() and roRow("Borin").rp:IsShown() and not roRow("Dagny").rp:IsShown())
+    click(roRow("Altine").rp)
+    local v = page.view
+    local boxes = v.tree.boxes
+    check("family: ...and the page opens on the tree, since there is no story",
+        card.page == "rp" and page.side == "family" and v.tree:IsShown() and not v.storyHolder:IsShown() and v.sides.family:IsShown() and v.sides.family.selected
+        and v.sides.story:IsShown() and not v.storyLabel:IsShown() and not v.read:IsShown())
+    check("family: the tree has the character in the middle, brothers and sisters before it and the spouse after",
+        v.tree.used == 4 and boxes[1].name.text == "Borin" and boxes[1].rel.text == E.RP_KIN_BROTHER and boxes[2].rel.text == E.RP_KIN_SELF and boxes[2].name.text == "Altine"
+        and colour(boxes[2].borderColor, 1.00, 0.82, 0.00) and boxes[3].rel.text == E.RP_KIN_SPOUSE and boxes[3].name.text == "Tester"
+        and select(5, boxes[1]:GetPoint()) == -8 and select(5, boxes[3]:GetPoint()) == -8 and select(4, boxes[1]:GetPoint()) == 57
+        and select(4, boxes[2]:GetPoint()) == 181 and select(4, boxes[3]:GetPoint()) == 305 and boxes[1].width == 118 and boxes[1].height == 34, v.tree.used)
+    check("family: friends and others stand on a line of their own under it",
+        v.tree.others:IsShown() and v.tree.others.text == E.RP_KIN_OTHERS and boxes[4].name.text == "Old Tom" and boxes[4].rel.text == E.RP_KIN_FRIEND
+        and select(5, boxes[4]:GetPoint()) == -8 - 34 - 10 - 16)
+    check("family: a spouse who has not confirmed is shown to nobody but the two it is about", boxNamed(v.tree, "Eira") == nil)
+    check("family: a member's name is in the class colour, another name in white",
+        not colour(boxes[1].name.color, 1, 1, 1) and colour(boxes[4].name.color, 1, 1, 1) and boxes[1].member ~= nil and boxes[4].member == nil)
+    boxes[1]:Fire("OnEnter")
+    check("family: hovering a person says who it is, and that a member's card can be opened",
+        table.concat(GameTooltip.lines, " / ") == "Borin / " .. E.RP_KIN_BROTHER .. " / " .. E.RP_KIN_TIP, table.concat(GameTooltip.lines, " / "))
+    boxes[1]:Fire("OnLeave")
+    boxes[4]:Fire("OnEnter")
+    check("family: ...which a name that is not a member's cannot", #GameTooltip.lines == 2 and GameTooltip.lines[1] == "Old Tom")
+    boxes[4]:Fire("OnLeave")
+    click(v.sides.story)
+    check("family: Story shows the story's box, which says that none is written", page.side == "story" and v.storyHolder:IsShown() and not v.tree:IsShown()
+        and v.sides.story.selected and v.story.text == E.RP_NO_STORY)
+    click(v.sides.family)
+    click(boxes[1])
+    check("family: a click on a member in the tree opens that member's card, on the tree too",
+        card:IsShown() and card.name.text == "Borin" and card.page == "rp" and page.side == "family" and boxNamed(v.tree, "Tester") ~= nil
+        and boxNamed(v.tree, "Tester").rel.text == E.RP_KIN_SPOUSE and boxNamed(v.tree, "Borin").rel.text == E.RP_KIN_SELF)
+    click(card.close)
+    ns.SetMyKin(MINE)
+    flushNow()
+    click(roRow("Borin").rp)
+    local waiting = boxNamed(v.tree, "Tester")
+    check("family: when you take Borin out again, his spouse waits; you, the one who is asked, still see it, marked as waiting",
+        waiting ~= nil and waiting.rel.text == E.RP_KIN_WAITING:format(E.RP_KIN_SPOUSE) and colour(waiting.name.color, 0.55, 0.55, 0.55)
+        and ns.KinOf(member("Borin"))[1].state == "waiting" and #ns.KinRequests() == 1)
+    click(card.close)
+
+    -- 7. More of the roleplay goals.
+    ns.SetMyRP("status", "I")
+    pfReceive("C\tPlayer-1-Altine\t" .. t .. "\t1/1\t" .. fields("I", "", "", "", "", ""), "Altine-Stormrage")
+    pfReceive("Y\tPlayer-1-Altine\t" .. t .. "\t2/2\t" .. ("word "):rep(25), "Altine-Stormrage")
+    pfReceive("Y\tPlayer-1-Altine\t" .. t .. "\t1/2\t" .. ("word "):rep(25), "Altine-Stormrage")
+    flushNow()
+    check("family: members in character at the same time, and stories of some length, count toward their goals",
+        ach("rp_night").value == 2 and ach("rp_tales").value == 1 and ach("rp_cast").value == 3, ach("rp_night").value .. "/" .. ach("rp_tales").value .. "/" .. ach("rp_cast").value)
+    DrainBanners()
+
+    -- Put things back.
+    for i = #ROSTER, 1, -1 do ROSTER[i] = nil end
+    for i, m in ipairs(savedRoster) do ROSTER[i] = m; m[9], m.last = savedState[m][1], savedState[m][2] end
+    for _, profile in pairs(DragonworldDB.profiles) do
+        if type(profile) == "table" then
+            profile.rp, profile.story, profile.kin, profile.kinDeclined, profile.kinTold = nil, nil, nil, nil, nil
+            if type(profile.sent) == "table" then profile.sent.C, profile.sent.Y, profile.sent.F = nil, nil, nil end
+        end
+    end
+    for id in pairs(DragonworldDB.modules.achievements.guild) do
+        if id:sub(1, 3) == "rp_" then DragonworldDB.modules.achievements.guild[id] = nil end
+    end
+    character = savedCharacter
+    fire("GUILD_ROSTER_UPDATE")
+    flush()
+    flushNow()
+    DrainBanners()
     drain()
     ns.SetLanguage(language, true)
     clearChat()

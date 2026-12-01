@@ -53,7 +53,7 @@ From a worktree (`.claude\worktrees\...`): the script stops if GitHub's `main` h
 
 ## CurseForge
 
-The release script also builds `dist\Dragonworld-CurseForge.zip` (`tools\curseforge-zip.ps1`, which can be run alone with `-Ref vX.Y.Z`). The user uploads it by hand at authors.curseforge.com (the project is named Dragonworks Guild; Files > Add File, game version 1.60.1 under Forever, the same news as the release); a release is not on CurseForge until they have. `curseforge\` holds the project page's summary, description and logo: update the description when the addon gets a new tab.
+The release script also builds `dist\Dragonworld-CurseForge.zip` (`tools\curseforge-zip.ps1`, which can be run alone with `-Ref vX.Y.Z`). The user uploads it by hand at authors.curseforge.com (the project is "Dragonworks-Guild/Community", https://www.curseforge.com/wow/addons/dragonworks-guild-community, approved 2026-12-01; Files > Add File, display name "Dragonworks Guild X.Y.Z" or the file list shows the zip's own name, game version 1.60.1 under Forever, the same news as the release); a release is not on CurseForge until they have. `curseforge\` holds the project page's summary, description and logo: update the description when the addon gets a new tab.
 
 That copy differs in two ways, and both must stay true or CurseForge may reject it:
 

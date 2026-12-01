@@ -3,7 +3,8 @@
 --
 -- The RP page is the character as it is played in roleplay: an RP name and a
 -- title, what you see at first glance, what the character does right now,
--- whether the player is in or out of character, and a story. On your own
+-- whether the player is in or out of character, a story, and a family tree
+-- (see "The family tree on the page"). On your own
 -- card you write it; on the card of a member who has written one you read
 -- it. It is shared with everyone in the guild who has the addon, the way
 -- "about me" is (Profile.lua, the messages C and Y), and it is taken only
@@ -20,6 +21,11 @@
 -- SpeakText: "supports XML TTS tags on Windows"; not on other systems, so
 -- there the pitch is left alone).
 --
+-- The same reading is used for chat (Modules\Guildchat.lua): new lines can
+-- be read aloud as they come, each with a voice for the character that
+-- wrote it. Those lines wait behind each other, and behind a story that is
+-- being read; see "Chat read aloud" below.
+--
 -- Written from Blizzard's UI source for Forever (Blizzard_ChatFrame's
 -- TextToSpeechFrame.lua and the generated VoiceChat documentation), and
 -- tried in the game 2026-12-01, where the page and the reading worked: see
@@ -35,6 +41,7 @@ local L = DW.L
 
 local PIECE_BYTES = 400  -- a long text is spoken in pieces of at most this
 local PIECE_WAIT = 90    -- seconds to wait for the game to say a piece is done
+local MAX_WAITING = 12   -- pieces of chat that may wait to be read
 local PITCH = { L = -6, N = 0, H = 6 } -- Windows' scale goes from -10 to 10
 
 -- Voices we know by name: "M" or "F", then the language. Windows names its
@@ -61,9 +68,9 @@ local OTHER_VOICES = {
 }
 
 local speech = {
-    queue = {},      -- the pieces still to be spoken
+    queue = {},      -- the pieces still to be spoken: { text, voiceID, pitch, owner, passing }
     active = false,
-    owner = nil,     -- who asked (so a button knows the reading is its own)
+    owner = nil,     -- who asked for the piece being read (so a button knows the reading is its own)
     token = 0,       -- changes with every start and stop, for the timers
     events = {},     -- for /dw debug: how many of each event the game has sent
 }
@@ -128,8 +135,44 @@ local function SettingVoice(voices, which)
     return nil
 end
 
+-- The player's own choice of voices: which of the voices on this computer
+-- reads men, and which reads women (DragonworldDB.speech = { M = name, F =
+-- name }, by the voice's name; the player's own, for the whole account).
+-- This is how speech in another language than the game's standard voice is
+-- had: by choosing a voice for that language, when Windows has one.
+local function SpeechChoice()
+    if type(DragonworldDB) ~= "table" then
+        return {}
+    end
+    if type(DragonworldDB.speech) ~= "table" then
+        DragonworldDB.speech = {}
+    end
+    return DragonworldDB.speech
+end
+
+-- The names of the voices the game reports, in its order.
+function DW.SpeechVoices()
+    local names = {}
+    for _, voice in ipairs(Voices()) do
+        names[#names + 1] = voice.name
+    end
+    return names
+end
+
+-- The voice the player has chosen for men ("M") or women ("F"), or nil.
+function DW.GetSpeechVoice(gender)
+    local name = SpeechChoice()[gender]
+    return type(name) == "string" and name ~= "" and name or nil
+end
+
+function DW.SetSpeechVoice(gender, name)
+    if gender == "M" or gender == "F" then
+        SpeechChoice()[gender] = type(name) == "string" and name ~= "" and name or nil
+    end
+end
+
 -- The voice on this computer for a character that wants a man's ("M") or a
--- woman's ("F") voice. The player's own two voices from the game's settings
+-- woman's ("F") voice. A voice the player has chosen for it goes first. The player's own two voices from the game's settings
 -- come first, since the player chose them (and their language). Then another
 -- voice in the same language. A voice in another language reads the text
 -- badly, so it is only used when we cannot tell what language the player's
@@ -138,6 +181,14 @@ local function PickVoice(gender)
     local voices = Voices()
     if #voices == 0 then
         return nil
+    end
+    -- The player's own choice: for a character we know nothing about, the
+    -- one chosen for men, or else the one for women.
+    local wanted = DW.GetSpeechVoice(gender) or (gender ~= "M" and gender ~= "F" and (DW.GetSpeechVoice("M") or DW.GetSpeechVoice("F"))) or nil
+    for _, voice in ipairs(voices) do
+        if wanted and voice.name == wanted then
+            return voice
+        end
     end
     local standard = SettingVoice(voices, 0) or voices[1]
     if gender ~= "M" and gender ~= "F" then
@@ -236,21 +287,25 @@ end
 
 local SayNext
 
+-- Says the next piece that waits. Each piece has its own voice, pitch and
+-- owner, so chat lines from different characters can wait behind each other.
 SayNext = function()
     local piece = table.remove(speech.queue, 1)
     if not piece then
         EndSpeech()
         return
     end
+    local newOwner = speech.owner ~= piece.owner
     speech.piece, speech.current = piece, nil
-    speech.tagged = speech.pitch ~= 0 and TagsWork()
-    local text = piece
+    speech.owner = piece.owner
+    speech.tagged = piece.pitch ~= 0 and TagsWork()
+    local text = piece.text
     if speech.tagged then
-        text = ("<pitch absmiddle=\"%d\">%s</pitch>"):format(speech.pitch, (piece:gsub("&", "&amp;")))
+        text = ("<pitch absmiddle=\"%d\">%s</pitch>"):format(piece.pitch, (piece.text:gsub("&", "&amp;")))
     end
     speech.token = speech.token + 1
     local token = speech.token
-    local ok, problem = pcall(C_VoiceChat.SpeakText, speech.voiceID, text, Setting("GetSpeechRate", 0), Setting("GetSpeechVolume", 100), false)
+    local ok, problem = pcall(C_VoiceChat.SpeakText, piece.voiceID, text, Setting("GetSpeechRate", 0), Setting("GetSpeechVolume", 100), false)
     if not ok then
         speech.problem = tostring(problem)
         EndSpeech()
@@ -265,6 +320,34 @@ SayNext = function()
             end
         end)
     end
+    if newOwner then
+        SpeechChanged()
+    end
+end
+
+-- Puts a text in the queue, in pieces, with the voice for a character's
+-- choice ("ML", "FH", ... or "" for the listener's own standard voice).
+-- passing: a chat line, which may be dropped if too many wait. Returns how
+-- many pieces were added.
+local function Enqueue(text, voice, owner, passing)
+    local picked = PickVoice(type(voice) == "string" and voice:sub(1, 1) or nil)
+    if not picked then
+        return 0
+    end
+    local pitch = PITCH[type(voice) == "string" and voice:sub(2, 2) or "N"] or 0
+    local pieces = Pieces(text)
+    for _, piece in ipairs(pieces) do
+        speech.queue[#speech.queue + 1] = { text = piece, voiceID = picked.voiceID, pitch = pitch, owner = owner, passing = passing }
+    end
+    return #pieces
+end
+
+local function Begin()
+    if not speech.active then
+        speech.active = true
+        speech.problem = nil
+        SayNext()
+    end
 end
 
 -- Can this computer read aloud at all?
@@ -272,45 +355,81 @@ function DW.CanSpeak()
     return type(C_VoiceChat) == "table" and type(C_VoiceChat.SpeakText) == "function" and #Voices() > 0
 end
 
--- Is a text being read (by this owner, when one is given)?
+-- Is a text being read (this owner's, when one is given)?
 function DW.IsSpeaking(owner)
     return speech.active and (owner == nil or speech.owner == owner)
 end
 
-function DW.StopSpeaking()
+-- Stops the reading. With an owner, only what that owner asked for: what
+-- others have waiting is read on.
+function DW.StopSpeaking(owner)
     if not speech.active then
         return
+    end
+    if owner ~= nil then
+        for index = #speech.queue, 1, -1 do
+            if speech.queue[index].owner == owner then
+                table.remove(speech.queue, index)
+            end
+        end
+        if speech.owner ~= owner then
+            return
+        end
+    else
+        speech.queue = {}
     end
     if type(C_VoiceChat) == "table" and type(C_VoiceChat.StopSpeakingText) == "function" then
         pcall(C_VoiceChat.StopSpeakingText)
     end
-    EndSpeech()
+    -- What the game was told to stop never says that it finished, so the
+    -- next piece is started from here.
+    if #speech.queue > 0 then
+        SayNext()
+    else
+        EndSpeech()
+    end
 end
 
--- Reads a text aloud with the voice a character has chosen ("ML", "FH", ...
--- or "" for the listener's own standard voice). Whatever was being read
--- stops. owner is any value that says who asked. Returns true when it started.
+-- Reads a text aloud now, with the voice a character has chosen. Whatever
+-- was being read, or waited, stops. owner is any value that says who asked.
+-- Returns true when it started.
 function DW.Speak(text, voice, owner)
     if not DW.CanSpeak() then
         return false
     end
     DW.StopSpeaking()
-    local pieces = Pieces(text)
-    local picked = PickVoice(type(voice) == "string" and voice:sub(1, 1) or nil)
-    if #pieces == 0 or not picked then
+    if Enqueue(text, voice, owner) == 0 then
         return false
     end
-    speech.queue = pieces
-    speech.voiceID, speech.voiceName = picked.voiceID, picked.name
-    speech.pitch = PITCH[type(voice) == "string" and voice:sub(2, 2) or "N"] or 0
-    speech.active = true
-    speech.owner = owner
-    speech.problem = nil
-    SayNext()
-    if speech.active then
-        SpeechChanged()
-    end
+    Begin()
     return speech.active
+end
+
+-- Reads a text aloud after what is being read and what already waits: for
+-- chat, where lines come while another is read. At most MAX_WAITING pieces
+-- of chat wait; when more come, the oldest go, since chat heard late is
+-- worth little. Returns true when the text was taken.
+function DW.SpeakLater(text, voice, owner)
+    if not DW.CanSpeak() or Enqueue(text, voice, owner, true) == 0 then
+        return false
+    end
+    local waiting = 0
+    for _, piece in ipairs(speech.queue) do
+        if piece.passing then
+            waiting = waiting + 1
+        end
+    end
+    local index = 1
+    while waiting > MAX_WAITING and index <= #speech.queue do
+        if speech.queue[index].passing then
+            table.remove(speech.queue, index)
+            waiting = waiting - 1
+        else
+            index = index + 1
+        end
+    end
+    Begin()
+    return true
 end
 
 -- Registers a function that is called when a reading starts or ends.
@@ -353,6 +472,140 @@ end)
 for _, event in ipairs({ "VOICE_CHAT_TTS_PLAYBACK_STARTED", "VOICE_CHAT_TTS_PLAYBACK_FINISHED", "VOICE_CHAT_TTS_PLAYBACK_FAILED" }) do
     pcall(speechFrame.RegisterEvent, speechFrame, event)
 end
+
+-- Chat read aloud ------------------------------------------------------------------
+--
+-- The Chat tab (Modules\Guildchat.lua) can read new lines aloud as they
+-- come. Each one is read with a voice for the character that wrote it: the
+-- one the member chose on the RP page, or else a man's or a woman's voice
+-- after the character, lower for the heavy races and higher for the small
+-- ones. With the one or two voices a computer usually has, many characters
+-- sound alike, so the name is said first whenever it is not the one who was
+-- just heard.
+
+-- The game's name for a race (the fourth value of GetPlayerInfoByGUID): the
+-- pitch a character of it is read with. The rest are read at the normal pitch.
+local RACE_PITCH = { Dwarf = "L", Tauren = "L", Orc = "L", Gnome = "H", Goblin = "H" }
+local SAME_SPEAKER = 60 -- seconds: after this long the name is said again
+
+local roster, rosterReadAt -- the member list, re-read at most every 30 seconds
+local lastSpeaker = {}     -- [owner] = { name, at = GetTime() }: who was last read for that owner
+
+-- The member of the guild with this GUID or name, or nil.
+local function MemberOf(name, guid)
+    if not DW.IsMember() then
+        return nil
+    end
+    if not rosterReadAt or GetTime() - rosterReadAt > 30 then
+        roster, rosterReadAt = DW.ReadGuildRoster(), GetTime()
+    end
+    if guid then
+        for _, member in ipairs(roster) do
+            if member.guid == guid then
+                return member
+            end
+        end
+    end
+    if name then
+        for _, member in ipairs(roster) do
+            if DW.SameCharacter(member.key, name) then
+                return member
+            end
+        end
+    end
+    return nil
+end
+
+-- The voice a character is read with ("ML", "FH", ...), or "" when nothing
+-- is known about it: then the listener's own standard voice is used.
+function DW.VoiceFor(name, guid)
+    name, guid = Text(name), Text(guid)
+    local member = MemberOf(name, guid)
+    local rp = member and DW.RPOf(member)
+    if rp and rp.voice ~= "" then
+        return rp.voice
+    end
+    guid = guid or (member and member.guid)
+    if type(guid) == "string" and guid:find("^Player%-") and type(GetPlayerInfoByGUID) == "function" then
+        local ok, _, _, _, race, sex = pcall(GetPlayerInfoByGUID, guid)
+        if ok and not DW.IsSecret(sex) and (sex == 2 or sex == 3) then
+            return (sex == 2 and "M" or "F") .. (Text(race) and RACE_PITCH[race] or "N")
+        end
+    end
+    return ""
+end
+
+-- A chat line as it should be heard: without the game's codes for colours,
+-- links and icons (a link keeps its text), without raid marks like {star}
+-- and without web addresses, which nobody wants read out.
+local function Hearable(text)
+    text = tostring(text or "")
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", "")
+    text = text:gsub("|cn[^:]*:", "")
+    text = text:gsub("|r", "")
+    text = text:gsub("|H.-|h(.-)|h", "%1")
+    text = text:gsub("|T.-|t", "")
+    text = text:gsub("|A.-|a", "")
+    text = text:gsub("|K.-|k", "")
+    text = text:gsub("{[^{}]*}", "")
+    text = text:gsub("%a+://%S+", "")
+    text = text:gsub("www%.%S+", "")
+    text = text:gsub("|", " ")
+    text = text:gsub("%s+", " ")
+    text = text:gsub("^ ", "")
+    text = text:gsub(" $", "")
+    return text
+end
+
+-- Reads a chat line aloud, after what is being read and what waits. owner
+-- says where it came from (the Chat tab uses one for the chat and one for
+-- the whispers), so that DW.StopSpeaking(owner) can take those lines away.
+-- voice: the voice the listener has saved for this person ("ML", ...), which
+-- goes before the character's own. Returns true when the line was taken.
+function DW.SpeakChat(owner, name, guid, text, voice)
+    if not DW.CanSpeak() then
+        return false
+    end
+    text = Hearable(text)
+    if text == "" then
+        return false
+    end
+    local first = Text(name) and name:match("^([^%-%s]+)") or ""
+    local last = lastSpeaker[owner]
+    if first ~= "" and not (last and last.name == first and GetTime() - last.at < SAME_SPEAKER) then
+        text = first .. ": " .. text
+    end
+    lastSpeaker[owner] = { name = first, at = GetTime() }
+    return DW.SpeakLater(text, (Text(voice) and voice ~= "" and voice) or DW.VoiceFor(name, guid), owner)
+end
+
+-- Reads some chat lines of one person aloud now (the player asked for it):
+-- whatever was being read stops. Returns true when it started.
+function DW.ReadChat(owner, name, guid, lines, voice)
+    local heard = {}
+    for _, line in ipairs(lines) do
+        local text = Hearable(line)
+        if text ~= "" then
+            heard[#heard + 1] = text
+        end
+    end
+    if #heard == 0 then
+        return false
+    end
+    return DW.Speak(table.concat(heard, "\n"), (Text(voice) and voice ~= "" and voice) or DW.VoiceFor(name, guid), owner)
+end
+
+-- A voice in words, as the RP page names them: "Woman, high".
+function DW.VoiceName(voice)
+    local gender, pitch = (voice or ""):sub(1, 1), (voice or ""):sub(2, 2)
+    local who = (gender == "M" and L.RP_VOICE_MALE) or (gender == "F" and L.RP_VOICE_FEMALE)
+    if not who then
+        return nil
+    end
+    local how = (pitch == "L" and L.RP_PITCH_LOW) or (pitch == "H" and L.RP_PITCH_HIGH) or L.RP_PITCH_NORMAL
+    return who .. ", " .. how:lower()
+end
+DW.VOICES = { "ML", "MN", "MH", "FL", "FN", "FH" }
 
 -- The RP page ---------------------------------------------------------------------
 
@@ -435,6 +688,414 @@ local function Letters(text)
     return count
 end
 
+-- The family tree on the page ---------------------------------------------------------
+--
+-- The left box of the page shows the story or the family tree; two small
+-- chips above it choose. On someone else's card the tree is drawn in three
+-- generations, with the character in the middle: the generation before
+-- above (father, mother, mentor), brothers, sisters and the spouse beside,
+-- the generation after below (sons, daughters, apprentices), and friends
+-- and others on a line of their own. On your own card it is a list you
+-- fill in: what each person is to the character, and a name.
+--
+-- A spouse who is a member of the guild counts only when both have put the
+-- other in (Profile.lua). Until then it waits, and is shown to nobody but
+-- the two it is about; the one who is asked answers on their own page.
+
+local TREE_WIDTH = LEFT_WIDTH - 16 -- inside the box
+local BOX_WIDTH, BOX_HEIGHT, BOX_GAP, STEM = 118, 34, 6, 12
+local BOXES_ACROSS = 6             -- more than this in a row goes on a second line
+local KIN_ROW = 26
+
+-- What a person is, in words, and the row of the tree it stands in.
+local function KinName(code)
+    for _, kind in ipairs(DW.KIN) do
+        if kind.code == code then
+            return L[kind.key], kind.row
+        end
+    end
+    return tostring(code), 4
+end
+
+-- A member's tree as this player may see it: a spouse who has not confirmed
+-- is left out, unless the player is one of the two.
+local function VisibleKin(member, mine)
+    local list = DW.KinOf(member)
+    if not list then
+        return nil
+    end
+    local me = DW.MyGUID()
+    local out = {}
+    for _, entry in ipairs(list) do
+        if entry.state ~= "waiting" or mine or (me ~= nil and entry.guid == me) then
+            out[#out + 1] = entry
+        end
+    end
+    return #out > 0 and out or nil
+end
+
+local function GetTreeBox(tree, index)
+    local box = tree.boxes[index]
+    if box then
+        return box
+    end
+    box = CreateFrame("Button", nil, tree, "BackdropTemplate")
+    box:SetBackdrop(DW.PANEL_BACKDROP)
+    box.rel = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    box.rel:SetPoint("TOPLEFT", 4, -4)
+    box.rel:SetPoint("TOPRIGHT", -4, -4)
+    box.rel:SetJustifyH("CENTER")
+    box.rel:SetWordWrap(false)
+    box.name = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    box.name:SetPoint("BOTTOMLEFT", 4, 5)
+    box.name:SetPoint("BOTTOMRIGHT", -4, 5)
+    box.name:SetJustifyH("CENTER")
+    box.name:SetWordWrap(false)
+    -- A member: a click opens that member's card.
+    box:SetScript("OnClick", function(self)
+        if self.member and DW.ShowMemberCard then
+            GameTooltip:Hide()
+            DW.ShowMemberCard(DW.AltCardRow and DW.AltCardRow(self.member) or self.member, "rp")
+        end
+    end)
+    box:SetScript("OnEnter", function(self)
+        if not self.tipName then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.tipName, 1, 1, 1)
+        if self.tipRel then
+            GameTooltip:AddLine(self.tipRel, 0.75, 0.75, 0.75)
+        end
+        if self.member then
+            GameTooltip:AddLine(L.RP_KIN_TIP, 0.60, 0.60, 0.60, true)
+        end
+        GameTooltip:Show()
+    end)
+    box:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    tree.boxes[index] = box
+    return box
+end
+
+-- Draws a tree in its box: entries as DW.KinOf gives them, selfName the
+-- name in the middle.
+local function DrawTree(tree, entries, selfName)
+    local rows = { {}, {}, {}, {} }
+    for _, entry in ipairs(entries) do
+        local _, row = KinName(entry.rel)
+        rows[row][#rows[row] + 1] = entry
+    end
+    -- The character stands in the middle row: brothers and sisters before
+    -- it, the spouse after.
+    local middle = {}
+    for _, entry in ipairs(rows[2]) do
+        if entry.rel ~= "SP" then
+            middle[#middle + 1] = entry
+        end
+    end
+    middle[#middle + 1] = { self = true, name = selfName }
+    for _, entry in ipairs(rows[2]) do
+        if entry.rel == "SP" then
+            middle[#middle + 1] = entry
+        end
+    end
+    rows[2] = middle
+
+    local used, stems, y = 0, 0, -8
+    local function Place(list, from)
+        from = from or 1
+        local count = math.min(BOXES_ACROSS, #list - from + 1)
+        local width = math.min(BOX_WIDTH, math.floor((TREE_WIDTH - (count - 1) * BOX_GAP) / count))
+        local x = 8 + math.floor((TREE_WIDTH - (count * width + (count - 1) * BOX_GAP)) / 2)
+        for index = from, from + count - 1 do
+            local entry = list[index]
+            used = used + 1
+            local box = GetTreeBox(tree, used)
+            box:ClearAllPoints()
+            box:SetPoint("TOPLEFT", x, y)
+            box:SetSize(width, BOX_HEIGHT)
+            box.entry, box.member = entry, entry.member
+            if entry.self then
+                box.rel:SetText(L.RP_KIN_SELF)
+                box.name:SetText(entry.name)
+                box.name:SetTextColor(1.00, 0.82, 0.00)
+                box:SetBackdropColor(0.30, 0.22, 0.05, 0.95)
+                box:SetBackdropBorderColor(1.00, 0.82, 0.00, 1)
+                box.tipName, box.tipRel = entry.name, nil
+            else
+                local rel = KinName(entry.rel)
+                if entry.state == "waiting" then
+                    rel = L.RP_KIN_WAITING:format(rel)
+                end
+                local colour = entry.member and RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.member.class]
+                box.rel:SetText(rel)
+                box.name:SetText(entry.name)
+                if entry.state == "waiting" then
+                    box.name:SetTextColor(0.55, 0.55, 0.55)
+                elseif colour then
+                    box.name:SetTextColor(colour.r, colour.g, colour.b)
+                else
+                    box.name:SetTextColor(1, 1, 1)
+                end
+                box:SetBackdropColor(0.10, 0.10, 0.12, 0.90)
+                box:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
+                box.tipName, box.tipRel = entry.name, rel
+            end
+            box:Show()
+            x = x + width + BOX_GAP
+        end
+        y = y - BOX_HEIGHT
+        if from + count <= #list then
+            y = y - 4
+            Place(list, from + count)
+        end
+    end
+    -- The line from one generation to the next.
+    local function Stem()
+        stems = stems + 1
+        local stem = tree.stems[stems]
+        if not stem then
+            stem = tree:CreateTexture(nil, "ARTWORK")
+            stem:SetColorTexture(0.60, 0.60, 0.60, 1)
+            tree.stems[stems] = stem
+        end
+        stem:ClearAllPoints()
+        stem:SetPoint("TOPLEFT", 8 + math.floor(TREE_WIDTH / 2), y)
+        stem:SetSize(1, STEM)
+        stem:Show()
+        y = y - STEM
+    end
+    if #rows[1] > 0 then
+        Place(rows[1])
+        Stem()
+    end
+    Place(rows[2])
+    if #rows[3] > 0 then
+        Stem()
+        Place(rows[3])
+    end
+    tree.others:SetShown(#rows[4] > 0)
+    if #rows[4] > 0 then
+        y = y - 10
+        tree.others:ClearAllPoints()
+        tree.others:SetPoint("TOPLEFT", 8, y)
+        tree.others:SetText(L.RP_KIN_OTHERS)
+        y = y - 16
+        Place(rows[4])
+    end
+    for index = used + 1, #tree.boxes do
+        tree.boxes[index]:Hide()
+    end
+    for index = stems + 1, #tree.stems do
+        tree.stems[index]:Hide()
+    end
+    tree.used = used
+end
+
+local function CreateTree(parent)
+    local tree = Holder(parent, LEFT, -100, LEFT_WIDTH, 282)
+    tree.boxes, tree.stems = {}, {}
+    tree.others = tree:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    return tree
+end
+
+-- The two chips above the left box: the story, or the family tree.
+local function CreateSides(page, parent, y)
+    local sides = {}
+    for index, side in ipairs({ "story", "family" }) do
+        local chip = SmallChip(parent, 84, 20)
+        chip:SetPoint("TOPLEFT", LEFT + (index - 1) * 88, y)
+        chip:SetScript("OnClick", function()
+            if page.side ~= side then
+                page.side = side
+                page:Paint()
+                page:PaintSide(true)
+            end
+        end)
+        sides[side] = chip
+    end
+    return sides
+end
+
+-- One line of the list on your own card: what the person is (a click
+-- opens the choices), the name, how a spouse stands, and a button that
+-- takes the line away.
+local function GetKinRow(page, k, index)
+    local row = k.rows[index]
+    if row then
+        return row
+    end
+    row = CreateFrame("Frame", nil, k.content)
+    row:SetSize(LEFT_WIDTH - 36, 24)
+    row:SetPoint("TOPLEFT", 0, -(index - 1) * KIN_ROW)
+    row.rel = SmallChip(row, 112, 22)
+    row.rel:SetPoint("TOPLEFT", 0, -1)
+    row.rel:SetScript("OnClick", function(self)
+        page:ChooseRelation(self, index)
+    end)
+    local holder = Holder(row, 118, -1, 214, 22)
+    row.name = CreateFrame("EditBox", nil, holder)
+    row.name:SetFontObject(ChatFontNormal or "ChatFontNormal")
+    row.name:SetPoint("TOPLEFT", 6, -3)
+    row.name:SetSize(202, 16)
+    row.name:SetAutoFocus(false)
+    row.name:SetMaxLetters(DW.KIN_NAME_LETTERS)
+    row.name:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    row.name:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+    end)
+    holder:EnableMouse(true)
+    holder:SetScript("OnMouseDown", function()
+        row.name:SetFocus()
+    end)
+    row.name:HookScript("OnTextChanged", function(self)
+        local entry = page.kinDraft and page.kinDraft[index]
+        if page.loading or not entry then
+            return
+        end
+        entry.name = self:GetText() or ""
+        DW.SetMyKin(page.kinDraft)
+        page:PaintKinStates()
+    end)
+    page:Hold(row.name)
+    row.state = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.state:SetPoint("LEFT", holder, "RIGHT", 6, 0)
+    row.state:SetWidth(70)
+    row.state:SetJustifyH("LEFT")
+    row.state:SetWordWrap(false)
+    row.remove = SmallChip(row, 22, 22)
+    row.remove:SetPoint("TOPRIGHT", 0, -1)
+    row.remove.label:SetText("x")
+    row.remove:SetScript("OnClick", function()
+        page:RemoveKin(index)
+    end)
+    k.rows[index] = row
+    return row
+end
+
+-- The list on your own card.
+local function CreateKinEditor(page, e)
+    local k = Holder(e, LEFT, -80, LEFT_WIDTH, 270)
+    k.rows, k.altChips = {}, {}
+    k.add = SmallChip(k, 90, 22)
+    k.add:SetPoint("TOPLEFT", 8, -6)
+    k.add:SetScript("OnClick", function()
+        page:AddKin()
+    end)
+    -- Your own other characters (Alts.lua), one click each.
+    k.altsLabel = k:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    k.altsLabel:SetPoint("LEFT", k.add, "RIGHT", 10, 0)
+    for index = 1, 3 do
+        local chip = SmallChip(k, 84, 22)
+        chip:SetScript("OnClick", function(self)
+            if self.alt then
+                page:AddKin(self.alt, "RE")
+            end
+        end)
+        k.altChips[index] = chip
+    end
+    -- A member who has put you in as spouse, and waits for your answer.
+    k.ask = k:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    k.ask:SetPoint("TOPLEFT", 10, -37)
+    k.ask:SetWidth(300)
+    k.ask:SetJustifyH("LEFT")
+    k.ask:SetWordWrap(false)
+    k.no = SmallChip(k, 70, 22)
+    k.no:SetPoint("TOPRIGHT", -8, -32)
+    k.no:SetScript("OnClick", function()
+        if k.asker then
+            DW.AnswerKinRequest(k.asker, false)
+            page:PaintSide(true)
+        end
+    end)
+    k.yes = SmallChip(k, 76, 22)
+    k.yes:SetPoint("RIGHT", k.no, "LEFT", -6, 0)
+    k.yes:SetScript("OnClick", function()
+        if k.asker then
+            page:AddKin(k.asker.name, "SP")
+        end
+    end)
+    k.scroll = CreateFrame("ScrollFrame", "DragonworldRPKinScroll", k, "ScrollFrameTemplate")
+    k.content = CreateFrame("Frame", nil, k.scroll)
+    k.content:SetSize(LEFT_WIDTH - 36, 1)
+    k.scroll:SetScrollChild(k.content)
+    k.empty = Wrapped(k.content, 2, -4, LEFT_WIDTH - 44)
+    k.empty:SetTextColor(0.55, 0.55, 0.55)
+    return k
+end
+
+-- The list as it stands: the lines, your alts, and anyone who asks.
+-- structure: the lines themselves changed (added, removed, loaded), so the
+-- name boxes are filled again; otherwise what is being typed is left alone.
+local function PaintKinEditor(page, k, structure)
+    local draft = page.kinDraft or {}
+    k.add.label:SetText(L.RP_KIN_ADD)
+    k.add:SetDimmed(#draft >= DW.KIN_MAX)
+
+    -- Your alts that are not in the list yet.
+    local inList = {}
+    for _, entry in ipairs(draft) do
+        inList[(entry.name or ""):lower()] = true
+    end
+    local group = page.member and DW.AltGroupOf and DW.AltGroupOf(page.member)
+    local shown = 0
+    for _, alt in ipairs(group and group.members or {}) do
+        if shown < #k.altChips and alt.guid ~= page.member.guid and not inList[alt.name:lower()] then
+            shown = shown + 1
+            local chip = k.altChips[shown]
+            chip.alt = alt.name
+            chip.label:SetText(alt.name)
+            chip:ClearAllPoints()
+            if shown == 1 then
+                chip:SetPoint("LEFT", k.altsLabel, "RIGHT", 6, 0)
+            else
+                chip:SetPoint("LEFT", k.altChips[shown - 1], "RIGHT", 4, 0)
+            end
+            chip:Show()
+        end
+    end
+    for index = shown + 1, #k.altChips do
+        k.altChips[index].alt = nil
+        k.altChips[index]:Hide()
+    end
+    k.altsLabel:SetText(shown > 0 and L.RP_KIN_ALTS or "")
+
+    k.asker = DW.KinRequests()[1]
+    k.ask:SetShown(k.asker ~= nil)
+    k.yes:SetShown(k.asker ~= nil)
+    k.no:SetShown(k.asker ~= nil)
+    if k.asker then
+        k.ask:SetText(L.RP_SPOUSE_REQUEST:format(k.asker.name))
+        k.yes.label:SetText(L.RP_CONFIRM)
+        k.no.label:SetText(L.RP_DECLINE)
+    end
+    k.scroll:ClearAllPoints()
+    k.scroll:SetPoint("TOPLEFT", 8, k.asker and -60 or -34)
+    k.scroll:SetPoint("BOTTOMRIGHT", -28, 6)
+
+    for index, entry in ipairs(draft) do
+        local row = GetKinRow(page, k, index)
+        row.rel.label:SetText((KinName(entry.rel)))
+        if structure then
+            page.loading = true
+            row.name:SetText(entry.name or "")
+            page.loading = false
+        end
+        row:Show()
+    end
+    for index = #draft + 1, #k.rows do
+        k.rows[index]:Hide()
+    end
+    k.content:SetHeight(math.max(1, #draft * KIN_ROW))
+    k.empty:SetText(L.RP_KIN_EMPTY)
+    k.empty:SetShown(#draft == 0)
+    page:PaintKinStates()
+end
+
 -- The part of the page you read on someone else's card.
 local function CreateView(page)
     local v = CreateFrame("Frame", nil, page)
@@ -462,7 +1123,7 @@ local function CreateView(page)
     v.read:SetScript("OnClick", function()
         local rp = page.member and DW.RPOf(page.member)
         if DW.IsSpeaking(page) then
-            DW.StopSpeaking()
+            DW.StopSpeaking(page)
         elseif rp and rp.story ~= "" then
             DW.Speak(rp.story, rp.voice, page)
         end
@@ -476,7 +1137,10 @@ local function CreateView(page)
         GameTooltip:Hide()
     end)
 
+    v.sides = CreateSides(page, v, -78)
+    v.tree = CreateTree(v)
     local holder = Holder(v, LEFT, -100, LEFT_WIDTH, 282)
+    v.storyHolder = holder
     v.storyScroll = CreateFrame("ScrollFrame", "DragonworldRPStoryScroll", holder, "ScrollFrameTemplate")
     v.storyScroll:SetPoint("TOPLEFT", 8, -6)
     v.storyScroll:SetPoint("BOTTOMRIGHT", -28, 6)
@@ -532,7 +1196,10 @@ local function CreateForm(page)
     e.storyLabel = Heading(e, LEFT, -62)
     e.count = e:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     e.count:SetPoint("TOPRIGHT", e, "TOPLEFT", LEFT + LEFT_WIDTH, -64)
+    e.sides = CreateSides(page, e, -58)
+    e.kin = CreateKinEditor(page, e)
     local holder = Holder(e, LEFT, -80, LEFT_WIDTH, 270)
+    e.storyHolder = holder
     -- A multi-line box grows with its text, so it sits in a scroll frame.
     e.storyScroll = CreateFrame("ScrollFrame", "DragonworldRPFormScroll", holder, "ScrollFrameTemplate")
     e.storyScroll:SetPoint("TOPLEFT", 8, -6)
@@ -614,7 +1281,7 @@ local function CreateForm(page)
     e.test:SetPoint("TOPLEFT", RIGHT, -312)
     e.test:SetScript("OnClick", function()
         if DW.IsSpeaking(e.test) then
-            DW.StopSpeaking()
+            DW.StopSpeaking(e.test)
             return
         end
         local rp = DW.GetMyRP()
@@ -625,7 +1292,7 @@ local function CreateForm(page)
     e.read:SetPoint("TOPLEFT", RIGHT + 144, -312)
     e.read:SetScript("OnClick", function()
         if DW.IsSpeaking(e.read) then
-            DW.StopSpeaking()
+            DW.StopSpeaking(e.read)
             return
         end
         local rp = DW.GetMyRP()
@@ -685,6 +1352,11 @@ function DW.CreateRPPage(card)
                 page:Paint()
             end
         end)
+        page:Hold(box)
+    end
+
+    -- While a box has the cursor the page is not sent.
+    function page:Hold(box)
         box:HookScript("OnEditFocusGained", function(self)
             focused = self
             DW.HoldRP(true)
@@ -735,6 +1407,7 @@ function DW.CreateRPPage(card)
             e.test:SetShown(canSpeak)
             e.read:SetShown(canSpeak and rp.story ~= "")
             e.voiceNote:SetText(canSpeak and L.RP_VOICE_NOTE or L.RP_NO_VOICES)
+            self:PaintSide()
             return
         end
         local member = self.member
@@ -776,6 +1449,135 @@ function DW.CreateRPPage(card)
                 text:SetTextColor(1, 1, 1)
             end
         end
+        self:PaintSide()
+    end
+
+    -- The left box: the story, or the family tree (page.side). structure:
+    -- the lines of your own list changed, so its name boxes are filled again.
+    function page:PaintSide(structure)
+        local v, e = self.view, self.form
+        if self.mine then
+            local family = self.side == "family"
+            e.sides.story.label:SetText(L.RP_STORY)
+            e.sides.family.label:SetText(L.RP_FAMILY)
+            e.sides.story:SetSelected(not family)
+            e.sides.family:SetSelected(family)
+            e.storyLabel:Hide()
+            e.storyHolder:SetShown(not family)
+            e.count:SetShown(not family)
+            e.kin:SetShown(family)
+            if family then
+                PaintKinEditor(self, e.kin, structure)
+            end
+            return
+        end
+        -- Someone else's card: the chips only when there is a tree to see.
+        local member = self.member
+        local kin = member and VisibleKin(member, false)
+        if not kin then
+            self.side = "story"
+        end
+        local family = self.side == "family"
+        v.sides.story.label:SetText(L.RP_STORY)
+        v.sides.family.label:SetText(L.RP_FAMILY)
+        v.sides.story:SetSelected(not family)
+        v.sides.family:SetSelected(family)
+        v.sides.story:SetShown(kin ~= nil)
+        v.sides.family:SetShown(kin ~= nil)
+        v.storyLabel:SetShown(kin == nil)
+        v.storyHolder:SetShown(not family)
+        v.tree:SetShown(family)
+        if family then
+            v.read:Hide()
+            local rp = DW.RPOf(member)
+            DrawTree(v.tree, kin, rp and rp.name ~= "" and rp.name or member.name)
+        end
+    end
+
+    -- Your own list. kinDraft is the list as it stands on the page: it may
+    -- have a line with no name yet, which is not saved before it has one.
+    function page:AddKin(name, rel)
+        if not self.kinDraft or #self.kinDraft >= DW.KIN_MAX then
+            return
+        end
+        self.kinDraft[#self.kinDraft + 1] = { rel = rel or "FR", name = name or "" }
+        if name then
+            DW.SetMyKin(self.kinDraft)
+        end
+        self:PaintSide(true)
+    end
+
+    function page:RemoveKin(index)
+        if self.kinDraft and self.kinDraft[index] then
+            table.remove(self.kinDraft, index)
+            DW.SetMyKin(self.kinDraft)
+            self:PaintSide(true)
+        end
+    end
+
+    -- What the person on a line is: a menu with the choices.
+    function page:ChooseRelation(owner, index)
+        local entry = self.kinDraft and self.kinDraft[index]
+        if not entry then
+            return
+        end
+        local function IsSelected(code)
+            return entry.rel == code
+        end
+        local function Select(code)
+            entry.rel = code
+            DW.SetMyKin(page.kinDraft)
+            page:PaintSide()
+        end
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(owner, function(_, root)
+                root:CreateTitle(L.RP_FAMILY)
+                for _, kind in ipairs(DW.KIN) do
+                    root:CreateRadio(L[kind.key], IsSelected, Select, kind.code)
+                end
+            end)
+            return
+        end
+        -- Without a menu: the next one in the list.
+        for at, kind in ipairs(DW.KIN) do
+            if kind.code == entry.rel then
+                Select(DW.KIN[at % #DW.KIN + 1].code)
+                return
+            end
+        end
+        Select(DW.KIN[1].code)
+    end
+
+    -- How each spouse on your list stands: waiting for the other's answer,
+    -- or confirmed.
+    function page:PaintKinStates()
+        local k = self.form.kin
+        local states = {}
+        for _, entry in ipairs(self.member and DW.KinOf(self.member) or {}) do
+            if entry.rel == "SP" and entry.state then
+                states[entry.name:lower()] = entry.state
+            end
+        end
+        for index, entry in ipairs(self.kinDraft or {}) do
+            local row = k.rows[index]
+            local state = entry.rel == "SP" and states[(entry.name or ""):lower()]
+            if row then
+                row.state:SetText((state == "confirmed" and L.RP_KIN_CONFIRMED) or (state == "waiting" and L.RP_KIN_WAITS) or "")
+                if state == "confirmed" then
+                    row.state:SetTextColor(0.25, 1.00, 0.25)
+                else
+                    row.state:SetTextColor(0.75, 0.75, 0.75)
+                end
+            end
+        end
+    end
+
+    -- Stops what this page is reading, and nothing else (chat that is read
+    -- aloud goes on).
+    function page:Quiet()
+        DW.StopSpeaking(self)
+        DW.StopSpeaking(self.form.test)
+        DW.StopSpeaking(self.form.read)
     end
 
     function page:Display(member, mine)
@@ -787,9 +1589,8 @@ function DW.CreateRPPage(card)
         self.form:SetShown(mine)
         if not same then
             -- Another card: whatever was being read or written belongs to the last one.
-            if DW.IsSpeaking(self) or DW.IsSpeaking(self.form.test) or DW.IsSpeaking(self.form.read) then
-                DW.StopSpeaking()
-            end
+            self:Quiet()
+            self.side = "story"
             if mine then
                 local rp = DW.GetMyRP()
                 self.loading = true
@@ -797,9 +1598,21 @@ function DW.CreateRPPage(card)
                     box:SetText(rp[box.field])
                 end
                 self.loading = false
-            elseif self.view.storyScroll.SetVerticalScroll then
-                self.view.storyScroll:SetVerticalScroll(0)
+                self.kinDraft = DW.GetMyKin()
+            else
+                if self.view.storyScroll.SetVerticalScroll then
+                    self.view.storyScroll:SetVerticalScroll(0)
+                end
+                -- Nothing but a family tree: open on it.
+                local rp = member and DW.RPOf(member)
+                if rp and rp.story == "" and VisibleKin(member, false) then
+                    self.side = "family"
+                end
             end
+            self:Show()
+            self:Paint()
+            self:PaintSide(true)
+            return
         end
         self:Show()
         self:Paint()
@@ -809,9 +1622,7 @@ function DW.CreateRPPage(card)
         if not self:IsShown() then
             return
         end
-        if DW.IsSpeaking(self) or DW.IsSpeaking(self.form.test) or DW.IsSpeaking(self.form.read) then
-            DW.StopSpeaking()
-        end
+        self:Quiet()
         if focused then
             focused:ClearFocus()
         end
@@ -851,7 +1662,15 @@ DW.AddDebug("rp", function(add)
     table.sort(events)
     add("opplesing: Windows " .. text(type(IsWindowsClient) == "function" and IsWindowsClient()) .. " | tagger feilet " .. text(speech.tagsFailed == true)
         .. " | biter sendt " .. text(speech.spoken or 0) .. " | hendelser: " .. (#events > 0 and table.concat(events, ", ") or "ingen")
-        .. " | siste feil: " .. text(speech.problem) .. " | leser nå: " .. text(speech.active))
+        .. " | siste feil: " .. text(speech.problem) .. " | leser nå: " .. text(speech.active) .. " | venter: " .. #speech.queue)
+    add("egne valg: menn " .. text(DW.GetSpeechVoice("M")) .. ", damer " .. text(DW.GetSpeechVoice("F")))
+    local guid = DW.MyGUID()
+    local info = "finnes ikke"
+    if type(GetPlayerInfoByGUID) == "function" and guid then
+        local ok, _, _, _, race, sex = pcall(GetPlayerInfoByGUID, guid)
+        info = ok and ("rase " .. text(race) .. ", kjønn " .. text(sex)) or "feil"
+    end
+    add("chat-opplesing: GetPlayerInfoByGUID for deg: " .. info .. " | stemmen din i chat: " .. text(DW.VoiceFor(nil, guid)))
     local sentSheet, sentStory, waiting, held = DW.RPProfileStats()
     local mine = DW.GetMyRP()
     add("rp-siden: ark sendt " .. text(sentSheet) .. " | historie sendt " .. text(sentStory) .. " (" .. #mine.story .. " byte) | venter på medlemslisten: "

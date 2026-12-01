@@ -4,6 +4,8 @@ A guild addon for World of Warcraft Forever that works in any guild. English, No
 
 It was called Dragonworld before. The addon's folder, `/dw`, the files you download and the program Dragonworld Updater still carry that name.
 
+Also on CurseForge: [Dragonworks-Guild/Community](https://www.curseforge.com/wow/addons/dragonworks-guild-community). The CurseForge app keeps that copy updated; a new version gets there a little later than here.
+
 Questions, bugs and wishes: join the [Dragonworks Discord](https://discord.gg/dt5xn7tGN9), or open an [issue](https://github.com/Samuron39/Dragonworld/issues) here.
 
 ## English
@@ -109,6 +111,7 @@ Zonder zegt de addon "Werk Dragonworks bij!" in het spel. Sluit het spel, dubbel
 - `update.ps1` must also work in PowerShell's Constrained Language Mode, which Smart App Control turns on for scripts that aren't signed: only PowerShell's own commands, and .NET or COM only with a fallback (`tar.exe` for the zip, `schtasks.exe` for the task). To test, run it from a session after `$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'`.
 - The addons in the guild tell each other their version over addon messages, since an addon cannot read the internet; the one with an older version gets the update window.
 - `tools/curseforge-zip.ps1` builds `dist/Dragonworld-CurseForge.zip`, the copy for CurseForge: the same addon without the `Updater` folder, and with `DW.CURSEFORGE = true` in its `Version.lua`, so it says "update in the CurseForge app" instead of naming the updater and the download link. `tools/release.ps1` runs it for every release; `curseforge/` has the project page's summary, description and logo.
+- The wedding banner's tune (`Dragonworld/Media/wedding.mp3`) is made by `tools/make_wedding_tune.js` from the notes alone: the opening of the Bridal Chorus from Wagner's Lohengrin (1850, in the public domain), set as a short fanfare for horns, trumpets, strings, timpani and bells, about eight seconds. Writing an mp3 needs an encoder, which is fetched for that one run and is not part of the repository (the script's header says how).
 - The Professions tab's routes (`Dragonworld/Modules/ProfessionData.lua`) are worked out by `tools/make_profession_data.js` from three things: what the addon itself reads in the game, the game client's own tables as [wago.tools](https://wago.tools) publishes them (the skill where a recipe turns yellow, and the recipes of professions we have not opened in the game), and [Warcraft Wiki](https://warcraft.wiki.gg)'s pages of Forever recipes (which recipes a trainer teaches, and at which skill). Because that one file builds on Warcraft Wiki's text, it is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): you may copy and change it if you credit Warcraft Wiki and Dragonworks and share it under the same licence. `docs/forever-api.md` ("Profession data") tells how to work the routes out again after a game patch.
 
 ## License

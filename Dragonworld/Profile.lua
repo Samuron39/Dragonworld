@@ -11,7 +11,12 @@
 --     card, and is shown with an icon in the Roster tab.
 --   * the RP page (Roleplay.lua): the character as it is played in roleplay.
 --     A sheet (RP name, title, at first glance, what it does right now, in or
---     out of character, and the voice it is read aloud with) and a story.
+--     out of character, and the voice it is read aloud with), a story, and a
+--     family tree: up to twelve people the character is related to, each a
+--     name with what they are (father, sister, spouse, friend ...). A name
+--     that is a member's is tied to that member. A spouse who is a member
+--     counts only when both have put the other in as spouse: until then it
+--     waits, and the other is asked to confirm it.
 -- Each addon only sends its own, and only when something has changed. On
 -- login it asks the others for what has changed since it was last online (see
 -- "What we have received" in Comm.lua). Everyone
@@ -52,7 +57,12 @@
 --                                     deleted. Fields added later come after these.
 --   Y key time no/count text          the RP story ("~n" is a line break, "~~" is "~";
 --                                     empty = deleted), in up to STORY_PARTS pieces.
---                                     C and Y are taken only from the character itself.
+--   F key time no/count text          the RP family tree: three fields for each person,
+--                                     each as "<bytes>:<text>": what they are (two
+--                                     letters, DW.KIN), the member's GUID without
+--                                     "Player-" (empty for a name that is not a
+--                                     member's), and the name. Empty = deleted.
+--                                     C, Y and F are taken only from the character itself.
 --   K guid time state list            main and alts (Alts.lua): state S (shown; list = the
 --                                     characters that belong together, main first, as GUIDs
 --                                     without "Player-", comma-separated, 1-12 including
@@ -65,8 +75,8 @@
 --                                     Accepted only from that character.
 --   R time                            send me what you have changed after time (server time)
 --   R                                 send me everything (the first time, and once a week)
--- The time in P/E/T/A/O/C/Y/K is when that part was last changed. Older
--- versions do not know O, K, C and Y and ignore them.
+-- The time in P/E/T/A/O/C/Y/F/K is when that part was last changed. Older
+-- versions do not know O, K, C, Y and F and ignore them.
 -- Long texts are split into pieces and put together again at the receiver.
 
 local ADDON_NAME, DW = ...
@@ -124,7 +134,10 @@ end
 --   roles   = { time, text = "TH" },
 --   rp      = { time, status, voice, name, title, glance, now },   the RP sheet
 --   story   = { time, text },                                      the RP story
+--   kin     = { time, list = { { rel, name, guid }, ... } },        the RP family tree
 -- }
+-- Your own also has kinDeclined = { [guid] = true } for those you said no to
+-- as spouse, and kinTold for those whose asking you have been told about.
 -- Your own also has gear.raw and talents.raw (the text that is sent),
 -- sent = { [P/E/T/A/O/C/Y] = the time of what was last sent } and rolesAsked
 -- (true once you have been asked about the role the first time, even if you
@@ -619,6 +632,139 @@ local function SheetIsEmpty(rp)
     return true
 end
 
+-- The family tree: who a person in it is to the character. row is where the
+-- page draws them: 1 above the character (the generation before), 2 beside,
+-- 3 below (the generation after), 4 on the line of friends and others.
+DW.KIN = {
+    { code = "FA", key = "RP_KIN_FATHER", row = 1 },
+    { code = "MO", key = "RP_KIN_MOTHER", row = 1 },
+    { code = "ME", key = "RP_KIN_MENTOR", row = 1 },
+    { code = "BR", key = "RP_KIN_BROTHER", row = 2 },
+    { code = "SI", key = "RP_KIN_SISTER", row = 2 },
+    { code = "SP", key = "RP_KIN_SPOUSE", row = 2 },
+    { code = "SO", key = "RP_KIN_SON", row = 3 },
+    { code = "DA", key = "RP_KIN_DAUGHTER", row = 3 },
+    { code = "AP", key = "RP_KIN_APPRENTICE", row = 3 },
+    { code = "RE", key = "RP_KIN_RELATIVE", row = 4 },
+    { code = "FR", key = "RP_KIN_FRIEND", row = 4 },
+    { code = "RI", key = "RP_KIN_RIVAL", row = 4 },
+}
+DW.KIN_MAX = 12
+DW.KIN_NAME_LETTERS = 40
+local KIN_NAME_BYTES = 80
+local KIN_BY_CODE = {}
+for _, kind in ipairs(DW.KIN) do
+    KIN_BY_CODE[kind.code] = kind
+end
+
+local function CleanKinName(text)
+    text = tostring(text or ""):gsub("[%c|]", " ")
+    text = text:gsub("^%s+", "")
+    text = text:gsub("%s+$", "")
+    local out, letters, bytes = {}, 0, 0
+    for char in text:gmatch(UTF8_CHAR) do
+        if letters >= DW.KIN_NAME_LETTERS or bytes + #char > KIN_NAME_BYTES then
+            break
+        end
+        out[#out + 1] = char
+        letters = letters + 1
+        bytes = bytes + #char
+    end
+    return table.concat(out)
+end
+
+local function IsPlayerGUID(guid)
+    return type(guid) == "string" and #guid <= 60 and guid:find("^Player%-[%w]+%-[%w]+$") ~= nil
+end
+
+-- A list of people as it is kept: what is not a person of the tree is left
+-- out, and no member is in it twice as the same thing.
+local function CleanKin(list)
+    local out, seen = {}, {}
+    for _, entry in ipairs(type(list) == "table" and list or {}) do
+        if #out >= DW.KIN_MAX then
+            break
+        end
+        local rel = type(entry) == "table" and entry.rel
+        local name = type(entry) == "table" and CleanKinName(entry.name) or ""
+        local guid = type(entry) == "table" and IsPlayerGUID(entry.guid) and entry.guid or nil
+        local mark = guid and (tostring(rel) .. guid)
+        if KIN_BY_CODE[rel] and name ~= "" and not (mark and seen[mark]) then
+            if mark then
+                seen[mark] = true
+            end
+            out[#out + 1] = { rel = rel, name = name, guid = guid }
+        end
+    end
+    return out
+end
+
+-- The tree as it is sent: for each person three fields, each as "<bytes>:<text>".
+local function KinText(list)
+    local parts = {}
+    for _, entry in ipairs(list) do
+        for _, value in ipairs({ entry.rel, entry.guid and entry.guid:sub(8) or "", entry.name }) do
+            parts[#parts + 1] = #value .. ":" .. value
+        end
+    end
+    return table.concat(parts)
+end
+
+-- The people of a received tree, cleaned, or nil when it is not a tree.
+local function ParseKin(text)
+    local list, at = {}, 1
+    while at <= #text do
+        local values = {}
+        for index = 1, 3 do
+            local digits = text:match("^(%d+):", at)
+            local size = digits and #digits <= 4 and tonumber(digits)
+            if not size or at + #digits + size > #text then
+                return nil
+            end
+            values[index] = text:sub(at + #digits + 1, at + #digits + size)
+            at = at + #digits + 1 + size
+        end
+        list[#list + 1] = { rel = values[1], name = values[3], guid = values[2] ~= "" and ("Player-" .. values[2]) or nil }
+        if #list > DW.KIN_MAX then
+            return nil
+        end
+    end
+    return CleanKin(list)
+end
+
+-- The people in a profile's tree (never nil).
+local function KinList(profile)
+    local kin = profile and type(profile.kin) == "table" and profile.kin or nil
+    return kin and type(kin.list) == "table" and kin.list or {}
+end
+
+-- Does this tree have the character with this GUID as spouse?
+local function HasSpouse(list, guid)
+    for _, entry in ipairs(list) do
+        if entry.rel == "SP" and entry.guid == guid then
+            return true
+        end
+    end
+    return false
+end
+
+-- Functions that are called when anyone's RP page changes (the sheet, the
+-- story or the family tree), your own or another member's.
+local rpListeners = {}
+
+function DW.OnRPChanged(callback)
+    rpListeners[#rpListeners + 1] = callback
+end
+
+local function RPChanged()
+    for _, callback in ipairs(rpListeners) do
+        local ok, problem = pcall(callback)
+        if not ok then
+            DW.PrintError(L.ERROR, problem)
+        end
+    end
+end
+
 -- Sharing -----------------------------------------------------------------------
 
 local Send = DW.CreateSender(PREFIX)
@@ -828,6 +974,13 @@ local function Publish(since)
             sent.Y = story.time
             SendText("Y", key, story.time, EncodeStory(story.text), STORY_PARTS)
         end
+        -- The family tree is changed with clicks too, and waits for them as the sheet does.
+        local kin = profile.kin
+        if DueRP("F", kin) and type(kin.list) == "table" and not (rpClicking and since == nil)
+            and not (from == 0 and #kin.list == 0 and sent.F == kin.time) then
+            sent.F = kin.time
+            SendText("F", key, kin.time, KinText(kin.list))
+        end
     end
     -- Main and alts: only this character can send its record. It goes out at
     -- the first send of each character's session (its login), after a change,
@@ -906,6 +1059,32 @@ local function DropOldPendingRP()
     end
 end
 
+-- Someone has put you in as spouse, and you have not answered: say so in
+-- chat, once for each one who asks. (The answer is given on your own RP
+-- page; see DW.KinRequests.)
+local function TellSpouseAsked(key, list)
+    local mine = DW.MyGUID()
+    local myKey = mine and KeyOf(mine, "")
+    local profile = myKey and ProfileFor(myKey, true)
+    if not profile or key == myKey or not HasSpouse(list, mine) or HasSpouse(KinList(profile), key) then
+        return
+    end
+    if type(profile.kinTold) ~= "table" then
+        profile.kinTold = {}
+    end
+    if profile.kinTold[key] or (type(profile.kinDeclined) == "table" and profile.kinDeclined[key]) then
+        return
+    end
+    profile.kinTold[key] = true
+    local name = key
+    for _, member in ipairs(DW.ReadGuildRoster()) do
+        if member.guid == key then
+            name = member.name
+        end
+    end
+    DW.Print(L.RP_SPOUSE_ASKED:format(name))
+end
+
 local function StoreRP(kind, key, when, text, sender)
     local slot = key .. SEP .. kind
     if not SenderIsCharacter(key, sender) then
@@ -937,6 +1116,16 @@ local function StoreRP(kind, key, when, text, sender)
         end
         rp.time = when
         ProfileFor(key, true).rp = rp
+    elseif kind == "F" then
+        if profile and type(profile.kin) == "table" and (profile.kin.time or 0) >= when then
+            return
+        end
+        local list = ParseKin(text)
+        if not list then
+            return
+        end
+        ProfileFor(key, true).kin = { time = when, list = list }
+        TellSpouseAsked(key, list)
     else
         if profile and type(profile.story) == "table" and (profile.story.time or 0) >= when then
             return
@@ -944,6 +1133,7 @@ local function StoreRP(kind, key, when, text, sender)
         ProfileFor(key, true).story = { time = when, text = CleanStory(DecodeStory(text)) }
     end
     Changed()
+    RPChanged()
 end
 
 -- The roster has changed: try what waited for it again.
@@ -1133,7 +1323,7 @@ DW.OnGuildMessage(PREFIX, function(text, sender)
                 Changed()
             end
         end
-    elseif kind == "E" or kind == "T" or kind == "A" or kind == "C" or kind == "Y" then
+    elseif kind == "E" or kind == "T" or kind == "A" or kind == "C" or kind == "Y" or kind == "F" then
         local index, count = (fields[4] or ""):match("^(%d+)/(%d+)$")
         index, count = tonumber(index), tonumber(count)
         local most = kind == "Y" and STORY_PARTS or MAX_PARTS
@@ -1153,7 +1343,7 @@ DW.OnGuildMessage(PREFIX, function(text, sender)
         if entry.got == entry.count then
             incoming[slot] = nil
             local whole = table.concat(entry.parts, "", 1, entry.count)
-            if kind == "C" or kind == "Y" then
+            if kind == "C" or kind == "Y" or kind == "F" then
                 StoreRP(kind, key, when, whole, sender)
             else
                 Store(kind, key, when, whole)
@@ -1269,10 +1459,244 @@ function DW.RPOf(member)
         return nil
     end
     local view = RPView(profile)
-    if view.story == "" and SheetIsEmpty(view) then
+    view.kin = #KinList(profile)
+    if view.story == "" and SheetIsEmpty(view) and view.kin == 0 then
         return nil
     end
     return view
+end
+
+-- The family tree ---------------------------------------------------------------
+
+local function Letters(text)
+    local _, count = (text or ""):gsub("[^\128-\191]", "")
+    return count
+end
+
+-- The member list by GUID, for tying a person of a tree to a member.
+local function MembersByGuid()
+    local byGuid = {}
+    for _, member in ipairs(DW.ReadGuildRoster()) do
+        if member.guid then
+            byGuid[member.guid] = member
+        end
+    end
+    return byGuid
+end
+
+-- The people of your own tree: { { rel, name, guid }, ... } (a copy).
+function DW.GetMyKin()
+    local key = MyKey()
+    local out = {}
+    for index, entry in ipairs(KinList(key and ProfileFor(key))) do
+        out[index] = { rel = entry.rel, name = entry.name, guid = entry.guid }
+    end
+    return out
+end
+
+-- Saves your tree: a list of { rel, name } (rel one of DW.KIN's codes). A
+-- name that is a member's is tied to that member, unless the person is
+-- yourself. It is sent a little later, so several clicks become one message,
+-- and not while DW.HoldRP(true) is on.
+function DW.SetMyKin(list)
+    local key = MyKey()
+    if not key then
+        return
+    end
+    local profile = ProfileFor(key, true)
+    local members = DW.IsMember() and DW.ReadGuildRoster() or {}
+    local mine = DW.MyGUID()
+    local wanted = {}
+    for index, entry in ipairs(type(list) == "table" and list or {}) do
+        local name = type(entry) == "table" and CleanKinName(entry.name) or ""
+        local guid
+        for _, member in ipairs(members) do
+            if member.guid and member.guid ~= mine and name ~= "" and (member.name:lower() == name:lower() or DW.SameCharacter(member.key, name)) then
+                guid, name = member.guid, member.name
+                break
+            end
+        end
+        wanted[index] = { rel = type(entry) == "table" and entry.rel, name = name, guid = guid }
+    end
+    local clean = CleanKin(wanted)
+    local old = type(profile.kin) == "table" and profile.kin or nil
+    if (old and type(old.list) == "table" and KinText(old.list) == KinText(clean)) or (not old and #clean == 0) then
+        return
+    end
+    local sent = type(profile.sent) == "table" and profile.sent or {}
+    local before = old and tonumber(old.time) or 0
+    local when = (old and sent.F ~= old.time) and math.max(Now(), before) or math.max(Now(), before + 1)
+    profile.kin = { time = when, list = clean }
+    if not rpClicking and C_Timer and C_Timer.After then
+        rpClicking = true
+        C_Timer.After(2, function()
+            rpClicking = false
+            if DW.IsMember() then
+                Publish()
+            end
+        end)
+    end
+    Changed()
+    RPChanged()
+end
+
+-- A member's tree as the page shows it, or nil when there is none: a list of
+-- { rel, name, guid, member (the member the person is, or nil), state }.
+-- state is "confirmed" for a spouse who is a member and has this member as
+-- spouse too, "waiting" for one who has not (yet), and nil for everyone else.
+function DW.KinOf(member)
+    if type(member) ~= "table" then
+        return nil
+    end
+    local key = IsMe(member) and MyKey() or MemberKey(member)
+    local list = KinList(key and ProfileFor(key))
+    if #list == 0 then
+        return nil
+    end
+    local byGuid = DW.IsMember() and MembersByGuid() or {}
+    local out = {}
+    for index, entry in ipairs(list) do
+        local other = entry.guid and byGuid[entry.guid] or nil
+        local state
+        if entry.rel == "SP" and entry.guid then
+            state = HasSpouse(KinList(ProfileFor(entry.guid)), key) and "confirmed" or "waiting"
+        end
+        out[index] = { rel = entry.rel, name = other and other.name or entry.name, guid = entry.guid, member = other, state = state }
+    end
+    return out
+end
+
+-- The members who have put you in as spouse and wait for your answer: a
+-- list of roster rows. A "no" is forgotten when the other takes you out
+-- again, so a later asking is a new question.
+function DW.KinRequests()
+    local out = {}
+    local mine = DW.MyGUID()
+    local key = MyKey()
+    local profile = key and ProfileFor(key)
+    if not (mine and profile and DW.IsMember()) then
+        return out
+    end
+    local declined = type(profile.kinDeclined) == "table" and profile.kinDeclined or {}
+    local asking = {}
+    for _, member in ipairs(DW.ReadGuildRoster()) do
+        if member.guid and member.guid ~= mine and HasSpouse(KinList(ProfileFor(member.guid)), mine) then
+            asking[member.guid] = true
+            if not HasSpouse(KinList(profile), member.guid) and not declined[member.guid] then
+                out[#out + 1] = member
+            end
+        end
+    end
+    for guid in pairs(declined) do
+        if not asking[guid] then
+            declined[guid] = nil
+            if type(profile.kinTold) == "table" then
+                profile.kinTold[guid] = nil
+            end
+        end
+    end
+    return out
+end
+
+-- Your answer to a member who has put you in as spouse: yes puts that
+-- member in your own tree as spouse (which is what confirms it), no is
+-- remembered so you are not asked again.
+function DW.AnswerKinRequest(member, yes)
+    local key = MyKey()
+    if not (key and type(member) == "table" and member.guid) then
+        return
+    end
+    local profile = ProfileFor(key, true)
+    if yes then
+        local list = DW.GetMyKin()
+        if #list >= DW.KIN_MAX then
+            return false
+        end
+        list[#list + 1] = { rel = "SP", name = member.name }
+        DW.SetMyKin(list)
+        return true
+    end
+    if type(profile.kinDeclined) ~= "table" then
+        profile.kinDeclined = {}
+    end
+    profile.kinDeclined[member.guid] = true
+    Changed()
+    return true
+end
+
+-- What the guild has of roleplay, for the guild achievements
+-- (Modules\Achievements.lua): how many members have an RP page, how many a
+-- story of some length, how many are in character right now, how many
+-- couples have confirmed each other as spouse, how many of those have a son
+-- or a daughter in a tree, and the largest tree.
+local STORY_COUNTS = 200 -- letters: a story shorter than this is not counted
+
+-- The couples of the guild: two members who have each put the other in as
+-- spouse. A list of { key (the two GUIDs, the smaller first), one, other
+-- (roster rows, in the order of their names), child (true when either has a
+-- son or a daughter in the tree) }, sorted by key.
+function DW.RPCouples()
+    local couples = {}
+    if not DW.IsMember() then
+        return couples
+    end
+    local byGuid = MembersByGuid()
+    local spouses, children = {}, {}
+    for guid, member in pairs(byGuid) do
+        local key = IsMe(member) and MyKey() or guid
+        for _, entry in ipairs(KinList(key and ProfileFor(key))) do
+            if entry.rel == "SP" and entry.guid and byGuid[entry.guid] then
+                spouses[guid] = spouses[guid] or {}
+                spouses[guid][entry.guid] = true
+            elseif entry.rel == "SO" or entry.rel == "DA" then
+                children[guid] = true
+            end
+        end
+    end
+    for one, others in pairs(spouses) do
+        for other in pairs(others) do
+            if one < other and spouses[other] and spouses[other][one] then
+                local a, b = byGuid[one], byGuid[other]
+                if b.name < a.name then
+                    a, b = b, a
+                end
+                couples[#couples + 1] = { key = one .. "+" .. other, one = a, other = b, child = (children[one] or children[other]) and true or false }
+            end
+        end
+    end
+    table.sort(couples, function(x, y) return x.key < y.key end)
+    return couples
+end
+
+function DW.RPStats()
+    local stats = { pages = 0, stories = 0, inCharacter = 0, marriages = 0, families = 0, tree = 0 }
+    if not DW.IsMember() then
+        return stats
+    end
+    for _, couple in ipairs(DW.RPCouples()) do
+        stats.marriages = stats.marriages + 1
+        if couple.child then
+            stats.families = stats.families + 1
+        end
+    end
+    for _, member in ipairs(DW.ReadGuildRoster()) do
+        local key = IsMe(member) and MyKey() or MemberKey(member)
+        local profile = key and ProfileFor(key)
+        if profile then
+            local view, kin = RPView(profile), KinList(profile)
+            if view.story ~= "" or not SheetIsEmpty(view) or #kin > 0 then
+                stats.pages = stats.pages + 1
+            end
+            if Letters(view.story) >= STORY_COUNTS then
+                stats.stories = stats.stories + 1
+            end
+            if member.online and view.status == "I" then
+                stats.inCharacter = stats.inCharacter + 1
+            end
+            stats.tree = math.max(stats.tree, #kin)
+        end
+    end
+    return stats
 end
 
 -- Saves one text of your RP page: "status", "voice", "name", "title",
@@ -1341,6 +1765,7 @@ function DW.SetMyRP(field, value)
             end)
         end
         Changed()
+        RPChanged()
     end
 end
 
@@ -1357,6 +1782,7 @@ function DW.HoldRP(held)
             Publish()
         end
         Changed()
+        RPChanged()
     end
 end
 

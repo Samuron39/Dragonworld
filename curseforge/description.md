@@ -15,7 +15,7 @@ Each feature is a tab in the addon's window.
 ### For the guild
 
 - **Home**: what has happened since you last played. New announcements, events and polls, milestones, who levelled up, joined or left, and who is online now.
-- **Roster**: the whole guild in one list, also members who are offline, with level, rank, legacy points, professions and last online. Click a name for a member card with gear, talents, an "About me" and your own private notes. For roleplayers the card has an RP page: the character's RP name, title and story, whether you are in character, and a button that reads the story aloud.
+- **Roster**: the whole guild in one list, also members who are offline, with level, rank, legacy points, professions and last online. Click a name for a member card with gear, talents, an "About me" and your own private notes. For roleplayers the card has an RP page: the character's RP name, title and story, whether you are in character, and a button that reads the story aloud. A family tree ties characters together: parents, brothers and sisters, a spouse (which both must confirm), children, friends and rivals. When two members marry, everyone online gets a wedding banner. Guild achievements follow the guild's roleplay, from the first family to ten couples and a grand roleplay night.
 - **Who can craft it?**: search everything guild members can make, and see who can craft it and how many of them are online. An item's tooltip can show it too.
 - **Dungeons**: say which dungeons you want to run and why (quest, loot or xp), see who else is open for what, and whisper or invite from the list. **Lead a group** tells members with a fitting role and level that a group needs them, and they can ask to join with one click.
 - **Quest together**: the guild members in your zone, with those on the same quests as you at the top.
@@ -23,7 +23,7 @@ Each feature is a tab in the addon's window.
 - **Guild Events**: events with sign-up (coming, maybe, not coming), roles, standby, weekly repeats and reminders. An event can be put in the game's calendar.
 - **Achievements**: a banner with a Gratz! button when a member reaches level 20, 30, 40, 50 or 60, reaches 300 in a profession or completes a Legacy Challenge. Goals for the whole guild, and a welcome for new members.
 - **Guild Bank**: see what is in the guild bank without standing at it.
-- **Chat & Log**: the guild chat with a reply box, your whispers kept per person, and the guild log.
+- **Chat & Log**: the guild chat with a reply box, your whispers kept per person, and the guild log. New chat lines can be read aloud as they come, each character with a voice of its own. For whispers you choose per person: a button that reads what they wrote, a voice you save for them, and a box that reads their whispers the moment they arrive. You choose which of the voices on your computer reads men and which reads women.
 - **Announcements, Suggestions and polls**: messages from the officers to the whole guild, a suggestion box, and polls any member can start.
 
 ### For you
@@ -66,5 +66,7 @@ Found a bug, or is something missing? Join the [Dragonworks Discord](https://dis
 The Suggestions tab in the game is your own guild's suggestion box: what you write there is seen by your guild, and your guild master and officers answer it. It does not reach the addon's maker.
 
 ## Credits
+
+The wedding banner's tune is the opening of the Bridal Chorus from Richard Wagner's Lohengrin (1850, in the public domain), set as a short fanfare and made for this addon from the notes alone.
 
 The profession routes are worked out by the addon itself, from the game client's recipe tables (as published by [wago.tools](https://wago.tools/db2/)) and the trainer lists of [Warcraft Wiki](https://warcraft.wiki.gg/). Because it builds on Warcraft Wiki's text, the data file `Modules/ProfessionData.lua` is licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The rest of the addon is under the MIT License.
