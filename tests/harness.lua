@@ -1083,6 +1083,7 @@ function Frame:SetMaxLetters(letters) assert(self.kind == "EditBox" and type(let
 function Frame:SetNormalTexture(t) assert(self.kind == "Button" or self.kind == "CheckButton", "SetNormalTexture on non-button"); assert(t ~= nil); self.normalTexture = t end
 function Frame:GetText() assert(self.kind == "EditBox", "GetText on a frame that is not an EditBox"); return self.text or "" end
 function Frame:SetAutoFocus(auto) assert(self.kind == "EditBox", "SetAutoFocus on non-EditBox") end
+function Frame:SetTextColor(r, g, b) assert(self.kind == "EditBox", "SetTextColor on a frame that is no EditBox"); assert(r and g and b); self.textColor = { r, g, b } end
 function Frame:SetMaxBytes(bytes) assert(self.kind == "EditBox" and type(bytes) == "number", "SetMaxBytes"); self.maxBytes = bytes end
 function Frame:ClearFocus() assert(self.kind == "EditBox", "ClearFocus on non-EditBox"); self.focused = false end
 function Frame:SetPushedTexture(t) assert(self.kind == "Button" or self.kind == "CheckButton", "SetPushedTexture on non-button"); assert(t ~= nil); self.pushedTexture = t end
@@ -1578,7 +1579,8 @@ do
     check("after choosing, the question goes away and an intro comes, in that language",
         not prompt:IsVisible() and intro ~= nil and intro:IsVisible() and not win.setup:IsVisible() and not win.body:IsVisible()
         and intro.title.text == "Welkom bij Dragonworld!" and intro.canHeading.text == "Wat je kunt doen" and intro.startHeading.text == "Aan de slag"
-        and intro.next.label.text == "Volgende" and #intro.tips == 5 and intro.tips[1].text == "- " .. ns.strings.nl.INTRO_TIP_BANK
+        and intro.next.label.text == "Volgende" and #intro.tips == 6 and intro.tips[1].text == "- " .. ns.strings.nl.INTRO_TIP_BANK
+        and intro.tips[6].text == "- " .. ns.strings.nl.INTRO_TIP_RP
         and intro.tips[2].text == "- " .. ns.strings.nl.INTRO_TIP_PROFESSIONS and intro.tips[3].text == "- " .. ns.strings.nl.INTRO_TIP_GUILDBANK)
     check("the intro lists every tab in tab order, with its icon, name and what it does",
         #intro.rows == 17 and intro.rows[1].icon.texture == ns.modules.home.icon
@@ -9335,6 +9337,15 @@ rsChip.scripts.OnClick(rsChip)
     gc.chat.scripts.OnHyperlinkClick(gc.chat, "player:Altine-Stormrage", "|Hplayer:Altine-Stormrage|h[Altine]|h", "LeftButton")
     check("clicking the name works like in the chat window", itemRefs[#itemRefs].link == "player:Altine-Stormrage")
 
+    check("what is written in the chat field has the chat's own colour (green for guild chat), not white",
+        gc.chatInput.textColor ~= nil and gc.chatInput.textColor[1] == 0.25 and gc.chatInput.textColor[2] == 1.0 and gc.chatInput.textColor[3] == 0.25)
+    ChatTypeInfo.GUILD.r = 0.5
+    click(gc.views.chat)
+    check("...and follows the colour the player has chosen for guild chat in the game", gc.chatInput.textColor[1] == 0.5 and gc.chat.messages[1].r == 0.5)
+    ChatTypeInfo.GUILD.r = 0.25
+    click(gc.views.chat)
+    check("(the game's own green again)", gc.chatInput.textColor[1] == 0.25 and gc.chat.messages[1].r == 0.25)
+
     local before = #guildChat
     gc.input = gc.chatInput
     gc.send = gc.chatInput.button
@@ -9391,6 +9402,8 @@ rsChip.scripts.OnClick(rsChip)
     click(rows[2])
     check("clicking a conversation opens it and marks it read", gc.whisperName.text == "|cff40c7ebAltine|r" and whispers.altine.unread == 0
         and gc.views.whisper.label.text == "Hvisking" and rows[1].label.text == "|cffc8c8c8Zed|r" and rows[2].selected)
+    check("what is written in the whisper field is pink like the whispers, not white",
+        gc.whisperInput.textColor ~= nil and gc.whisperInput.textColor[1] == 1.00 and gc.whisperInput.textColor[2] == 0.50 and gc.whisperInput.textColor[3] == 1.00)
     local sentBefore = #guildChat
     gc.whisperInput:TypeText("Ja, om 10 min")
     gc.whisperInput.scripts.OnEnterPressed(gc.whisperInput)
@@ -9461,6 +9474,7 @@ rsChip.scripts.OnClick(rsChip)
         and lines(popout.chat)[#lines(popout.chat)]:find("Er du der?", 1, true) ~= nil and popout.width == 320 and popout.height == 220
         and popout.movable and popout.resizable and popout.resizeBounds[1] == 220 and popout.resizeBounds[2] == 140
         and DragonworldDB.chat.popouts.altine.open == true)
+    check("Own window: what is written there is pink too", popout.input.textColor ~= nil and popout.input.textColor[1] == 1.00 and popout.input.textColor[2] == 0.50)
 
     local sent = #guildChat
     popout.input:TypeText("Ja, kommer!")
@@ -20939,6 +20953,8 @@ end)()
         ns.IsModuleShown("guildchat") and gc.views.whisper.selected and row ~= nil and row.selected
         and row.label.text:find("|cff52c8ffVenn|r", 1, true) ~= nil and gc.whisperName.text:find("|cff52c8ffVenn|r", 1, true) ~= nil
         and gc.whisperName.text:find("Battle.net", 1, true) ~= nil and venn.unread == 0, gc.whisperName.text)
+    check("battle.net: what is written to the friend has the colour of Battle.net whispers",
+        gc.whisperInput.textColor ~= nil and gc.whisperInput.textColor[1] == 0.00 and gc.whisperInput.textColor[2] == 1.00 and gc.whisperInput.textColor[3] == 0.96)
     local lines = {}
     for _, line in ipairs(gc.whisperChat.messages or {}) do lines[#lines + 1] = type(line) == "table" and line.text or tostring(line) end
     local shown = table.concat(lines, " / ")
@@ -23952,6 +23968,18 @@ local okC = pcall(function() fire("BAG_UPDATE_DELAYED"); flush() end)
 check("API error does not break the panel refresh", okC and win:IsShown() and rsPanel:IsVisible() and #visibleRows() == 0)
 questInfoThrows = false
 check("recovers once the API works again", verdict(2) == "Behold")
+
+-- The intro's line about roleplay ------------------------------------------------
+;(function()
+    local bad = {}
+    for _, lang in ipairs(ns.LANGUAGES) do
+        local s = ns.strings[lang.code]
+        if not s.INTRO_TIP_RP:find(s.RO_TITLE, 1, true) or not s.INTRO_TIP_RP:find(s.MC_TAB_RP, 1, true) then
+            bad[#bad + 1] = lang.code
+        end
+    end
+    check("intro: the line about roleplay names the Roster tab and the RP page as the addon calls them, in every language", #bad == 0, table.concat(bad, ", "))
+end)()
 
 -- Wishes for the addon itself ---------------------------------------------------
 -- The Suggestions tab is each guild's own box. In every guild but the addon's

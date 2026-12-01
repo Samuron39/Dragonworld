@@ -11,11 +11,11 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.30.0"
+DW.RELEASE = "0.30.1"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1796158535
+DW.RELEASED_AT = 1796160778
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
@@ -26,7 +26,7 @@ DW.RESTART_RELEASE = "0.30.0"
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "RP page: a family tree under Family. A spouse must confirm, and a wedding gives everyone a banner. Chat & Log can read chat and whispers aloud, and the whisper list has search. New guild achievements for roleplay.", nb = "RP-siden: familietre under Familie. Ektefelle må bekrefte, og bryllup gir banner til alle. Chat og logg kan lese chat og hvisking høyt, og hviskelista har fått søk. Nye guild-prestasjoner for rollespill.", nl = "RP-pagina: een stamboom onder Familie. Een echtgenoot moet bevestigen, en een bruiloft geeft iedereen een banner. Chat en log kan chat en fluisterberichten voorlezen, met zoeken in de lijst. Nieuwe guildprestaties.", de = "RP-Seite: ein Stammbaum unter Familie. Ehepartner müssen bestätigen, und eine Hochzeit gibt allen ein Banner. Chat & Protokoll kann Chat und Flüstern vorlesen, mit Suche in der Liste. Neue Gildenerfolge.", da = "RP-siden: stamtræ under Familie. En ægtefælle skal bekræfte, og et bryllup giver alle et banner. Chat og log kan læse chat og whispers højt, og whisper-listen har fået søgning. Nye guild-præstationer.", sv = "RP-sidan: släktträd under Familj. Make/maka måste bekräfta, och ett bröllop ger alla en banner. Chatt & logg kan läsa chatt och viskningar högt, och visklistan har fått sök. Nya guild-prestationer för rollspel.", fr = "Page RP : un arbre généalogique sous Famille. Le conjoint doit confirmer, et un mariage donne une bannière à tous. Chat & journal peut lire le chat et les chuchotements à voix haute. Nouveaux hauts faits de guilde." }
+DW.RELEASE_NEWS = { en = "What you write in Chat & Log now has the colour of the chat you are in: green for guild chat, pink for whispers. The intro has a line saying that roleplay is there, and optional.", nb = "Det du skriver i Chat og logg, har nå fargen til chatten du er i: grønn i guild-chat, rosa i hvisking. Introen har fått en linje om at rollespill er med, og valgfritt.", nl = "Wat je in Chat en log typt, heeft nu de kleur van de chat waarin je zit: groen voor guildchat, roze voor fluisteren. De intro zegt nu dat roleplay erbij zit, en niet verplicht is.", de = "Was du in Chat & Protokoll schreibst, hat jetzt die Farbe des Chats, in dem du bist: grün im Gildenchat, rosa beim Flüstern. Das Intro sagt nun, dass Rollenspiel dabei und freiwillig ist.", da = "Det, du skriver i Chat og log, har nu farven fra den chat, du er i: grøn i guildchat, lyserød i whispers. Introen har fået en linje om, at rollespil er med, og frivilligt.", sv = "Det du skriver i Chatt & logg har nu färgen från chatten du är i: grön i guildchatten, rosa i viskningar. Introt har fått en rad om att rollspel finns med, och är frivilligt.", fr = "Ce que tu écris dans Chat & journal a maintenant la couleur du canal où tu es : vert pour la guilde, rose pour les chuchotements. L'intro dit que le jeu de rôle est là, et facultatif." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by

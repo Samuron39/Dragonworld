@@ -1291,7 +1291,8 @@ local function FinishSetup()
     ShowWindow(open)
 end
 
-local INTRO_TIPS = { "INTRO_TIP_BANK", "INTRO_TIP_PROFESSIONS", "INTRO_TIP_GUILDBANK", "INTRO_TIP_STATUS", "INTRO_TIP_BUTTON" }
+-- The last one is about roleplay: that it is there, and that nobody has to use it.
+local INTRO_TIPS = { "INTRO_TIP_BANK", "INTRO_TIP_PROFESSIONS", "INTRO_TIP_GUILDBANK", "INTRO_TIP_STATUS", "INTRO_TIP_BUTTON", "INTRO_TIP_RP" }
 local INTRO_ROW = 26  -- the full height of a row in the list of tabs
 local INTRO_TOP = -64 -- where the list starts
 

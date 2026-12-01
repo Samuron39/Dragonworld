@@ -352,6 +352,8 @@ local function ShowMessages()
     local frame = panel.chat
     frame:Clear()
     local r, g, b = ChatColor("GUILD", 0.25, 1.00, 0.25)
+    -- What is written has the colour of the chat it goes to, as in the game's own chat.
+    panel.chatInput:SetTextColor(r, g, b)
     local today = date("%d.%m.%Y", time())
     for _, message in ipairs(db.messages) do
         frame:AddMessage(FormatMessage(message, today), r, g, b)
@@ -883,14 +885,19 @@ local function FormatWhisper(conversation, message)
     return ("|cff909090[%s]|r %s: %s"):format(stamp, link, message.text)
 end
 
--- The whole conversation in a message pane, newest at the bottom.
-local function ShowConversation(frame, conversation)
+-- The whole conversation in a message pane, newest at the bottom. `input` is
+-- the field one answers in: what is written there gets the colour its line
+-- will have, pink for a whisper and blue for one over Battle.net.
+local function ShowConversation(frame, conversation, input)
     frame:Clear()
     local r, g, b = ChatColor("WHISPER", 1.00, 0.50, 1.00)
     local outR, outG, outB = ChatColor("WHISPER_INFORM", 1.00, 0.50, 1.00)
     if conversation.bn then
         r, g, b = ChatColor("BN_WHISPER", 0.00, 1.00, 0.96)
         outR, outG, outB = ChatColor("BN_WHISPER_INFORM", 0.00, 1.00, 0.96)
+    end
+    if input then
+        input:SetTextColor(outR, outG, outB)
     end
     for _, message in ipairs(conversation.messages) do
         if message.out then
@@ -1016,7 +1023,7 @@ RefreshWhispers = function()
         panel.whisperAuto:SetChecked(selected.speak == true)
     end
     if selected then
-        ShowConversation(frame, selected)
+        ShowConversation(frame, selected, panel.whisperInput)
     else
         frame:AddMessage(L.GC_WHISPER_EMPTY, 0.6, 0.6, 0.6)
         frame:ScrollToBottom()
@@ -1160,7 +1167,7 @@ UpdatePopout = function(key)
         return
     end
     f.title:SetText(NameOf(conversation) .. (conversation.bn and ("  |cff909090" .. L.GC_BN .. "|r") or ""))
-    ShowConversation(f.chat, conversation)
+    ShowConversation(f.chat, conversation, f.input)
     conversation.unread = 0
 end
 
