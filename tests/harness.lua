@@ -829,7 +829,7 @@ SetItemRef = realSetItemRef
 -- Widgets ------------------------------------------------------------------------
 local frames = {}
 local TEMPLATES = { BackdropTemplate = true, UIPanelCloseButton = true, UICheckButtonTemplate = true, ScrollFrameTemplate = true, InputBoxTemplate = true,
-                    LargeSideTabButtonTemplate = true, SecureActionButtonTemplate = true }
+                    LargeSideTabButtonTemplate = true, SecureActionButtonTemplate = true, SecureFrameTemplate = true, SecureHandlerClickTemplate = true }
 local FRAME_TYPES = { Frame = true, Button = true, CheckButton = true, ScrollFrame = true, GameTooltip = true, EditBox = true, ScrollingMessageFrame = true }
 local FONTS = { GameFontNormal = true, GameFontNormalSmall = true, GameFontNormalLarge = true, GameFontNormalHuge = true,
                 GameFontHighlight = true, GameFontHighlightSmall = true, GameFontHighlightLarge = true, GameFontDisable = true, GameFontDisableSmall = true }
@@ -842,9 +842,23 @@ function Region:SetHeight(h) assert(type(h) == "number"); self.height = h end
 function Region:GetWidth() return self.width or 0 end
 function Region:GetHeight() return self.height or 0 end
 -- Like the game: a protected (secure) frame can't be shown, hidden, moved or
--- changed during combat.
+-- changed during combat. Only a secure snippet may (a SecureHandler's, see
+-- SECURE_HANDLE below): SECURE_EXEC is then the one frame it is acting on.
 function Region.notLocked(self, what)
-    assert(not (self.protected and inCombat), "ADDON_ACTION_BLOCKED: " .. what .. " on a protected frame in combat")
+    if not inCombat then return end
+    if SECURE_EXEC ~= nil and SECURE_EXEC == self then SECURE_EXEC = nil; return end
+    assert(not Region.isProtected(self), "ADDON_ACTION_BLOCKED: " .. what .. " on a protected frame in combat")
+end
+-- Like the game, a frame is protected also when a protected frame is inside it:
+-- hiding or moving it would hide or move that one too. (Not UIParent, which
+-- the game itself hides and shows, as with Alt+Z.)
+function Region.isProtected(self)
+    if self.protected then return true end
+    if self.kind == nil or self == UIParent then return false end
+    for _, child in ipairs(self.children or {}) do
+        if Region.isProtected(child) then return true end
+    end
+    return false
 end
 -- Like the game: a protected (secure) frame can't be anchored to a text or a
 -- texture, nor to a frame whose own place follows one. The game then throws
@@ -1112,6 +1126,7 @@ function Frame:ScrollToBottom() isSMF(self, "ScrollToBottom"); self.atBottom = t
 function Frame:EnableMouseWheel(on) self.mouseWheel = on and true or false end
 function Frame:SetTextInsets(l, r, t, b) assert(self.kind == "EditBox", "SetTextInsets on non-EditBox"); assert(l and r and t and b) end
 function Frame:SetFocus() assert(self.kind == "EditBox", "SetFocus on non-EditBox"); self.focused = true end
+function Frame:HasFocus() assert(self.kind == "EditBox", "HasFocus on non-EditBox"); return self.focused == true end
 function Frame:HighlightText() assert(self.kind == "EditBox", "HighlightText on non-EditBox"); self.highlighted = true end
 function Frame:SetPassword(on) assert(self.kind == "EditBox", "SetPassword on non-EditBox"); self.password = on and true or false end
 function Frame:SetChecked(v) assert(self.kind == "CheckButton", "SetChecked on non-CheckButton"); self.checked = v and true or false end
@@ -1167,15 +1182,47 @@ end
 TEMPLATE_BUILDERS = {
     -- The game's secure action button (SecureTemplates.lua): protected, and a
     -- click runs its action from secure code. Only the action the addon uses is
-    -- modelled: type "macro" with macrotext "/reload" reloads (counted in RELOADS).
+    -- modelled: type "macro" with macrotext "/reload" reloads (counted in RELOADS);
+    -- any other macro text is run line by line into MACRO_LINES (the raid wheel's
+    -- chat lines), also during a fight. (PostClick is not run here: a test runs it.)
     SecureActionButtonTemplate = function(f)
         assert(f.kind == "Button", "SecureActionButtonTemplate on a " .. f.kind)
         f.protected = true
         f.scripts.OnClick = function(self, button, down)
             assert(not self.protected or self:IsVisible(), "a hidden secure button was clicked")
-            if self:GetAttribute("type") == "macro" and self:GetAttribute("macrotext") == "/reload" then
+            local text = self:GetAttribute("macrotext")
+            if self:GetAttribute("type") == "macro" and text == "/reload" then
                 RELOADS = (RELOADS or 0) + 1
+            elseif self:GetAttribute("type") == "macro" and type(text) == "string" then
+                for line in (text .. "\n"):gmatch("(.-)\n") do MACRO_LINES[#MACRO_LINES + 1] = line end
             end
+        end
+    end,
+    -- A frame that is protected itself (SecureTemplates.xml), so that a secure
+    -- snippet may show and hide it during a fight.
+    SecureFrameTemplate = function(f)
+        f.protected = true
+    end,
+    -- The game's secure handler for clicks (SecureHandlerTemplates.xml): a click
+    -- runs the snippet in its "_onclick" attribute in the restricted
+    -- environment, with no globals, where `self` and the frames handed over
+    -- with SetFrameRef are handles (SECURE_HANDLE) that may show and hide a
+    -- protected frame also during a fight.
+    SecureHandlerClickTemplate = function(f)
+        assert(f.kind == "Button", "SecureHandlerClickTemplate on a " .. f.kind)
+        f.protected = true
+        f.frameRefs = {}
+        function f:SetFrameRef(label, frame)
+            Region.notLocked(self, "SetFrameRef")
+            assert(type(label) == "string" and type(frame) == "table" and frame.kind ~= nil, "SetFrameRef(label, frame)")
+            self.frameRefs[label] = frame
+        end
+        f.scripts.OnClick = function(self, button, down)
+            assert(self:IsVisible(), "a hidden secure button was clicked")
+            local snippet = self:GetAttribute("_onclick")
+            if type(snippet) ~= "string" then return end
+            local run = assert(load("local self, button, down = ...\n" .. snippet, "=_onclick", "t", {}))
+            run(SECURE_HANDLE(self), button or "LeftButton", down or false)
         end
     end,
     -- The game's side tab (SharedUIPanelTemplates.xml with SidePanelTabButtonMixin): an icon, a
@@ -1209,6 +1256,32 @@ TEMPLATE_BUILDERS = {
         f.scripts.OnLeave = function() GameTooltip:Hide() end
     end,
 }
+-- The lines secure macro buttons have run (see SecureActionButtonTemplate).
+MACRO_LINES = {}
+-- What a secure snippet holds instead of a frame (RestrictedFrames.lua): only
+-- the methods the addon's snippets use. Like the game, it may show and hide a
+-- protected frame during a fight, and nothing else that is protected.
+function SECURE_HANDLE(frame)
+    local handle = {}
+    function handle:IsShown() return frame:IsShown() end
+    function handle:Show()
+        assert(frame.protected, "a secure snippet may only show a protected frame")
+        SECURE_EXEC = frame
+        frame:Show()
+        SECURE_EXEC = nil
+    end
+    function handle:Hide()
+        assert(frame.protected, "a secure snippet may only hide a protected frame")
+        SECURE_EXEC = frame
+        frame:Hide()
+        SECURE_EXEC = nil
+    end
+    function handle:GetFrameRef(label)
+        local ref = frame.frameRefs and frame.frameRefs[label]
+        return ref and SECURE_HANDLE(ref) or nil
+    end
+    return handle
+end
 
 UIParent = CreateFrame("Frame", "UIParent")
 UISpecialFrames = {}
@@ -18759,16 +18832,16 @@ end
         check("tactics tab: ...and back in the guild it opens again", ns.IsMember() and tab:IsVisible() and row("To tanks") ~= nil)
     end
 
-    -- The list, "New tactic", the board, the two arrows and five buttons; for a tactic shown to you two buttons.
+    -- The list, "New tactic", "Raid wheel", the board, the two arrows and five buttons; for a tactic shown to you two buttons.
     press(row("To tanks"))
     local problems, count = TAC.layoutProblems(tab, 4)
-    check("tactics tab: the list, the board and the buttons lie inside the tab's 612 x 434, none over another", #problems == 0 and count == 10
+    check("tactics tab: the list, the board and the buttons lie inside the tab's 612 x 434, none over another", #problems == 0 and count == 11
         and tab:GetWidth() == 612 and tab:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
     for _, candidate in ipairs(tab.rows) do
         if candidate:IsShown() and candidate.type == "received" then press(candidate) end
     end
     problems, count = TAC.layoutProblems(tab, 4)
-    check("tactics tab: ...also for a tactic that was shown to you", #problems == 0 and count == 7, table.concat(problems, "; ") .. " (" .. count .. ")")
+    check("tactics tab: ...also for a tactic that was shown to you", #problems == 0 and count == 8, table.concat(problems, "; ") .. " (" .. count .. ")")
     do
         -- The board ends above the line that steps through the scenes, that above the buttons.
         local _, _, _, boardBottom = TAC.box(d.board, tab)
@@ -20056,6 +20129,654 @@ end)()
     check("tactics viewer: nothing malformed was sent to the group, and nothing is left running",
         #GROUP_WIRE_ERRORS == 0 and sendResult == 0 and inCombat == false and UnitAffectingCombat == nil and T.Presenting() == nil and T.Watching() == nil and not pill:IsShown(),
         GROUP_WIRE_ERRORS[1])
+    TAC.windowsDone()
+end)()
+
+-- 9. The raid wheel (TacticsWheel.lua): callouts and a speech to click in
+-- chat, saved per fight, on a small window that works during a fight.
+;(function()
+    local T = ns.Tactics
+    local W = T.Wheel
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    TAC.windowsStart()
+    TAC.kept.preview, TAC.kept.showSlideshow = T.Preview, T.ShowSlideshow
+    MACRO_LINES = {}
+    local members = { { name = "Altine", guid = "Player-1-Altine", class = "MAGE" } }
+    local function wheel() return DragonworldDB.modules.tactics.wheel end
+    -- A click on a button of the wheel, as the game runs it: its secure action, then PostClick.
+    local function click(button)
+        assert(button:IsVisible(), "clicked a button of the wheel that is not showing")
+        button.scripts.OnClick(button, "LeftButton", false)
+        if button.scripts.PostClick then button.scripts.PostClick(button, "LeftButton", false) end
+    end
+    -- What the clicks sent to chat since last asked, line by line.
+    local function ran()
+        local text = table.concat(MACRO_LINES, " | ")
+        MACRO_LINES = {}
+        return text
+    end
+    -- A ready speech as it should go out: its lines with the boss and the guild in them.
+    local function speechLines(text, boss, guild)
+        local lines = {}
+        for line in (text:gsub("{boss}", boss):gsub("{guild}", guild) .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+        return lines
+    end
+    local function macro(slash, lines)
+        local out = {}
+        for index, line in ipairs(lines) do out[index] = slash .. " " .. line end
+        return table.concat(out, "\n")
+    end
+    local function typeInto(box, text)
+        box:SetFocus()
+        box:TypeText(text)
+        box:ClearFocus()
+    end
+
+    -- The texts.
+    do
+        local keys = { "TAC_WHEEL", "TAC_WHEEL_BUTTON_TIP", "TAC_WHEEL_TITLE", "TAC_WHEEL_HINT", "TAC_WHEEL_ALL", "TAC_WHEEL_INSTANCE_TIP", "TAC_WHEEL_SAVED",
+            "TAC_WHEEL_NEW_FOR", "TAC_WHEEL_CALLS", "TAC_WHEEL_WHERE", "TAC_WHEEL_CHANNEL_TIP", "TAC_WHEEL_CH_GROUP", "TAC_WHEEL_CH_RW", "TAC_WHEEL_CH_YELL",
+            "TAC_WHEEL_CH_SAY", "TAC_WHEEL_TO_RAID", "TAC_WHEEL_TO_RW", "TAC_WHEEL_TO_PARTY", "TAC_WHEEL_TO_INSTANCE", "TAC_WHEEL_TO_SAY", "TAC_WHEEL_TO_YELL",
+            "TAC_WHEEL_GOES_TO", "TAC_WHEEL_SPEECH", "TAC_WHEEL_SPEECH_HEAD", "TAC_WHEEL_FILL_TIP", "TAC_WHEEL_SPEECH_N", "TAC_WHEEL_OWN", "TAC_WHEEL_OWN_TIP",
+            "TAC_WHEEL_RANDOM", "TAC_WHEEL_RANDOM_TIP", "TAC_WHEEL_SPEECH_CHANNEL_TIP", "TAC_WHEEL_SHOW", "TAC_WHEEL_HIDE", "TAC_WHEEL_SHOW_TIP",
+            "TAC_WHEEL_EXAMPLES", "TAC_WHEEL_EXAMPLES_TIP", "TAC_WHEEL_NO_ROOM", "TAC_WHEEL_DELETE", "TAC_WHEEL_DELETE_TIP", "TAC_WHEEL_ERR_FULL",
+            "TAC_WHEEL_LATER", "TAC_WHEEL_COMBAT", "TAC_WHEEL_EMPTY", "TAC_WHEEL_BAR_TIP", "TAC_WHEEL_FOLD", "TAC_WHEEL_FOLD_TIP", "TAC_WHEEL_CLOSE",
+            "TAC_WHEEL_CLOSE_TIP", "TAC_WHEEL_SETUP", "TAC_WHEEL_SETUP_TIP", "TAC_SPEECH_FOE", "TAC_SPEECH_US",
+            "TAC_WHEEL_READ", "TAC_WHEEL_READ_TIP", "TAC_WHEEL_VOICE", "TAC_WHEEL_VOICE_LEADER", "TAC_WHEEL_VOICE_TIP" }
+        for n = 1, 8 do
+            keys[#keys + 1] = "TAC_WHEEL_EX_" .. n
+            keys[#keys + 1] = "TAC_SPEECH_" .. n
+        end
+        local missing, wrong, loose = {}, {}, {}
+        for _, language in ipairs(ns.LANGUAGES) do
+            local code, t = language.code, ns.strings[language.code]
+            for _, key in ipairs(keys) do
+                if type(t[key]) ~= "string" or t[key] == "" then missing[#missing + 1] = code .. "." .. key end
+            end
+            for n, speech in ipairs(W.SPEECHES) do
+                local text = t[speech.key] or ""
+                local _, bosses = text:gsub("{boss}", "")
+                local _, guilds = text:gsub("{guild}", "")
+                local _, breaks = text:gsub("\n", "")
+                if (bosses > 0) ~= (speech.boss == true) or guilds ~= 1 or breaks < 1 or breaks + 1 > W.OWN_LINES
+                    or text:gsub("{boss}", "B"):gsub("{guild}", "G"):find("[{}]") or not text:match("[^\n]*$"):find("{guild}", 1, true) then
+                    wrong[#wrong + 1] = code .. " speech " .. n
+                end
+            end
+            for n = 1, 8 do
+                local example = t["TAC_WHEEL_EX_" .. n] or ""
+                if example == "" or T.CleanText(example, W.MAX_CALL) ~= example then wrong[#wrong + 1] = code .. " example " .. n end
+            end
+            -- A text that names a button or a choice uses its own words, and the word after /dw tactics is one the wheel knows.
+            local function quotes(text, name) return text:find('"' .. name .. '"', 1, true) ~= nil end
+            local word = (t.TAC_WHEEL_SHOW_TIP:match("/dw tactics (%S+)") or ""):gsub("%p$", ""):lower()
+            if not (quotes(t.TAC_WHEEL_INSTANCE_TIP, t.TAC_WHEEL_ALL) and quotes(t.TAC_WHEEL_CHANNEL_TIP, t.TAC_WHEEL_CH_GROUP)
+                    and quotes(t.TAC_WHEEL_CHANNEL_TIP, t.TAC_WHEEL_CH_RW) and t.TAC_WHEEL_CHANNEL_TIP:find(t.TAC_WHEEL_CH_SAY, 1, true)
+                    and quotes(t.TAC_WHEEL_SPEECH_CHANNEL_TIP, t.TAC_WHEEL_CH_GROUP) and quotes(t.TAC_WHEEL_EXAMPLES_TIP, t.TAC_WHEEL_EX_1)
+                    and t.TAC_WHEEL_READ_TIP:find(t.TAC_WHEEL_CH_YELL, 1, true) and t.TAC_WHEEL_READ_TIP:find(t.TAC_WHEEL_CH_SAY, 1, true)
+                    and t.TAC_WHEEL_VOICE_TIP:lower():find(t.TAC_WHEEL_VOICE_LEADER:lower(), 1, true)
+                    and W.WORDS[word]) then
+                loose[#loose + 1] = code
+            end
+        end
+        check("raid wheel: every text it uses is there in all 7 languages", #missing == 0, table.concat(missing, ", "))
+        check("raid wheel: every ready speech has two to five lines and ends on the guild; the first five name the boss, the last three do not",
+            #wrong == 0 and #W.SPEECHES == 8, table.concat(wrong, ", "))
+        check("raid wheel: a text that names a button or a choice uses its own words, and every language's word for /dw tactics works", #loose == 0, table.concat(loose, ", "))
+    end
+
+    check("raid wheel: nothing is built before it is used, and the file leaves no names of its own behind",
+        DragonworldRaidWheel == nil and DragonworldRaidWheelSetup == nil and T.Wheel == W and rawget(_G, "W") == nil and rawget(_G, "S") == nil
+        and type(T.OpenWheel) == "function" and type(T.ToggleWheel) == "function")
+
+    -- The saved wheels ("sets").
+    do
+        local general = W.Current()
+        check("raid wheel: at first it has the wheel for all fights, with the eight examples as raid warnings and the first speech that names no boss",
+            wheel().current == W.GENERAL and wheel().sets[W.GENERAL] == general and general.inst == 0 and general.instName == "" and general.boss == ""
+            and #general.calls == 8 and general.calls[1].t == N.TAC_WHEEL_EX_1 and general.calls[8].t == N.TAC_WHEEL_EX_8 and general.calls[3].ch == "rw"
+            and general.speech == 6 and general.sch == "group" and #general.own == 5 and general.own[1] == "" and W.SetName(general) == N.TAC_WHEEL_ALL)
+        local boss = W.Choose(4, "The Deadmines", "Edwin VanCleef")
+        check("raid wheel: a fight gets a wheel of its own, kept under its dungeon and boss, with the first speech",
+            boss ~= general and wheel().current == "the deadmines\tedwin vancleef" and boss.inst == 4 and boss.speech == 1 and boss.calls[1].t == N.TAC_WHEEL_EX_1
+            and W.SetPlace(boss) == "The Deadmines - Edwin VanCleef" and W.SetName(boss) == "Edwin VanCleef")
+        boss.calls[1].t = "Alle bak bossen!"
+        W.ChooseKey(W.GENERAL)
+        local again = W.Choose(4, "the deadmines", "EDWIN VANCLEEF")
+        check("raid wheel: the same fight written with other capitals is the same wheel, with what was written on it", again == boss and again.calls[1].t == "Alle bak bossen!")
+        local place = W.Choose(101, "Molten Core", "")
+        check("raid wheel: a dungeon or raid without a boss has a wheel too, and a speech that names the boss names the place",
+            place.speech == 1 and W.SetName(place) == "Molten Core" and W.Target(place) == "Molten Core")
+        local names = {}
+        for _, entry in ipairs(W.Sets()) do names[#names + 1] = W.SetPlace(entry.set) end
+        check("raid wheel: the saved wheels are listed with the one for all fights first, then by what they are for",
+            table.concat(names, ", ") == N.TAC_WHEEL_ALL .. ", Molten Core, The Deadmines - Edwin VanCleef", table.concat(names, ", "))
+        check("raid wheel: Fill in examples has nothing to add to a full wheel", not W.FillExamples(boss))
+        boss.calls[5].t, boss.calls[5].ch = "", "yell"
+        check("raid wheel: ...and into an empty row it puts an example the wheel does not have yet, as a raid warning",
+            W.FillExamples(boss) and boss.calls[5].t == N.TAC_WHEEL_EX_1 and boss.calls[5].ch == "rw")
+        W.ChooseKey("molten core\t")
+        W.DeleteCurrent()
+        check("raid wheel: deleting a wheel takes it away and puts the one for all fights on", wheel().sets["molten core\t"] == nil and wheel().current == W.GENERAL)
+        general.calls[2].t = "Min egen"
+        W.DeleteCurrent()
+        check("raid wheel: the wheel for all fights is never taken away: it starts again with the examples",
+            wheel().sets[W.GENERAL] ~= nil and W.Current().calls[2].t == N.TAC_WHEEL_EX_2 and wheel().current == W.GENERAL)
+        for n = 1, W.MAX_SETS do W.Choose(0, "", "Boss " .. n) end
+        local count, before = 0, wheel().current
+        for _ in pairs(wheel().sets) do count = count + 1 end
+        local none, why = W.Choose(0, "", "Enda en")
+        check("raid wheel: 100 wheels is the most: then a new one is refused, and the wheel stays on the one it had",
+            count == W.MAX_SETS and none == nil and why == "TAC_WHEEL_ERR_FULL" and wheel().current == before and W.Choose(4, "The Deadmines", "Edwin VanCleef") == boss)
+
+        TAC.fresh({ wheel = {
+            sets = {
+                a = "x",
+                b = { inst = -5, instName = 7, boss = ("Æ"):rep(50), speech = 99, own = { 1, "linje" }, sch = "rw",
+                      calls = { "junk", { t = 5, ch = "bogus" }, { t = ("y"):rep(200), ch = "yell" }, { t = " Hei|cff ", ch = SECRET } } },
+                c = { inst = 4, instName = "X", boss = SECRET, calls = "x", speech = 0, own = {}, sch = "say" },
+            },
+            current = 42, shown = "yes", folded = 1,
+        } })
+        local w = W.DB()
+        local b, c = w.sets[W.Key("", ("Æ"):rep(40))], w.sets[W.Key("X", "")]
+        count = 0
+        for _ in pairs(w.sets) do count = count + 1 end
+        check("raid wheel: saved data that is wrong is put right when it is read, and what is no wheel is left out",
+            count == 2 and b ~= nil and c ~= nil and b.inst == 0 and b.instName == "" and b.boss == ("Æ"):rep(40) and same(b.calls[1], { t = "", ch = "rw" })
+            and same(b.calls[2], { t = "", ch = "rw" }) and same(b.calls[3], { t = ("y"):rep(90), ch = "yell" }) and same(b.calls[4], { t = "Hei/cff", ch = "rw" })
+            and #b.calls == 8 and b.speech == 1 and same(b.own, { "", "linje", "", "", "" }) and b.sch == "group"
+            and c.boss == "" and c.calls[1].t == "" and c.speech == 0 and c.sch == "say" and w.current == W.GENERAL and w.shown == false and w.folded == false)
+    end
+
+    -- Where a line goes, and what a button runs.
+    do
+        local function where() return W.Where("group") .. " " .. W.Where("rw") .. " " .. W.Where("yell") .. " " .. W.Where("say") end
+        TAC.group({})
+        local alone = where()
+        TAC.group(members, {})
+        local party = where()
+        TAC.group(members, { leader = true })
+        local partyLeader = where()
+        TAC.group(members, { raid = true })
+        local raid = where()
+        TAC.group(members, { raid = true, leader = true })
+        local raidLeader = where()
+        TAC.group(members, { raid = true, assistant = true })
+        local raidAssistant = where()
+        TAC.group(members, {})
+        GROUP.instance = true
+        local instance = where()
+        GROUP.raid, GROUP.leader = true, true
+        local instanceRaid = where()
+        TAC.group({})
+        check("raid wheel: group chat goes to the group you are in, and becomes Say when you are alone",
+            alone == "say say yell say" and party == "party party yell say" and raid == "raid raid yell say" and instance == "instance instance yell say",
+            table.concat({ alone, party, raid, instance }, " / "))
+        check("raid wheel: a raid warning goes out only from the leader or an assistant of a raid; for others it goes to the group's chat",
+            partyLeader == "party party yell say" and raidLeader == "raid rw yell say" and raidAssistant == "raid rw yell say" and instanceRaid == "instance rw yell say",
+            table.concat({ partyLeader, raidLeader, raidAssistant, instanceRaid }, " / "))
+        check("raid wheel: a button's macro is the chat command and the line, one line each",
+            W.Macro("raid", { "Stack!", "Nå!" }) == "/raid Stack!\n/raid Nå!" and W.Macro("rw", { "x" }) == "/rw x" and W.Macro("instance", { "y" }) == "/i y"
+            and W.Macro("party", { "z" }) == "/p z" and W.Macro("say", { "s" }) == "/s s" and W.Macro("yell", { "h" }) == "/y h")
+        check("raid wheel: a line to chat is cut at 250 bytes, never inside a letter",
+            W.Fit(("æ"):rep(130)) == ("æ"):rep(125) and W.Fit(("a"):rep(251)) == ("a"):rep(250) and W.Fit("kort") == "kort" and #W.Fit("a" .. ("æ"):rep(130)) == 249)
+        check("raid wheel: {boss} and {guild} are filled in whatever their capitals, and a % in a name stays as it is",
+            W.Fill("For {Guild}! {BOSS} {boss}", "boss", "Ragnaros") == "For {Guild}! Ragnaros Ragnaros" and W.Fill("For {guild}!", "guild", "100% Raid") == "For 100% Raid!")
+    end
+
+    -- The wheel on the screen.
+    TAC.fresh({})
+    TAC.group({})
+    clearChat()
+    dw("tactics wheel")
+    local f = DragonworldRaidWheel
+    check("raid wheel: /dw tactics wheel puts the wheel on the screen, and that is remembered",
+        f ~= nil and f:IsShown() and f.parent == UIParent and wheel().shown == true and f.ring:IsShown() and f.strata == "MEDIUM" and select(1, f:GetPoint(1)) == "CENTER")
+    check("raid wheel: the ring and its buttons are secure frames, which the game lets send chat during a fight",
+        f.ring.protected and f.fold.protected and f.speech.protected and #f.calls == 8 and f.calls[1].protected and f.calls[1].template == "SecureActionButtonTemplate"
+        and f.fold.template == "SecureHandlerClickTemplate" and f.ring.template == "SecureFrameTemplate" and f.fold.frameRefs.ring == f.ring
+        and f.fold:GetAttribute("_onclick") == W.FOLD_SNIPPET)
+    do
+        local function at(slot) return select(4, f.calls[slot]:GetPoint(1)) .. "," .. select(5, f.calls[slot]:GetPoint(1)) end
+        local all = true
+        for slot, button in ipairs(f.calls) do all = all and button:IsShown() and button.label.text == N["TAC_WHEEL_EX_" .. slot] end
+        check("raid wheel: its eight buttons carry the callouts, the first at the top and on round the ring",
+            all and at(1) == "0,102" and at(3) == "116,0" and at(5) == "0,-102" and at(7) == "-116,0", at(1) .. " " .. at(3) .. " " .. at(5) .. " " .. at(7))
+    end
+    local guild = ns.GuildName()
+    local general6 = speechLines(N.TAC_SPEECH_6, "", guild)
+    check("raid wheel: alone, a click says the line (raid warnings and group chat become Say)",
+        f.calls[1]:GetAttribute("type") == "macro" and f.calls[1]:GetAttribute("macrotext") == "/s " .. N.TAC_WHEEL_EX_1)
+    check("raid wheel: the speech in the middle is the first ready speech, with the guild's name in it",
+        type(guild) == "string" and guild ~= "" and f.speech:IsShown() and f.speech.label.text == N.TAC_WHEEL_SPEECH
+        and f.speech:GetAttribute("macrotext") == macro("/s", general6) and not f.empty:IsShown() and f.title.text == N.TAC_WHEEL_ALL)
+    MACRO_LINES = {}
+    click(f.calls[2])
+    check("raid wheel: a click sends the line, and the button lights up for a moment", ran() == "/s " .. N.TAC_WHEEL_EX_2 and f.calls[2].flash:IsShown())
+    flushNow()
+    check("raid wheel: ...then goes dark again", not f.calls[2].flash:IsShown())
+    TAC.group(members, { raid = true, leader = true })
+    check("raid wheel: as a raid's leader, a raid warning goes out as one and group chat to the raid, and the button's edge has the colour of that chat",
+        f.calls[1]:GetAttribute("macrotext") == "/rw " .. N.TAC_WHEEL_EX_1 and f.speech:GetAttribute("macrotext") == macro("/raid", general6)
+        and same(f.calls[1].edge.flatColour, { 1.00, 0.28, 0.00, 1 }))
+    check("raid wheel: hovering a callout says where it goes", tip(f.calls[1]) == N.TAC_WHEEL_EX_1 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RW), tip(f.calls[1]))
+    check("raid wheel: hovering the speech says where it goes, and shows all of it",
+        tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RAID) .. " / " .. table.concat(general6, " / "), tip(f.speech))
+    check("raid wheel: hovering the bar, the fold button, the gear and the x says what they do",
+        tip(f) == N.TAC_WHEEL_ALL .. " / " .. N.TAC_WHEEL_BAR_TIP and tip(f.fold) == N.TAC_WHEEL_FOLD .. " / " .. N.TAC_WHEEL_FOLD_TIP
+        and tip(f.gear) == N.TAC_WHEEL_SETUP .. " / " .. N.TAC_WHEEL_SETUP_TIP and tip(f.close) == N.TAC_WHEEL_CLOSE .. " / " .. N.TAC_WHEEL_CLOSE_TIP)
+    do
+        for _, call in ipairs(W.Current().calls) do call.t = "" end
+        W.Apply()
+        local anyShown = false
+        for _, button in ipairs(f.calls) do anyShown = anyShown or button:IsShown() end
+        check("raid wheel: a wheel with no callouts says how to write them, and keeps its speech",
+            not anyShown and f.empty:IsShown() and f.empty.text == N.TAC_WHEEL_EMPTY and f.speech:IsShown() and f.calls[1]:GetAttribute("macrotext") == nil)
+        W.FillExamples(W.Current())
+        W.Apply()
+    end
+
+    -- A fight.
+    fire("PLAYER_REGEN_DISABLED") -- (just before the game locks the secure frames)
+    inCombat = true
+    clearChat()
+    check("raid wheel: during a fight it cannot be closed: it stays, and the player is told why",
+        T.ToggleWheel() == false and f:IsShown() and wheel().shown == true and has(N.TAC_WHEEL_COMBAT), chatText())
+    W.Current().calls[1].t = "Ny linje"
+    W.Changed()
+    check("raid wheel: a change during a fight waits: the button keeps its line until the fight is over",
+        W.pending == true and f.calls[1]:GetAttribute("macrotext") == "/rw " .. N.TAC_WHEEL_EX_1 and f.calls[1].label.text == N.TAC_WHEEL_EX_1)
+    MACRO_LINES = {}
+    click(f.calls[1])
+    click(f.speech)
+    check("raid wheel: during a fight the buttons send their lines", ran() == "/rw " .. N.TAC_WHEEL_EX_1 .. " | " .. macro("/raid", general6):gsub("\n", " | "))
+    f:Fire("OnDragStart")
+    check("raid wheel: it cannot be dragged during a fight", not f.moving and not f.dragging)
+    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
+    check("raid wheel: the button at the left of the bar folds the ring in during a fight, and that is remembered",
+        not f.ring:IsShown() and f:IsShown() and wheel().folded == true and f.fold.label.text == "+")
+    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
+    check("raid wheel: ...and out again", f.ring:IsShown() and wheel().folded == false and f.fold.label.text == "-")
+    TAC.group(members, { raid = true })
+    inCombat = false
+    fire("PLAYER_REGEN_ENABLED")
+    check("raid wheel: when the fight is over, the change and a group that changed during it reach the buttons",
+        W.pending == false and f.calls[1]:GetAttribute("macrotext") == "/raid Ny linje" and f.calls[2]:GetAttribute("macrotext") == "/raid " .. N.TAC_WHEEL_EX_2)
+    TAC.group({})
+
+    -- Moving, closing, and coming back after a reload.
+    f:Fire("OnDragStart")
+    f.points = { { "TOPLEFT", UIParent, "TOPLEFT", 100, -50 } }
+    f:Fire("OnDragStop")
+    check("raid wheel: where it is dragged to is remembered", f.moving == false and same(wheel().pos, { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 100, y = -50 }))
+    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
+    TAC.fresh(TAC.copy(DragonworldDB.modules.tactics))
+    check("raid wheel: after a reload it is back where it was, folded as it was",
+        f:IsShown() and not f.ring:IsShown() and select(1, f:GetPoint(1)) == "TOPLEFT" and select(4, f:GetPoint(1)) == 100 and wheel().folded == true)
+    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
+    fire("PLAYER_REGEN_DISABLED") -- (just before the game locks the secure frames)
+    inCombat = true
+    do
+        local hidden = TAC.copy(DragonworldDB.modules.tactics)
+        hidden.wheel.shown = false
+        TAC.fresh(hidden)
+    end
+    check("raid wheel: saved data read again during a fight waits for the end of it", f:IsShown() and W.restore == true)
+    inCombat = false
+    fire("PLAYER_REGEN_ENABLED")
+    check("raid wheel: ...and then puts the wheel as the data says", not f:IsShown() and W.restore == false)
+    dw("tactics wheel")
+    press(f.close)
+    check("raid wheel: the x takes the wheel away, and that is remembered", not f:IsShown() and wheel().shown == false)
+
+    -- The setup window.
+    TAC.fresh({})
+    local specials = #UISpecialFrames
+    T.OpenWheel({ inst = 4, instName = "The Deadmines", boss = "Edwin VanCleef" })
+    local s = DragonworldRaidWheelSetup
+    local U = T.UI
+    check("raid wheel: the setup window opens with the wheel, on the wheel for the tactic's fight",
+        s ~= nil and s:IsShown() and f:IsShown() and s.parent == UIParent and s.strata == "DIALOG" and s.level == 150 and s.movable
+        and #UISpecialFrames == specials + 1 and UISpecialFrames[#UISpecialFrames] == "DragonworldRaidWheelSetup"
+        and wheel().current == "the deadmines\tedwin vancleef" and s.instChip.label.text == "The Deadmines" and s.bossBox:GetText() == "Edwin VanCleef" and f.title.text == "Edwin VanCleef")
+    check("raid wheel: its texts are in the chosen language",
+        s.heading.text == N.TAC_WHEEL_TITLE and s.hint.text == N.TAC_WHEEL_HINT and s.callsLabel.text == N.TAC_WHEEL_CALLS and s.whereLabel.text == N.TAC_WHEEL_WHERE
+        and s.rows[1].box:GetText() == N.TAC_WHEEL_EX_1 and s.rows[1].chip.label.text == N.TAC_WHEEL_CH_RW and s.speechLabel.text == N.TAC_WHEEL_SPEECH_HEAD
+        and s.fillTip.text == N.TAC_WHEEL_FILL_TIP and s.speechName.text == N.TAC_WHEEL_SPEECH_N:format(1, 8) and s.speechChannel.label.text == N.TAC_WHEEL_CH_GROUP
+        and s.random.label.text == N.TAC_WHEEL_RANDOM and s.show.label.text == N.TAC_WHEEL_HIDE and s.examples.label.text == N.TAC_WHEEL_EXAMPLES
+        and s.delete.label.text == N.TAC_WHEEL_DELETE and s.close.label.text == N.TAC_ED_CLOSE and s.message.text == "")
+    check("raid wheel: it shows the speech as it will be sent",
+        s.preview:IsShown() and s.preview.text == table.concat(speechLines(N.TAC_SPEECH_1, "Edwin VanCleef", guild), "\n") and not s.own[1]:IsShown())
+    do
+        local problems, count = TAC.layoutProblems(s, 8)
+        check("raid wheel: everything in the window lies inside its 560 x 614, none over another",
+            #problems == 0 and count == 29 and s:GetWidth() == 560 and s:GetHeight() == 614, table.concat(problems, "; ") .. " (" .. count .. ")")
+    end
+    do
+        local box = s.rows[1].box
+        box:SetFocus()
+        box:TypeText("Alle bak bossen! ")
+        check("raid wheel: what is typed in a row is on the wheel at once, and the field keeps what is being typed",
+            W.Current().calls[1].t == "Alle bak bossen!" and f.calls[1].label.text == "Alle bak bossen!" and f.calls[1]:GetAttribute("macrotext") == "/s Alle bak bossen!"
+            and box:GetText() == "Alle bak bossen! ")
+        box:ClearFocus()
+    end
+    press(s.rows[1].chip)
+    check("raid wheel: a click on where a callout goes steps to the next choice: from raid warning to yell",
+        W.Current().calls[1].ch == "yell" and s.rows[1].chip.label.text == N.TAC_WHEEL_CH_YELL and f.calls[1]:GetAttribute("macrotext") == "/y Alle bak bossen!")
+    check("raid wheel: ...and its tooltip says what the choices mean", tip(s.rows[1].chip) == N.TAC_WHEEL_WHERE .. " / " .. N.TAC_WHEEL_CHANNEL_TIP)
+    press(s.rows[1].chip)
+    press(s.rows[1].chip)
+    press(s.rows[1].chip)
+    check("raid wheel: ...say, group chat, and round to raid warning again", W.Current().calls[1].ch == "rw")
+    press(s.nextSpeech)
+    check("raid wheel: the arrows step through the speeches",
+        W.Current().speech == 2 and s.speechName.text == N.TAC_WHEEL_SPEECH_N:format(2, 8)
+        and f.speech:GetAttribute("macrotext") == macro("/s", speechLines(N.TAC_SPEECH_2, "Edwin VanCleef", guild)))
+    press(s.prevSpeech)
+    press(s.prevSpeech)
+    check("raid wheel: ...round from the first to your own, which gives five lines to write in, and no speech on the wheel before one is written",
+        W.Current().speech == 0 and s.speechName.text == N.TAC_WHEEL_OWN and not s.preview:IsShown() and s.own[5]:IsShown() and not f.speech:IsShown())
+    do
+        local problems, count = TAC.layoutProblems(s, 8)
+        check("raid wheel: ...which lie inside the window too", #problems == 0 and count == 34, table.concat(problems, "; ") .. " (" .. count .. ")")
+    end
+    typeInto(s.own[1], "Nå tar vi {boss}!")
+    typeInto(s.own[3], "For {GUILD}!")
+    check("raid wheel: your own lines go out with the boss and the guild filled in, and empty lines left out",
+        f.speech:IsShown() and f.speech:GetAttribute("macrotext") == "/s Nå tar vi Edwin VanCleef!\n/s For " .. guild .. "!" and W.Current().own[1] == "Nå tar vi {boss}!"
+        and tip(s.own[1]) == N.TAC_WHEEL_OWN .. " / " .. N.TAC_WHEEL_OWN_TIP)
+    press(s.nextSpeech)
+    check("raid wheel: from your own speech the arrow goes round to the first, and your lines are kept", W.Current().speech == 1 and W.Current().own[1] == "Nå tar vi {boss}!")
+    press(s.random)
+    check("raid wheel: Random picks another of the ready speeches", W.Current().speech ~= 1 and W.Current().speech ~= 0)
+    press(s.speechChannel)
+    check("raid wheel: the speech can be yelled instead", W.Current().sch == "yell" and f.speech:GetAttribute("macrotext"):sub(1, 3) == "/y ")
+    press(s.speechChannel)
+    press(s.speechChannel)
+    check("raid wheel: ...or said, and round to group chat again: never as a raid warning", W.Current().sch == "group")
+
+    s.bossBox:SetFocus()
+    s.bossBox:TypeText("Cookie")
+    s.bossBox.scripts.OnEnterPressed(s.bossBox)
+    check("raid wheel: another boss typed in the field gives that fight a wheel of its own",
+        wheel().current == "the deadmines\tcookie" and f.title.text == "Cookie" and s.bossBox:GetText() == "Cookie" and W.Current().calls[1].t == N.TAC_WHEEL_EX_1)
+    press(s.instChip)
+    do
+        local menu = lastMenu
+        local radios = {}
+        for _, radio in ipairs(menu.radios) do radios[#radios + 1] = radio.text end
+        -- (The wheel for all fights was made when the wheel was first set out.)
+        check("raid wheel: the dungeon or raid menu lists your wheels, then All fights, the dungeons and the raids",
+            menu.titles[1] == N.TAC_WHEEL_SAVED and menu.titles[2] == N.TAC_WHEEL_NEW_FOR and menu.titles[3] == N.TAC_ED_DUNGEONS and menu.titles[4] == N.TAC_ED_RAIDS
+            and radios[1] == N.TAC_WHEEL_ALL and radios[2] == "The Deadmines - Cookie" and radios[3] == "The Deadmines - Edwin VanCleef" and radios[4] == N.TAC_WHEEL_ALL
+            and menu.radios[2].selected() and not menu.radios[1].selected(), table.concat(menu.titles, ", ") .. " / " .. table.concat(radios, ", "))
+        menu.radios[4].click()
+        check("raid wheel: choosing All fights there puts the wheel for all fights on", wheel().current == W.GENERAL and s.instChip.label.text == N.TAC_WHEEL_ALL and s.bossBox:GetText() == "")
+    end
+    press(s.examples)
+    check("raid wheel: Fill in examples on a wheel that has them all says there is no room, in red", s.message.text == N.TAC_WHEEL_NO_ROOM and same(s.message.color, U.RED))
+    typeInto(s.rows[4].box, "")
+    press(s.examples)
+    check("raid wheel: ...and with an empty row it fills it, and the message goes", W.Current().calls[4].t == N.TAC_WHEEL_EX_4 and s.message.text == "" and s.rows[4].box:GetText() == N.TAC_WHEEL_EX_4)
+    W.Choose(4, "The Deadmines", "Cookie")
+    press(s.delete)
+    check("raid wheel: Delete asks first", s.delete.label.text == N.TAC_SURE and wheel().sets["the deadmines\tcookie"] ~= nil)
+    press(s.delete)
+    check("raid wheel: ...and a second click deletes that wheel", wheel().sets["the deadmines\tcookie"] == nil and wheel().current == W.GENERAL and s.delete.label.text == N.TAC_WHEEL_DELETE)
+    press(s.show)
+    check("raid wheel: the window's button takes the wheel away, and then offers to bring it back", not f:IsShown() and wheel().shown == false and s.show.label.text == N.TAC_WHEEL_SHOW)
+    press(s.show)
+    check("raid wheel: ...and brings it back", f:IsShown() and s.show.label.text == N.TAC_WHEEL_HIDE)
+    fire("PLAYER_REGEN_DISABLED") -- (just before the game locks the secure frames)
+    inCombat = true
+    check("raid wheel: during a fight the window says that changes wait for the end of it", s.message.text == N.TAC_WHEEL_LATER and same(s.message.color, U.ORANGE))
+    typeInto(s.rows[2].box, "Under kampen")
+    check("raid wheel: ...what is typed is kept, and the button waits", W.Current().calls[2].t == "Under kampen" and f.calls[2].label.text == N.TAC_WHEEL_EX_2 and W.pending)
+    inCombat = false
+    fire("PLAYER_REGEN_ENABLED")
+    check("raid wheel: ...until the fight is over", f.calls[2].label.text == "Under kampen" and s.message.text == "" and not W.pending)
+    press(f.gear)
+    check("raid wheel: the gear on the wheel's bar closes the window", not s:IsShown())
+    press(f.gear)
+    check("raid wheel: ...and opens it", s:IsShown())
+    ns.SetLanguage("en", true)
+    check("raid wheel: the window and the ready speech follow the language",
+        s.heading.text == ns.strings.en.TAC_WHEEL_TITLE and f.speech.label.text == ns.strings.en.TAC_WHEEL_SPEECH
+        and f.speech:GetAttribute("macrotext") == macro("/s", speechLines(ns.strings.en.TAC_SPEECH_6, "", guild)))
+    ns.SetLanguage("nb", true)
+
+    -- The words fit their places in every language.
+    do
+        local tight = {}
+        local function room(region, root)
+            local left, _, right = TAC.box(region, root)
+            return right - left
+        end
+        local chip, random, examples, name, speech = room(s.rows[1].chip.label, s), room(s.random.label, s), room(s.examples.label, s), room(s.speechName, s), room(f.speech.label, f)
+        for _, language in ipairs(ns.LANGUAGES) do
+            local t = ns.strings[language.code]
+            local function fits(key, space, text)
+                if #(text or t[key]) * 6 > space then tight[#tight + 1] = language.code .. " " .. key end
+            end
+            for _, key in ipairs({ "TAC_WHEEL_CH_GROUP", "TAC_WHEEL_CH_RW", "TAC_WHEEL_CH_YELL", "TAC_WHEEL_CH_SAY" }) do fits(key, chip) end
+            fits("TAC_WHEEL_RANDOM", random)
+            fits("TAC_WHEEL_EXAMPLES", examples)
+            fits("TAC_WHEEL_OWN", name)
+            fits("TAC_WHEEL_SPEECH_N", name, t.TAC_WHEEL_SPEECH_N:format(8, 8))
+            fits("TAC_WHEEL_SPEECH", speech)
+            fits("TAC_WHEEL_SHOW", 150)
+            fits("TAC_WHEEL_HIDE", 150)
+            fits("TAC_WHEEL_DELETE", 110)
+            fits("TAC_WHEEL_ALL", 230 - 24)
+            fits("TAC_WHEEL_WHERE", s:GetWidth() - 16 - 404)                  -- from the column of choices to the edge
+            fits("TAC_WHEEL_SPEECH_HEAD", 200 - 16 - 8)                       -- up to the line on {boss} and {guild}
+            fits("TAC_WHEEL_FILL_TIP", s.fillTip:GetWidth())
+            fits("TAC_WHEEL_HINT", s.hint:GetWidth())                          -- one line
+            fits("TAC_WHEEL_TITLE", 464 - 16)                                  -- up to Close
+            fits("TAC_WHEEL_READ", room(s.read.label, s))
+            fits("TAC_WHEEL_VOICE", room(s.voice.label, s), t.TAC_WHEEL_VOICE:format(t.TAC_WHEEL_VOICE_LEADER))
+            for _, who in ipairs({ t.RP_VOICE_MALE, t.RP_VOICE_FEMALE }) do
+                for _, how in ipairs({ t.RP_PITCH_LOW, t.RP_PITCH_NORMAL, t.RP_PITCH_HIGH }) do
+                    fits("TAC_WHEEL_VOICE", room(s.voice.label, s), t.TAC_WHEEL_VOICE:format(who .. ", " .. how:lower()))
+                end
+            end
+        end
+        check("raid wheel: every text of the window and the wheel fits its place in all 7 languages",
+            #tight == 0 and chip == 134 and random == 104 and name == 180 and speech == 96, table.concat(tight, ", ") .. " (" .. chip .. " " .. random .. " " .. name .. " " .. speech .. ")")
+    end
+
+    -- Every ready speech goes out whole, also with long names.
+    do
+        -- (The guild's name is made up only while the speech is read.)
+        local cut = {}
+        local keptGuildName = ns.GuildName
+        local function linesWithGuild(set, name)
+            ns.GuildName = function() return name end
+            local ok, lines = pcall(W.SpeechLines, set)
+            ns.GuildName = keptGuildName
+            assert(ok, lines)
+            return lines
+        end
+        local set = W.CleanSet({ inst = 0, instName = "", boss = ("Ø"):rep(40) })
+        for _, language in ipairs(ns.LANGUAGES) do
+            ns.SetLanguage(language.code, true)
+            for n, speech in ipairs(W.SPEECHES) do
+                set.speech = n
+                local lines = linesWithGuild(set, ("G"):rep(40))
+                if not same(lines, speechLines(ns.strings[language.code][speech.key], ("Ø"):rep(40), ("G"):rep(40))) or #W.Macro("raid", lines) > W.MAX_MACRO then
+                    cut[#cut + 1] = language.code .. " " .. n
+                end
+            end
+        end
+        ns.SetLanguage("nb", true)
+        check("raid wheel: every ready speech, with a boss and a guild of 40 letters, goes out whole in every language", #cut == 0, table.concat(cut, ", "))
+        set.speech = 0
+        for line = 1, W.OWN_LINES do set.own[line] = ("{boss}"):rep(20) end
+        local lines = W.SpeechLines(set)
+        check("raid wheel: a speech of your own too long for one click is cut after the last line that fits, each line at most 250 bytes",
+            #lines == 3 and #lines[1] == 250 and #lines[3] == 250 and #W.Macro("raid", lines) <= W.MAX_MACRO, #lines)
+        set.speech = 6
+        lines = linesWithGuild(set, nil)
+        check("raid wheel: without a guild the speech is for us all", lines[#lines] == N.TAC_SPEECH_6:match("[^\n]*$"):gsub("{guild}", N.TAC_SPEECH_US), lines[#lines])
+    end
+
+    -- The button in the Tactics tab, and the slash command in other languages.
+    do
+        ns.OpenModule("tactics")
+        local tab = DragonworldTacticsScroll.parent
+        check("raid wheel: the Tactics tab has a button for it, which says what it is",
+            tab.wheelButton:IsVisible() and tab.wheelButton.label.text == N.TAC_WHEEL and tip(tab.wheelButton) == N.TAC_WHEEL .. " / " .. N.TAC_WHEEL_BUTTON_TIP)
+        local tight = {}
+        local left, _, right = TAC.box(tab.wheelButton.label, tab)
+        for _, language in ipairs(ns.LANGUAGES) do
+            if #ns.strings[language.code].TAC_WHEEL * 6 > right - left then tight[#tight + 1] = language.code end
+        end
+        check("raid wheel: ...whose name fits it in all 7 languages", #tight == 0 and right - left == 84, table.concat(tight, ", ") .. " (" .. (right - left) .. ")")
+        local plan = T.NewPlan("Hjulprøve")
+        plan.inst, plan.instName, plan.boss = 101, "Molten Core", "Ragnaros"
+        T.SavePlan(plan)
+        for _, candidate in ipairs(tab.rows) do
+            if candidate:IsShown() and candidate.label.text == "Hjulprøve" then press(candidate) end
+        end
+        s:Hide()
+        press(tab.wheelButton)
+        check("raid wheel: ...which opens the wheel and its window on the wheel for the chosen tactic's fight",
+            s:IsShown() and f:IsShown() and wheel().current == "molten core\tragnaros" and s.instChip.label.text == "Molten Core" and s.bossBox:GetText() == "Ragnaros")
+        dw("tactics hjul")
+        local hidden = not f:IsShown()
+        dw("tactics ROUE")
+        check("raid wheel: the word for the wheel works in every language, whatever its capitals", hidden and f:IsShown())
+        dw("tactics")
+        check("raid wheel: /dw tactics alone still opens the tab", tab:IsVisible() and f:IsShown())
+    end
+
+    -- Reading the leader aloud, for every member who turns it on.
+    do
+        local kept = { voice = C_VoiceChat, settings = C_TTSSettings, windows = IsWindowsClient, kind = Enum.TtsVoiceType, info = GetPlayerInfoByGUID }
+        local spoken, stopped, utterance = {}, 0, 900
+        local function last() return spoken[#spoken] end
+        local function done()
+            utterance = utterance + 1
+            fire("VOICE_CHAT_TTS_PLAYBACK_STARTED", utterance)
+            fire("VOICE_CHAT_TTS_PLAYBACK_FINISHED", utterance)
+        end
+        local function low(text) return "<pitch absmiddle=\"-6\">" .. text .. "</pitch>" end
+        -- A chat line as the game sends it: text, sender, ..., the writer's GUID 12th.
+        local function said(event, text, name, guid) fire(event, text, name, "Common", "", name, "", 0, 0, "", 7, 1234, guid) end
+        local function refresh() s:Hide(); s:Show() end
+
+        C_VoiceChat = nil
+        refresh()
+        press(s.read)
+        check("raid wheel: on a computer that cannot read aloud, the chip to read the leader is greyed out, says why, and does nothing",
+            s.read.dimmed and not s.read.selected and s.read.label.text == N.TAC_WHEEL_READ and tip(s.read) == N.TAC_WHEEL_READ .. " / " .. N.RP_NO_VOICES
+            and wheel().read == false and not s.voice:IsEnabled())
+
+        C_VoiceChat = {
+            GetTtsVoices = function()
+                return {
+                    { voiceID = 0, name = "Microsoft David Desktop - English (United States)" },
+                    { voiceID = 1, name = "Microsoft Zira Desktop - English (United States)" },
+                }
+            end,
+            SpeakText = function(voiceID, text) spoken[#spoken + 1] = { voice = voiceID, text = text } end,
+            StopSpeakingText = function() stopped = stopped + 1 end,
+        }
+        Enum.TtsVoiceType = { Standard = 0, Alternate = 1 }
+        C_TTSSettings = { GetVoiceOptionID = function(kind) return kind end, GetSpeechRate = function() return 0 end, GetSpeechVolume = function() return 100 end }
+        IsWindowsClient = function() return true end
+        local people = { ["Player-1-Grimbar"] = { "Dwarf", 2 }, ["Player-1-Sylvi"] = { "NightElf", 3 } }
+        GetPlayerInfoByGUID = function(guid)
+            local person = people[guid]
+            if person then return "Class", "CLASS", person[1], person[1], person[2], "Name", "" end
+        end
+        refresh()
+        check("raid wheel: with voices, the window has a chip to read the leader aloud, off, and one for the voice: the leader's own",
+            not s.read.dimmed and not s.read.selected and s.voice:IsEnabled() and s.voice.label.text == N.TAC_WHEEL_VOICE:format(N.TAC_WHEEL_VOICE_LEADER)
+            and tip(s.read) == N.TAC_WHEEL_READ .. " / " .. N.TAC_WHEEL_READ_TIP and tip(s.voice) == N.RP_VOICE .. " / " .. N.TAC_WHEEL_VOICE_TIP)
+
+        TAC.group({ { name = "Grimbar", guid = "Player-1-Grimbar", class = "WARRIOR" }, { name = "Sylvi", guid = "Player-1-Sylvi", class = "PRIEST", leader = true } }, { raid = true })
+        said("CHAT_MSG_RAID_WARNING", "Nobody hears this", "Sylvi", "Player-1-Sylvi")
+        check("raid wheel: while it is off, nothing is read", #spoken == 0)
+        press(s.read)
+        check("raid wheel: a click turns it on, lit, and it is saved", s.read.selected and wheel().read == true and W.leaderVoice == "FN")
+        said("CHAT_MSG_RAID_WARNING", "Stack on the tank!", "Grimbar", "Player-1-Grimbar")
+        check("raid wheel: a raid warning is read at once, without the name, in a voice after the one who sent it: a dwarf man, low",
+            #spoken == 1 and last().voice == 0 and last().text == low("Stack on the tank!") and ns.IsSpeaking(W.READ_OWNER), last() and last().text)
+        said("CHAT_MSG_RAID_LEADER", "AoE incoming!", "Sylvi", "Player-1-Sylvi")
+        check("raid wheel: the leader's line in raid chat waits for it", #spoken == 1)
+        done()
+        check("raid wheel: ...and is read next, in the leader's voice: a night elf woman", #spoken == 2 and last().voice == 1 and last().text == "AoE incoming!", last().text)
+        done()
+        said("CHAT_MSG_RAID", "Just chatting", "Grimbar", "Player-1-Grimbar")
+        said("CHAT_MSG_YELL", "Yelling", "Sylvi", "Player-1-Sylvi")
+        said("CHAT_MSG_SAY", "Saying", "Sylvi", "Player-1-Sylvi")
+        check("raid wheel: what others write in raid chat is not read, nor Yell and Say", #spoken == 2 and not ns.IsSpeaking())
+        said("CHAT_MSG_INSTANCE_CHAT_LEADER", "Into the next room", "Sylvi", "Player-1-Sylvi")
+        done()
+        said("CHAT_MSG_PARTY_LEADER", "Wait for me", "Tester-Stormrage", "Player-1-Tester")
+        done()
+        check("raid wheel: the leader of an instance group or a party is read too, and so are your own lines when you lead",
+            #spoken == 4 and spoken[3].text == "Into the next room" and spoken[4].voice == 0 and spoken[4].text == "Wait for me", last().text)
+
+        -- In a fight in an instance the game hides the line and who wrote it.
+        GROUP.members[2].name, GROUP.members[2].guid = SECRET, SECRET
+        fire("GROUP_ROSTER_UPDATE")
+        said("CHAT_MSG_RAID_WARNING", SECRET, SECRET, SECRET)
+        check("raid wheel: a hidden line is passed on to the game's reading as it is, in the voice the leader had while the game still showed who leads",
+            #spoken == 5 and last().voice == 1 and last().text == SECRET and W.leaderVoice == "FN")
+        done()
+        GROUP.members[2].name, GROUP.members[2].guid = "Sylvi", "Player-1-Sylvi"
+        fire("GROUP_ROSTER_UPDATE")
+
+        -- The voice.
+        local sample = W.Current().calls[1].t
+        press(s.voice)
+        check("raid wheel: a click on the voice steps to the next one, and lets you hear it with the first callout on the wheel",
+            sample ~= "" and wheel().voice == "ML" and s.voice.label.text == N.TAC_WHEEL_VOICE:format(N.RP_VOICE_MALE .. ", " .. N.RP_PITCH_LOW:lower())
+            and last().voice == 0 and last().text == low(sample) and ns.IsSpeaking(W.TRY_OWNER), last().text)
+        press(s.voice)
+        press(s.voice)
+        press(s.voice)
+        done()
+        said("CHAT_MSG_RAID_WARNING", "Tank swap!", "Grimbar", "Player-1-Grimbar")
+        check("raid wheel: a voice chosen there reads every leader, whoever sent the line: a woman, low",
+            wheel().voice == "FL" and last().voice == 1 and last().text == low("Tank swap!"), last().text)
+        done()
+        press(s.voice)
+        press(s.voice)
+        press(s.voice)
+        done()
+        check("raid wheel: ...and after the last voice it is the leader's own again", wheel().voice == "" and s.voice.label.text == N.TAC_WHEEL_VOICE:format(N.TAC_WHEEL_VOICE_LEADER))
+
+        said("CHAT_MSG_RAID_WARNING", "One", "Grimbar", "Player-1-Grimbar")
+        said("CHAT_MSG_RAID_WARNING", "Two", "Grimbar", "Player-1-Grimbar")
+        local before = #spoken
+        press(s.read)
+        said("CHAT_MSG_RAID_WARNING", "Three", "Grimbar", "Player-1-Grimbar")
+        done()
+        check("raid wheel: turned off, what was being read stops, what waited goes, and nothing more is read",
+            not s.read.selected and wheel().read == false and not ns.IsSpeaking() and #spoken == before and stopped > 0)
+
+        -- What is saved is checked when it is read.
+        TAC.fresh({ wheel = { read = "yes", voice = "XX" } })
+        check("raid wheel: a saved choice that is not one is left off, with the leader's own voice", wheel().read == false and wheel().voice == "")
+        TAC.fresh({ wheel = { read = true, voice = "FH" } })
+        check("raid wheel: ...and one that is kept as it was", wheel().read == true and wheel().voice == "FH" and s.read.selected)
+        TAC.fresh({})
+
+        ns.StopSpeaking()
+        C_VoiceChat, C_TTSSettings, IsWindowsClient, Enum.TtsVoiceType, GetPlayerInfoByGUID = kept.voice, kept.settings, kept.windows, kept.kind, kept.info
+    end
+
+    s:Hide()
+    W.Hide()
+    TAC.group({})
+    MACRO_LINES = {}
+    check("raid wheel: nothing is left on the screen or waiting", not f:IsShown() and not s:IsShown() and not W.pending and not W.restore and inCombat == false)
     TAC.windowsDone()
 end)()
 

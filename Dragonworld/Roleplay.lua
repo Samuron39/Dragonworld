@@ -24,7 +24,8 @@
 -- The same reading is used for chat (Modules\Guildchat.lua): new lines can
 -- be read aloud as they come, each with a voice for the character that
 -- wrote it. Those lines wait behind each other, and behind a story that is
--- being read; see "Chat read aloud" below.
+-- being read; see "Chat read aloud" below. The raid wheel uses it too, for
+-- the group leader's lines (Modules\TacticsWheel.lua).
 --
 -- Written from Blizzard's UI source for Forever (Blizzard_ChatFrame's
 -- TextToSpeechFrame.lua and the generated VoiceChat documentation), and
@@ -335,7 +336,14 @@ local function Enqueue(text, voice, owner, passing)
         return 0
     end
     local pitch = PITCH[type(voice) == "string" and voice:sub(2, 2) or "N"] or 0
-    local pieces = Pieces(text)
+    local pieces
+    if DW.IsSecret(text) then
+        -- Chat in a fight in an instance comes as a secret value: it cannot
+        -- be looked at, cut or tagged, but the game reads it as it is.
+        pieces, pitch = { text }, 0
+    else
+        pieces = Pieces(text)
+    end
     for _, piece in ipairs(pieces) do
         speech.queue[#speech.queue + 1] = { text = piece, voiceID = picked.voiceID, pitch = pitch, owner = owner, passing = passing }
     end
@@ -562,9 +570,14 @@ end
 -- the whispers), so that DW.StopSpeaking(owner) can take those lines away.
 -- voice: the voice the listener has saved for this person ("ML", ...), which
 -- goes before the character's own. Returns true when the line was taken.
+-- A secret text (chat in a fight in an instance) is read as the game gave it:
+-- without the name first, and at the voice's normal pitch.
 function DW.SpeakChat(owner, name, guid, text, voice)
     if not DW.CanSpeak() then
         return false
+    end
+    if DW.IsSecret(text) then
+        return DW.SpeakLater(text, (Text(voice) and voice ~= "" and voice) or DW.VoiceFor(name, guid), owner)
     end
     text = Hearable(text)
     if text == "" then

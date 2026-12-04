@@ -7,7 +7,7 @@
 -- It is saved under its dungeon or raid and boss, and can be played later as
 -- a slideshow that everyone in the group who has the addon sees.
 --
--- The four files:
+-- The five files:
 --   TacticsCore.lua    (this one) the plan as data, checking and packing it,
 --                      the saved library, the list of dungeons and bosses,
 --                      who is in the group, and the messages to the group.
@@ -15,6 +15,7 @@
 --   TacticsBoard.lua   the board: draws one scene, and lets it be edited.
 --   Tactics.lua        the tab in the main window (the library) and the editor.
 --   TacticsViewer.lua  the slideshow window, for the leader and for the group.
+--   TacticsWheel.lua   the raid wheel: callouts and a speech to click in chat.
 --
 -- THE PLAN ---------------------------------------------------------------------
 --
@@ -82,8 +83,8 @@
 -- WHAT THIS FILE GIVES THE OTHERS (T = DW.Tactics) ----------------------------------
 --
 --   The plan       T.NewPlan(name), T.NewScene(copyFrom), T.CopyPlan(plan),
---                  T.Sanitize(plan), T.SanitizeScene(scene)
---   Packing        T.EncodeScene / T.DecodeScene, T.EncodeHeader / T.DecodeHeader,
+--                  T.Sanitize(plan), T.SanitizeScene(scene), T.CleanText(text, letters)
+--   Packing       T.EncodeScene / T.DecodeScene, T.EncodeHeader / T.DecodeHeader,
 --                  T.PlanBytes(plan), T.MAX_BYTES
 --   The library    T.Plans(), T.GetPlan(id), T.SavePlan(plan), T.DeletePlan(id),
 --                  T.Received(), T.KeepReceived(id)
@@ -381,6 +382,7 @@ local function CleanText(value, limit)
     end
     return table.concat(out)
 end
+T.CleanText = CleanText -- (the raid wheel cleans its texts the same way)
 
 -- The same text with its last letter taken off.
 local function DropLastLetter(text)

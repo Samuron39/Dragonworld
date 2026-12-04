@@ -568,6 +568,7 @@ function Tab.Refresh()
     end
     Tab.RefreshBar()
     f.newButton.label:SetText(L.TAC_NEW)
+    f.wheelButton.label:SetText(L.TAC_WHEEL)
 
     -- The chosen plan is the one chosen before when it is still there, and
     -- otherwise the first in the list.
@@ -861,6 +862,20 @@ function Tab.Create(parent)
     d.discard:HookScript("OnLeave", function(self)
         U.Disarm(self, "TAC_DRAFT_DISCARD")
     end)
+
+    -- The raid wheel (TacticsWheel.lua), for the chosen tactic's fight. It
+    -- stands in the gap of the bottom row, which is free for every kind of
+    -- tactic, and stays when there is none (then for the fight it had).
+    f.wheelButton = DW.CreateChip(f, 124, 26, "Interface\\Icons\\Ability_Warrior_BattleShout")
+    f.wheelButton:SetPoint("BOTTOMLEFT", Tab.DETAIL_X + 104, 12) -- 360 to 484
+    f.wheelButton:SetScript("OnClick", function()
+        U.HideTip()
+        local entry = d:IsShown() and Tab.entry
+        if type(T.OpenWheel) == "function" then
+            T.OpenWheel(entry and entry.plan or nil)
+        end
+    end)
+    U.AddTip(f.wheelButton, "TAC_WHEEL", "TAC_WHEEL_BUTTON_TIP", "ANCHOR_TOP")
 
     f:SetScript("OnShow", function()
         Tab.Refresh()
