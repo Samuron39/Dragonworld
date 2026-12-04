@@ -24,6 +24,13 @@
 --     others send it to raid chat). A group that changes during a fight is
 --     followed when the fight is over.
 --
+-- The speech goes out a line per click, so that a voice reading it aloud
+-- ("Reading the leader aloud") can finish one line before the next: before
+-- each click a secure snippet wrapped round the button's click
+-- (W.STEP_SNIPPET) puts the next line in its macro, which the game allows in
+-- a fight too. It begins again after its last line, after a fight, and after
+-- W.SPEECH_IDLE seconds without a click.
+--
 -- The setup window (not secure, so it opens and closes at any time) is where
 -- a set is written: which fight it is for, the eight callouts and where each
 -- goes, and the speech: one of the ready ones in Locales.lua (TAC_SPEECH_n)
@@ -40,7 +47,7 @@
 --   current = the key of the set on the wheel
 --   shown   = true while the wheel is on the screen (it comes back after a reload)
 --   folded  = true while only its bar shows
---   read    = true when the leader's lines are read aloud (see "Reading the leader aloud")
+--   read    = true when the leader's lines, and the player's own from the wheel, are read aloud (see "Reading the leader aloud")
 --   voice   = the voice they are read with ("ML", ... as on the RP page), "" for the leader's own
 --   pos, setup = { point, relativePoint, x, y }: where the wheel and the setup window were moved to
 --
@@ -75,6 +82,7 @@ W.MAX_LINE = 120   -- letters in one of those lines
 W.MAX_BYTES = 250  -- bytes in one line to chat (the game takes 255)
 W.MAX_MACRO = 1023 -- bytes in a button's macro (the speech): the most the game is known to run
 W.MAX_SETS = 100   -- saved sets
+W.SPEECH_IDLE = 60 -- seconds without a click before the speech begins again at its first line
 W.GENERAL = "\t"   -- the key of the set for all fights: no dungeon or raid, no boss
 
 -- Where a line can be sent, in the order a click on the choice steps through them.
@@ -122,6 +130,24 @@ if ring:IsShown() then
 else
     ring:Show()
 end
+]]
+
+-- Sends the speech a line at a time: run before each click on its button, it
+-- puts the next line in the button's macro. It runs in the game's secure
+-- environment (also in a fight), on the button's own attributes: "steps" =
+-- how many lines, "line1", "line2", ... = the macro for each, "step" = the
+-- one the next click sends. False stops a click when there is nothing to send.
+W.STEP_SNIPPET = [[
+local steps = self:GetAttribute("steps") or 0
+if steps < 1 then
+    return false
+end
+local step = self:GetAttribute("step") or 1
+if step > steps then
+    step = 1
+end
+self:SetAttribute("macrotext", self:GetAttribute("line" .. step))
+self:SetAttribute("step", step + 1)
 ]]
 
 -- The wheel: its bar (W.W x W.BAR_H, the part that is dragged) with the ring
@@ -686,6 +712,8 @@ function W.CallTip(button)
     U.ShowTip(button, button.text, L.TAC_WHEEL_GOES_TO:format(L[W.TARGETS[button.where].key]), 0.80, 0.80, 0.80, "ANCHOR_TOP")
 end
 
+-- The speech's tooltip: where it goes, and all its lines, the one the next
+-- click sends in gold and those already sent in grey.
 function W.SpeechTip(button)
     if not button.lines then
         return
@@ -693,10 +721,114 @@ function W.SpeechTip(button)
     GameTooltip:SetOwner(button, "ANCHOR_TOP")
     GameTooltip:AddLine(L.TAC_WHEEL_SPEECH)
     GameTooltip:AddLine(L.TAC_WHEEL_GOES_TO:format(L[W.TARGETS[button.where].key]), 0.80, 0.80, 0.80, true)
-    for _, line in ipairs(button.lines) do
-        GameTooltip:AddLine(line, 1, 1, 1, true)
+    local stepping = W.stepping and #button.lines > 1
+    if stepping then
+        GameTooltip:AddLine(L.TAC_WHEEL_SPEECH_STEPS, 0.80, 0.80, 0.80, true)
+    end
+    local next = W.NextLine(button)
+    for index, line in ipairs(button.lines) do
+        if stepping and index == next then
+            GameTooltip:AddLine(line, 1.00, 0.82, 0.00, true)
+        elseif stepping and index < next then
+            GameTooltip:AddLine(line, 0.55, 0.55, 0.55, true)
+        else
+            GameTooltip:AddLine(line, 1, 1, 1, true)
+        end
     end
     GameTooltip:Show()
+end
+
+-- The speech line the next click sends (1 when it begins again).
+function W.NextLine(speech)
+    local count = speech.lines and #speech.lines or 0
+    local step = speech:GetAttribute("step")
+    if DW.IsSecret(step) or type(step) ~= "number" or step < 1 or step > count then
+        return 1
+    end
+    return step
+end
+
+-- The speech's name on its button, with how far it has come when it has more
+-- than one line: "Speech 2/5" when the next click sends the second.
+function W.SpeechLabel()
+    local speech = W.frame and W.frame.speech
+    if not speech then
+        return
+    end
+    local count = speech.lines and #speech.lines or 0
+    if W.stepping and count > 1 then
+        speech.label:SetText(("%s %d/%d"):format(L.TAC_WHEEL_SPEECH, W.NextLine(speech), count))
+    else
+        speech.label:SetText(L.TAC_WHEEL_SPEECH)
+    end
+end
+
+-- Puts the speech's lines on its button: one macro each, which W.STEP_SNIPPET
+-- takes in turn. With the same lines as before (only the chat they go to may
+-- have changed) the speech goes on where it was; new lines begin at the first.
+-- Without the snippet, all of them go in one macro, as one click.
+function W.SetSpeech(speech, lines, macros)
+    if not W.stepping then
+        speech:SetAttribute("macrotext", #macros > 0 and table.concat(macros, "\n") or nil)
+        return
+    end
+    local old = speech:GetAttribute("steps")
+    old = (not DW.IsSecret(old) and type(old) == "number") and old or 0
+    local same = old == #lines and W.IsTable(speech.lines)
+    for index = 1, math.max(old, #macros) do
+        same = same and speech.lines[index] == lines[index]
+        speech:SetAttribute("line" .. index, macros[index])
+    end
+    speech:SetAttribute("steps", #macros)
+    if not same then
+        speech:SetAttribute("step", 1)
+    end
+    speech:SetAttribute("macrotext", macros[W.NextLine(speech)])
+end
+
+-- The speech begins again at its first line (not in a fight: then it begins
+-- again when the fight is over).
+function W.RestartSpeech()
+    local speech = W.frame and W.frame.speech
+    if not speech or W.InCombat() or not W.stepping then
+        return
+    end
+    speech:SetAttribute("step", 1)
+    local first = speech:GetAttribute("line1")
+    speech:SetAttribute("macrotext", first)
+    W.SpeechLabel()
+end
+
+-- After a click on a callout: its flash, and its line read aloud.
+function W.CallClicked(button)
+    W.Flash(button)
+    W.ReadOwn(button.where, button.text)
+end
+
+-- After a click on the speech: its flash, the line it sent read aloud, and
+-- the next line on its button. W.SPEECH_IDLE seconds without another click,
+-- and it begins again.
+function W.SpeechClicked(button)
+    W.Flash(button)
+    local lines = button.lines or {}
+    if W.stepping then
+        local step = button:GetAttribute("step")
+        local sent = (not DW.IsSecret(step) and type(step) == "number") and step - 1 or 0
+        W.ReadOwn(button.where, lines[sent])
+    else
+        for _, line in ipairs(lines) do
+            W.ReadOwn(button.where, line)
+        end
+    end
+    W.SpeechLabel()
+    W.speechClicks = (W.speechClicks or 0) + 1
+    W.speechAt = GetTime()
+    local this = W.speechClicks
+    C_Timer.After(W.SPEECH_IDLE, function()
+        if W.speechClicks == this and GetTime() - (W.speechAt or 0) >= W.SPEECH_IDLE then
+            W.RestartSpeech()
+        end
+    end)
 end
 
 -- The bar of the wheel: what the wheel is for, and the folding button's sign.
@@ -743,18 +875,21 @@ function W.Apply()
     end
     local speech = f.speech
     local lines = set and W.SpeechLines(set) or {}
-    speech.label:SetText(L.TAC_WHEEL_SPEECH)
+    local where = #lines > 0 and W.Where(set.sch) or nil
+    local macros = {}
+    for index, line in ipairs(lines) do
+        macros[index] = W.Macro(where, { line })
+    end
+    speech:SetAttribute("type", "macro")
+    W.SetSpeech(speech, lines, macros)
     if #lines > 0 then
-        local where = W.Where(set.sch)
-        speech:SetAttribute("type", "macro")
-        speech:SetAttribute("macrotext", W.Macro(where, lines))
         speech.lines, speech.where = lines, where
         speech:Show()
     else
         speech.lines, speech.where = nil, nil
-        speech:SetAttribute("macrotext", nil)
         speech:Hide()
     end
+    W.SpeechLabel()
     f.empty:SetText(L.TAC_WHEEL_EMPTY)
     f.empty:SetShown(not any)
     f.close.label:SetText("x")
@@ -856,7 +991,7 @@ function W.Create()
         button.label:SetPoint("RIGHT", -6, 0)
         button.label:SetJustifyH("CENTER")
         button.label:SetWordWrap(false)
-        button:SetScript("PostClick", W.Flash)
+        button:SetScript("PostClick", W.CallClicked)
         button:SetScript("OnEnter", W.CallTip)
         button:SetScript("OnLeave", U.HideTip)
         button:Hide()
@@ -867,7 +1002,16 @@ function W.Create()
     local speech = CreateFrame("Button", W.NAME .. "Speech", ring, "SecureActionButtonTemplate")
     speech:SetSize(W.SPEECH_W, W.SPEECH_H)
     speech:SetPoint("CENTER", ring, "CENTER", 0, 0)
-    speech:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+    -- The snippet that steps to the next line runs on every click the button
+    -- hears, so it hears only the click on its way up, and acts on that one
+    -- whatever the setting for action buttons ("useOnKeyDown", which the
+    -- game's SecureActionButton_OnClick asks before that setting).
+    speech:RegisterForClicks("LeftButtonUp")
+    speech:SetAttribute("useOnKeyDown", false)
+    if type(SecureHandlerWrapScript) == "function" then
+        f.steps = CreateFrame("Frame", W.NAME .. "Steps", f, "SecureHandlerBaseTemplate")
+        W.stepping = pcall(SecureHandlerWrapScript, speech, "OnClick", f.steps, W.STEP_SNIPPET) == true
+    end
     W.Skin(speech, { 0.38, 0.27, 0.04 })
     W.PaintEdge(speech, { 1.00, 0.82, 0.00 })
     speech.label = speech:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -875,7 +1019,7 @@ function W.Create()
     speech.label:SetPoint("RIGHT", -4, 0)
     speech.label:SetJustifyH("CENTER")
     speech.label:SetWordWrap(false)
-    speech:SetScript("PostClick", W.Flash)
+    speech:SetScript("PostClick", W.SpeechClicked)
     speech:SetScript("OnEnter", W.SpeechTip)
     speech:SetScript("OnLeave", U.HideTip)
     f.speech = speech
@@ -1495,8 +1639,12 @@ end
 -- at the bottom of the setup window, saved as wheel.read): raid warnings, and
 -- what the group's leader writes in raid, party or instance chat. That is
 -- where the wheel sends its callouts, but every such line is read, also the
--- player's own. Yell and Say are not: in an instance the game hides from
--- addons who wrote a line, so the leader's could not be told from the rest.
+-- player's own. Others' Yell and Say are not: in an instance the game hides
+-- from addons who wrote a line, so the leader's could not be told from the
+-- rest. What the player sends from their own wheel is read too, from the
+-- click (W.ReadOwn), also in Say and Yell and when alone; a line that comes
+-- back as one of the events above is read from there only, so it is heard
+-- once.
 --
 -- The reading is Roleplay.lua's (DW.SpeakChat), with the voice chosen here
 -- (wheel.voice), or else the writer's own (DW.VoiceFor: the voice on their
@@ -1537,16 +1685,63 @@ function W.Leader()
     end
     for _, unit in ipairs(units) do
         if W.Yes(UnitIsGroupLeader, unit) then
-            local okName, first, last = pcall(UnitName, unit)
-            local name = okName and W.Plain(first) or nil
-            if name and W.Plain(last) then
-                name = name .. " " .. last -- Forever gives the last name as the realm
-            end
-            local okGuid, guid = pcall(UnitGUID, unit)
-            return name, okGuid and W.Plain(guid) or nil
+            return W.Person(unit)
         end
     end
     return nil, nil
+end
+
+-- A unit's name ("First Last") and GUID as the game shows them, each nil
+-- when it is not known or hidden.
+function W.Person(unit)
+    local okName, first, last = pcall(UnitName, unit)
+    local name = okName and W.Plain(first) or nil
+    if name and W.Plain(last) then
+        name = name .. " " .. last -- Forever gives the last name as the realm
+    end
+    local okGuid, guid = pcall(UnitGUID, unit)
+    return name, okGuid and W.Plain(guid) or nil
+end
+
+-- The player's own voice (the RP page's, or one that fits the character),
+-- remembered for when the game hides who the player is.
+function W.OwnVoice()
+    local name, guid = W.Person("player")
+    if name or guid then
+        W.ownVoice = DW.VoiceFor(name, guid)
+    end
+    return W.ownVoice or ""
+end
+
+-- Does the player's own line, sent to this chat (a key of W.TARGETS), come
+-- back as one of W.READ_EVENTS? A raid warning does, and group chat from the
+-- group's leader.
+function W.ReadByEvent(where)
+    if where == "rw" then
+        return true
+    end
+    if where == "raid" or where == "party" or where == "instance" then
+        return W.Yes(UnitIsGroupLeader, "player")
+    end
+    return false
+end
+
+-- A line the player just sent from the wheel (`where` = the chat it went to),
+-- read aloud when the player wants the callouts read, unless it is read when
+-- it comes back (W.ReadByEvent).
+function W.ReadOwn(where, text)
+    local wheel = W.DB()
+    if not (wheel and wheel.read and DW.HasAccess() and W.CanRead()) then
+        return
+    end
+    if type(text) ~= "string" or text == "" or not W.TARGETS[where] or W.ReadByEvent(where) then
+        return
+    end
+    local voice = wheel.voice ~= "" and wheel.voice or W.OwnVoice()
+    if DW.SpeakChat(W.READ_OWNER, nil, nil, text, voice) then
+        W.readCount = (W.readCount or 0) + 1
+        W.ownCount = (W.ownCount or 0) + 1
+    end
 end
 
 -- The voice of the group's leader: worked out while the game shows who that
@@ -1591,6 +1786,7 @@ function W.SetRead(on)
     wheel.read = on and true or false
     if wheel.read then
         W.LeaderVoice()
+        W.OwnVoice()
     else
         DW.StopSpeaking(W.READ_OWNER)
     end
@@ -1640,6 +1836,7 @@ W.events:SetScript("OnEvent", function(_, event, ...)
         if W.restore then
             W.Restore()
         end
+        W.RestartSpeech()
         W.Apply()
     end
     if event == "GROUP_ROSTER_UPDATE" or event == "PARTY_LEADER_CHANGED" then
@@ -1728,10 +1925,13 @@ DW.AddDebug("wheel", function(add)
                 add(("%d: %s"):format(slot, text(button:GetAttribute("macrotext"))))
             end
         end
-        local macro = W.frame.speech:GetAttribute("macrotext")
-        add(("tale: %s linjer, %d byte"):format(text(W.frame.speech.lines and #W.frame.speech.lines or 0), type(macro) == "string" and #macro or 0))
+        local speech = W.frame.speech
+        local macro = speech:GetAttribute("macrotext")
+        add(("tale: %s linjer | en linje per trykk: %s | neste linje: %d | neste makro: %s"):format(text(speech.lines and #speech.lines or 0),
+            text(W.stepping), W.NextLine(speech), text(macro)))
     end
-    add(("les opp lederen: %s | stemme: %s | lederens stemme sist: %s | linjer lest: %d | kan lese opp: %s"):format(
+    add(("les opp beskjedene: %s | stemme: %s | lederens stemme sist: %s | din stemme sist: %s | linjer lest: %d, av dem dine egne: %d | kan lese opp: %s"):format(
         text(wheel and wheel.read), text(wheel and wheel.voice ~= "" and wheel.voice or "lederens egen"),
-        text(W.leaderVoice ~= nil and W.leaderVoice ~= "" and W.leaderVoice or "-"), W.readCount or 0, text(W.CanRead())))
+        text(W.leaderVoice ~= nil and W.leaderVoice ~= "" and W.leaderVoice or "-"), text(W.ownVoice ~= nil and W.ownVoice ~= "" and W.ownVoice or "-"),
+        W.readCount or 0, W.ownCount or 0, text(W.CanRead())))
 end)

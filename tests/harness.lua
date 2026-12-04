@@ -829,7 +829,8 @@ SetItemRef = realSetItemRef
 -- Widgets ------------------------------------------------------------------------
 local frames = {}
 local TEMPLATES = { BackdropTemplate = true, UIPanelCloseButton = true, UICheckButtonTemplate = true, ScrollFrameTemplate = true, InputBoxTemplate = true,
-                    LargeSideTabButtonTemplate = true, SecureActionButtonTemplate = true, SecureFrameTemplate = true, SecureHandlerClickTemplate = true }
+                    LargeSideTabButtonTemplate = true, SecureActionButtonTemplate = true, SecureFrameTemplate = true, SecureHandlerClickTemplate = true,
+                    SecureHandlerBaseTemplate = true }
 local FRAME_TYPES = { Frame = true, Button = true, CheckButton = true, ScrollFrame = true, GameTooltip = true, EditBox = true, ScrollingMessageFrame = true }
 local FONTS = { GameFontNormal = true, GameFontNormalSmall = true, GameFontNormalLarge = true, GameFontNormalHuge = true,
                 GameFontHighlight = true, GameFontHighlightSmall = true, GameFontHighlightLarge = true, GameFontDisable = true, GameFontDisableSmall = true }
@@ -1203,6 +1204,11 @@ TEMPLATE_BUILDERS = {
     SecureFrameTemplate = function(f)
         f.protected = true
     end,
+    -- A secure handler with no script of its own (SecureHandlerTemplates.xml):
+    -- the header that SecureHandlerWrapScript runs a snippet against.
+    SecureHandlerBaseTemplate = function(f)
+        f.protected = true
+    end,
     -- The game's secure handler for clicks (SecureHandlerTemplates.xml): a click
     -- runs the snippet in its "_onclick" attribute in the restricted
     -- environment, with no globals, where `self` and the frames handed over
@@ -1280,7 +1286,37 @@ function SECURE_HANDLE(frame)
         local ref = frame.frameRefs and frame.frameRefs[label]
         return ref and SECURE_HANDLE(ref) or nil
     end
+    function handle:GetAttribute(name) return frame:GetAttribute(name) end
+    -- Like the game: no names that start with "_", and only plain values.
+    function handle:SetAttribute(name, value)
+        assert(type(name) == "string" and not name:match("^_"), "Invalid attribute name")
+        local kind = type(value)
+        assert(kind == "string" or kind == "nil" or kind == "number" or kind == "boolean", "Invalid attribute value")
+        SECURE_EXEC = frame
+        frame:SetAttribute(name, value)
+        SECURE_EXEC = nil
+    end
     return handle
+end
+
+-- The game's SecureHandlerWrapScript (SecureHandlers.lua), for OnClick: the
+-- snippet runs first, in the restricted environment with `self` a handle,
+-- and the button's own click after it, unless the snippet returned false.
+-- Like the game, a frame is wrapped only outside a fight, against a header
+-- that is protected itself.
+function SecureHandlerWrapScript(frame, script, header, preBody, postBody)
+    assert(not inCombat, "SecureHandlerWrapScript during a fight")
+    assert(type(frame) == "table" and frame.kind ~= nil and type(header) == "table" and header.protected, "SecureHandlerWrapScript(frame, script, header, preBody)")
+    assert(script == "OnClick" and type(preBody) == "string" and postBody == nil, "only OnClick with a snippet before it is modelled")
+    local inner = frame.scripts.OnClick
+    local run = assert(load("local self, button, down = ...\n" .. preBody, "=wrap", "t", {}))
+    frame.wraps = frame.wraps or {}
+    frame.wraps.OnClick = preBody
+    frame.scripts.OnClick = function(self, button, down, ...)
+        local newButton = run(SECURE_HANDLE(self), button, down)
+        if newButton == false then return end
+        if inner then return inner(self, newButton and tostring(newButton) or button, down, ...) end
+    end
 end
 
 UIParent = CreateFrame("Frame", "UIParent")
@@ -20167,6 +20203,12 @@ end)()
         for index, line in ipairs(lines) do out[index] = slash .. " " .. line end
         return table.concat(out, "\n")
     end
+    -- The speech as its button holds it, one macro for each line, as one text.
+    local function speechMacro(button)
+        local out = {}
+        for index = 1, button:GetAttribute("steps") or 0 do out[index] = button:GetAttribute("line" .. index) end
+        return table.concat(out, "\n")
+    end
     local function typeInto(box, text)
         box:SetFocus()
         box:TypeText(text)
@@ -20183,7 +20225,7 @@ end)()
             "TAC_WHEEL_EXAMPLES", "TAC_WHEEL_EXAMPLES_TIP", "TAC_WHEEL_NO_ROOM", "TAC_WHEEL_DELETE", "TAC_WHEEL_DELETE_TIP", "TAC_WHEEL_ERR_FULL",
             "TAC_WHEEL_LATER", "TAC_WHEEL_COMBAT", "TAC_WHEEL_EMPTY", "TAC_WHEEL_BAR_TIP", "TAC_WHEEL_FOLD", "TAC_WHEEL_FOLD_TIP", "TAC_WHEEL_CLOSE",
             "TAC_WHEEL_CLOSE_TIP", "TAC_WHEEL_SETUP", "TAC_WHEEL_SETUP_TIP", "TAC_SPEECH_FOE", "TAC_SPEECH_US",
-            "TAC_WHEEL_READ", "TAC_WHEEL_READ_TIP", "TAC_WHEEL_VOICE", "TAC_WHEEL_VOICE_LEADER", "TAC_WHEEL_VOICE_TIP" }
+            "TAC_WHEEL_READ", "TAC_WHEEL_READ_TIP", "TAC_WHEEL_VOICE", "TAC_WHEEL_VOICE_LEADER", "TAC_WHEEL_VOICE_TIP", "TAC_WHEEL_SPEECH_STEPS" }
         for n = 1, 8 do
             keys[#keys + 1] = "TAC_WHEEL_EX_" .. n
             keys[#keys + 1] = "TAC_SPEECH_" .. n
@@ -20338,6 +20380,9 @@ end)()
         f.ring.protected and f.fold.protected and f.speech.protected and #f.calls == 8 and f.calls[1].protected and f.calls[1].template == "SecureActionButtonTemplate"
         and f.fold.template == "SecureHandlerClickTemplate" and f.ring.template == "SecureFrameTemplate" and f.fold.frameRefs.ring == f.ring
         and f.fold:GetAttribute("_onclick") == W.FOLD_SNIPPET)
+    check("raid wheel: the speech steps through its lines with a secure snippet before each click, which hears the click on its way up only",
+        W.stepping == true and f.steps.template == "SecureHandlerBaseTemplate" and f.steps.protected and f.speech.wraps.OnClick == W.STEP_SNIPPET
+        and f.speech:GetAttribute("useOnKeyDown") == false)
     do
         local function at(slot) return select(4, f.calls[slot]:GetPoint(1)) .. "," .. select(5, f.calls[slot]:GetPoint(1)) end
         local all = true
@@ -20350,8 +20395,8 @@ end)()
     check("raid wheel: alone, a click says the line (raid warnings and group chat become Say)",
         f.calls[1]:GetAttribute("type") == "macro" and f.calls[1]:GetAttribute("macrotext") == "/s " .. N.TAC_WHEEL_EX_1)
     check("raid wheel: the speech in the middle is the first ready speech, with the guild's name in it",
-        type(guild) == "string" and guild ~= "" and f.speech:IsShown() and f.speech.label.text == N.TAC_WHEEL_SPEECH
-        and f.speech:GetAttribute("macrotext") == macro("/s", general6) and not f.empty:IsShown() and f.title.text == N.TAC_WHEEL_ALL)
+        type(guild) == "string" and guild ~= "" and f.speech:IsShown() and f.speech.label.text == N.TAC_WHEEL_SPEECH .. " 1/" .. #general6
+        and speechMacro(f.speech) == macro("/s", general6) and not f.empty:IsShown() and f.title.text == N.TAC_WHEEL_ALL)
     MACRO_LINES = {}
     click(f.calls[2])
     check("raid wheel: a click sends the line, and the button lights up for a moment", ran() == "/s " .. N.TAC_WHEEL_EX_2 and f.calls[2].flash:IsShown())
@@ -20359,11 +20404,12 @@ end)()
     check("raid wheel: ...then goes dark again", not f.calls[2].flash:IsShown())
     TAC.group(members, { raid = true, leader = true })
     check("raid wheel: as a raid's leader, a raid warning goes out as one and group chat to the raid, and the button's edge has the colour of that chat",
-        f.calls[1]:GetAttribute("macrotext") == "/rw " .. N.TAC_WHEEL_EX_1 and f.speech:GetAttribute("macrotext") == macro("/raid", general6)
+        f.calls[1]:GetAttribute("macrotext") == "/rw " .. N.TAC_WHEEL_EX_1 and speechMacro(f.speech) == macro("/raid", general6)
         and same(f.calls[1].edge.flatColour, { 1.00, 0.28, 0.00, 1 }))
     check("raid wheel: hovering a callout says where it goes", tip(f.calls[1]) == N.TAC_WHEEL_EX_1 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RW), tip(f.calls[1]))
-    check("raid wheel: hovering the speech says where it goes, and shows all of it",
-        tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RAID) .. " / " .. table.concat(general6, " / "), tip(f.speech))
+    check("raid wheel: hovering the speech says where it goes, that it goes a line per click, and shows all of it, the next line in gold",
+        tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RAID) .. " / " .. N.TAC_WHEEL_SPEECH_STEPS .. " / " .. table.concat(general6, " / ")
+        and same(GameTooltip.colors[4], { 1.00, 0.82, 0.00 }) and same(GameTooltip.colors[5], { 1, 1, 1 }), tip(f.speech))
     check("raid wheel: hovering the bar, the fold button, the gear and the x says what they do",
         tip(f) == N.TAC_WHEEL_ALL .. " / " .. N.TAC_WHEEL_BAR_TIP and tip(f.fold) == N.TAC_WHEEL_FOLD .. " / " .. N.TAC_WHEEL_FOLD_TIP
         and tip(f.gear) == N.TAC_WHEEL_SETUP .. " / " .. N.TAC_WHEEL_SETUP_TIP and tip(f.close) == N.TAC_WHEEL_CLOSE .. " / " .. N.TAC_WHEEL_CLOSE_TIP)
@@ -20391,7 +20437,7 @@ end)()
     MACRO_LINES = {}
     click(f.calls[1])
     click(f.speech)
-    check("raid wheel: during a fight the buttons send their lines", ran() == "/rw " .. N.TAC_WHEEL_EX_1 .. " | " .. macro("/raid", general6):gsub("\n", " | "))
+    check("raid wheel: during a fight the buttons send their lines, the speech its first", ran() == "/rw " .. N.TAC_WHEEL_EX_1 .. " | /raid " .. general6[1])
     f:Fire("OnDragStart")
     check("raid wheel: it cannot be dragged during a fight", not f.moving and not f.dragging)
     f.fold.scripts.OnClick(f.fold, "LeftButton", false)
@@ -20405,6 +20451,77 @@ end)()
     check("raid wheel: when the fight is over, the change and a group that changed during it reach the buttons",
         W.pending == false and f.calls[1]:GetAttribute("macrotext") == "/raid Ny linje" and f.calls[2]:GetAttribute("macrotext") == "/raid " .. N.TAC_WHEEL_EX_2)
     TAC.group({})
+
+    -- The speech goes a line per click, so that a voice reading it can keep up.
+    do
+        local lines = W.SpeechLines(W.Current())
+        local n = #lines
+        local function label(step) return N.TAC_WHEEL_SPEECH .. " " .. (step > n and 1 or step) .. "/" .. n end
+        check("raid wheel: the fight that ended began the speech again, and its button holds it a line at a time",
+            n >= 2 and f.speech:GetAttribute("steps") == n and f.speech:GetAttribute("step") == 1 and f.speech.label.text == label(1)
+            and f.speech:GetAttribute("line1") == "/s " .. lines[1] and f.speech:GetAttribute("line" .. n) == "/s " .. lines[n]
+            and f.speech:GetAttribute("macrotext") == "/s " .. lines[1], f.speech.label.text)
+        MACRO_LINES = {}
+        click(f.speech)
+        check("raid wheel: a click sends the speech's first line only, and the button shows which comes next",
+            ran() == "/s " .. lines[1] and f.speech.label.text == label(2) and f.speech:GetAttribute("step") == 2, f.speech.label.text)
+        tip(f.speech)
+        check("raid wheel: ...and its tooltip shows the line sent in grey and the next in gold",
+            same(GameTooltip.colors[4], { 0.55, 0.55, 0.55 }) and same(GameTooltip.colors[5], { 1.00, 0.82, 0.00 }))
+        flushNow()
+        check("raid wheel: ...also when its flash is over, with no time gone", f.speech.label.text == label(2) and not f.speech.flash:IsShown())
+        local rest = {}
+        for step = 2, n do
+            click(f.speech)
+            rest[#rest + 1] = "/s " .. lines[step]
+        end
+        check("raid wheel: the next clicks send the other lines, one each, and after the last it shows the first again",
+            ran() == table.concat(rest, " | ") and f.speech.label.text == label(1))
+        click(f.speech)
+        check("raid wheel: ...which the next click sends", ran() == "/s " .. lines[1] and f.speech.label.text == label(2))
+
+        fire("PLAYER_REGEN_DISABLED")
+        inCombat = true
+        click(f.speech)
+        check("raid wheel: during a fight the clicks go on through the speech", ran() == "/s " .. lines[2] and f.speech.label.text == label(3))
+        flush()
+        check("raid wheel: ...and a minute without a click does not change that during the fight", f.speech:GetAttribute("step") == 3)
+        inCombat = false
+        fire("PLAYER_REGEN_ENABLED")
+        check("raid wheel: when the fight is over, the speech begins again from the first line", f.speech:GetAttribute("step") == 1 and f.speech.label.text == label(1))
+
+        click(f.speech)
+        ran()
+        flush()
+        check("raid wheel: a minute without a click, and the speech begins again", f.speech:GetAttribute("step") == 1 and f.speech.label.text == label(1))
+
+        click(f.speech)
+        ran()
+        TAC.group(members, { raid = true, leader = true })
+        click(f.speech)
+        check("raid wheel: a group that changes keeps the speech where it was, and its next line goes to the new chat",
+            ran() == "/raid " .. lines[2] and speechMacro(f.speech) == macro("/raid", lines))
+        TAC.group({})
+        W.StepSpeech(W.Current(), 1)
+        local other = W.SpeechLines(W.Current())
+        check("raid wheel: another speech begins at its first line",
+            f.speech:GetAttribute("step") == 1 and f.speech:GetAttribute("steps") == #other and f.speech.label.text == N.TAC_WHEEL_SPEECH .. " 1/" .. #other)
+        W.StepSpeech(W.Current(), -1)
+
+        -- A speech of one line has nothing to count.
+        local set = W.Current()
+        local kept = { speech = set.speech, own = TAC.copy(set.own) }
+        set.speech = 0
+        set.own = { "Bare én linje", "", "", "", "" }
+        W.Changed()
+        click(f.speech)
+        click(f.speech)
+        check("raid wheel: a speech of one line says just Speech, and sends its line each click",
+            f.speech.label.text == N.TAC_WHEEL_SPEECH and ran() == "/s Bare én linje | /s Bare én linje")
+        set.speech, set.own = kept.speech, kept.own
+        W.Changed()
+        flush()
+    end
 
     -- Moving, closing, and coming back after a reload.
     f:Fire("OnDragStart")
@@ -20474,7 +20591,7 @@ end)()
     press(s.nextSpeech)
     check("raid wheel: the arrows step through the speeches",
         W.Current().speech == 2 and s.speechName.text == N.TAC_WHEEL_SPEECH_N:format(2, 8)
-        and f.speech:GetAttribute("macrotext") == macro("/s", speechLines(N.TAC_SPEECH_2, "Edwin VanCleef", guild)))
+        and speechMacro(f.speech) == macro("/s", speechLines(N.TAC_SPEECH_2, "Edwin VanCleef", guild)))
     press(s.prevSpeech)
     press(s.prevSpeech)
     check("raid wheel: ...round from the first to your own, which gives five lines to write in, and no speech on the wheel before one is written",
@@ -20486,7 +20603,7 @@ end)()
     typeInto(s.own[1], "Nå tar vi {boss}!")
     typeInto(s.own[3], "For {GUILD}!")
     check("raid wheel: your own lines go out with the boss and the guild filled in, and empty lines left out",
-        f.speech:IsShown() and f.speech:GetAttribute("macrotext") == "/s Nå tar vi Edwin VanCleef!\n/s For " .. guild .. "!" and W.Current().own[1] == "Nå tar vi {boss}!"
+        f.speech:IsShown() and speechMacro(f.speech) == "/s Nå tar vi Edwin VanCleef!\n/s For " .. guild .. "!" and W.Current().own[1] == "Nå tar vi {boss}!"
         and tip(s.own[1]) == N.TAC_WHEEL_OWN .. " / " .. N.TAC_WHEEL_OWN_TIP)
     press(s.nextSpeech)
     check("raid wheel: from your own speech the arrow goes round to the first, and your lines are kept", W.Current().speech == 1 and W.Current().own[1] == "Nå tar vi {boss}!")
@@ -20544,8 +20661,9 @@ end)()
     check("raid wheel: ...and opens it", s:IsShown())
     ns.SetLanguage("en", true)
     check("raid wheel: the window and the ready speech follow the language",
-        s.heading.text == ns.strings.en.TAC_WHEEL_TITLE and f.speech.label.text == ns.strings.en.TAC_WHEEL_SPEECH
-        and f.speech:GetAttribute("macrotext") == macro("/s", speechLines(ns.strings.en.TAC_SPEECH_6, "", guild)))
+        s.heading.text == ns.strings.en.TAC_WHEEL_TITLE
+        and f.speech.label.text == ns.strings.en.TAC_WHEEL_SPEECH .. " 1/" .. #speechLines(ns.strings.en.TAC_SPEECH_6, "", guild)
+        and speechMacro(f.speech) == macro("/s", speechLines(ns.strings.en.TAC_SPEECH_6, "", guild)))
     ns.SetLanguage("nb", true)
 
     -- The words fit their places in every language.
@@ -20566,7 +20684,7 @@ end)()
             fits("TAC_WHEEL_EXAMPLES", examples)
             fits("TAC_WHEEL_OWN", name)
             fits("TAC_WHEEL_SPEECH_N", name, t.TAC_WHEEL_SPEECH_N:format(8, 8))
-            fits("TAC_WHEEL_SPEECH", speech)
+            fits("TAC_WHEEL_SPEECH", speech, t.TAC_WHEEL_SPEECH .. " 5/5")  -- with how far it has come
             fits("TAC_WHEEL_SHOW", 150)
             fits("TAC_WHEEL_HIDE", 150)
             fits("TAC_WHEEL_DELETE", 110)
@@ -20752,6 +20870,54 @@ end)()
         done()
         check("raid wheel: ...and after the last voice it is the leader's own again", wheel().voice == "" and s.voice.label.text == N.TAC_WHEEL_VOICE:format(N.TAC_WHEEL_VOICE_LEADER))
 
+        -- What you send from your own wheel is read too.
+        do
+            if not f:IsShown() then W.Show() end
+            if not f.ring:IsShown() then f.fold.scripts.OnClick(f.fold, "LeftButton", false) end
+            local set = W.Current()
+            local keptCalls = TAC.copy(set.calls)
+            set.calls[1] = { t = "Stack up!", ch = "group" }
+            set.calls[2] = { t = "Run!", ch = "yell" }
+            set.calls[3] = { t = "Big pull!", ch = "rw" }
+            W.Changed()
+            MACRO_LINES = {}
+            local count = #spoken
+            click(f.calls[1])
+            check("raid wheel: your own callout to raid chat, when you do not lead, is read from the click, in your own voice",
+                #spoken == count + 1 and last().text == "Stack up!" and last().voice == 0 and ran() == "/raid Stack up!", last() and last().text)
+            done()
+            click(f.calls[3])
+            check("raid wheel: ...so is a raid warning that goes to raid chat because you do not lead", #spoken == count + 2 and last().text == "Big pull!" and ran() == "/raid Big pull!")
+            done()
+            click(f.calls[2])
+            check("raid wheel: ...and a line you yell", #spoken == count + 3 and last().text == "Run!" and ran() == "/y Run!")
+            done()
+
+            TAC.group({ { name = "Grimbar", guid = "Player-1-Grimbar", class = "WARRIOR" }, { name = "Sylvi", guid = "Player-1-Sylvi", class = "PRIEST" } }, { raid = true, leader = true })
+            click(f.calls[3])
+            check("raid wheel: as the raid's leader your raid warning is not read from the click", #spoken == count + 3 and ran() == "/rw Big pull!")
+            said("CHAT_MSG_RAID_WARNING", "Big pull!", "Tester", "Player-1-Tester")
+            check("raid wheel: ...but when it comes back, once", #spoken == count + 4 and last().text == "Big pull!")
+            done()
+            click(f.calls[1])
+            check("raid wheel: ...and the same with the leader's raid chat", #spoken == count + 4 and ran() == "/raid Stack up!")
+
+            TAC.group({})
+            local line = f.speech.lines[W.NextLine(f.speech)]
+            click(f.speech)
+            check("raid wheel: alone, the line of the speech you say is read", #spoken == count + 5 and last().text == line and ran() == "/s " .. line, last().text)
+            done()
+            wheel().voice = "FL"
+            click(f.calls[2])
+            check("raid wheel: a voice chosen in the window reads your own lines too", #spoken == count + 6 and last().voice == 1 and last().text == low("Run!"), last().text)
+            done()
+            wheel().voice = ""
+            set.calls = keptCalls
+            W.Changed()
+            MACRO_LINES = {}
+            TAC.group({ { name = "Grimbar", guid = "Player-1-Grimbar", class = "WARRIOR" }, { name = "Sylvi", guid = "Player-1-Sylvi", class = "PRIEST", leader = true } }, { raid = true })
+        end
+
         said("CHAT_MSG_RAID_WARNING", "One", "Grimbar", "Player-1-Grimbar")
         said("CHAT_MSG_RAID_WARNING", "Two", "Grimbar", "Player-1-Grimbar")
         local before = #spoken
@@ -20760,6 +20926,9 @@ end)()
         done()
         check("raid wheel: turned off, what was being read stops, what waited goes, and nothing more is read",
             not s.read.selected and wheel().read == false and not ns.IsSpeaking() and #spoken == before and stopped > 0)
+        click(f.calls[2])
+        check("raid wheel: ...nor your own clicks", #spoken == before and #MACRO_LINES == 1)
+        MACRO_LINES = {}
 
         -- What is saved is checked when it is read.
         TAC.fresh({ wheel = { read = "yes", voice = "XX" } })
