@@ -1,11 +1,13 @@
-// Makes the textures of the Tactics board: Dragonworld/Media/Tactics/*.tga.
+// Makes the textures of the Tactics board and the raid wheel:
+// Dragonworld/Media/Tactics/*.tga.
 //
 //   node tools/make_tactics_art.js [preview folder]
 //
 // Everything is drawn here from simple shapes, so the art can be changed and
 // made again without an image program. With a preview folder, PNG copies are
-// written there too (enlarged, on a background), plus board.png: a rough
-// picture of how the pieces look together on a board 720 wide.
+// written there too (enlarged, on a background), plus board-*.png: a rough
+// picture of how the pieces look together on a board 720 wide, and wheel.png:
+// the raid wheel put together.
 //
 // The files are 32-bit uncompressed TGA with power-of-two sizes, which is what
 // the game reads. White art is coloured by the addon (SetVertexColor).
@@ -516,6 +518,138 @@ function rockTile() {
   }, 2);
 }
 
+// The raid wheel -----------------------------------------------------------------
+//
+// The raid wheel (TacticsWheel.lua) is a disc WHEEL.size across: eight wedges
+// from WHEEL.inner to WHEEL.outer round the medallion in its middle, the
+// colour of each wedge's chat in a band along its outer edge, all in a gold
+// rim out to WHEEL.rim. These numbers must be the same as W.OUTER, W.INNER,
+// W.RIM and W.BAND there. The textures are 256 across for the disc's 320, and
+// a wedge is drawn for the one at the top: the addon turns it for the others.
+// White textures are coloured by the addon; the gold ones are gold already.
+
+const WHEEL = { size: 320, inner: 54, outer: 150, band: 9, rim: 159, hub: 52 };
+const HALF_WEDGE = 22.5; // degrees: eight wedges
+
+// A point of a wheel texture `px` pixels across, in the wheel's units: its
+// distance from the middle and its angle from straight up, clockwise, in
+// degrees from -180 to 180.
+function wheelPolar(x, y, px, units = WHEEL.size) {
+  const k = px / units;
+  const dx = (x - px / 2) / k, dy = (y - px / 2) / k;
+  return [Math.hypot(dx, dy), (Math.atan2(dx, -dy) * 180) / Math.PI];
+}
+
+// How far a point is inside the top wedge's sides (negative outside): its
+// distance from the nearer of the two lines that part it from its neighbours.
+const wedgeSide = (r, a) => r * Math.sin(((HALF_WEDGE - Math.abs(a)) * Math.PI) / 180);
+
+const mixColour = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);
+// Gold from dark (0) to bright (1).
+function gold(l) {
+  const dark = [0.3, 0.17, 0.04], base = [0.82, 0.6, 0.2], bright = [1, 0.93, 0.64];
+  l = Math.max(0, Math.min(1, l));
+  return l < 0.5 ? mixColour(dark, base, l * 2) : mixColour(base, bright, (l - 0.5) * 2);
+}
+// How much light a ring's surface catches at angle a (degrees from up,
+// clockwise) and t across its width (0 inside to 1 outside): the light comes
+// from the top left, the ring is rounded like a wire.
+function ringLight(a, t) {
+  const ux = Math.sin((a * Math.PI) / 180), uy = -Math.cos((a * Math.PI) / 180);
+  const slope = Math.cos(Math.PI * t); // +1 at the inner edge (facing in), -1 at the outer
+  const facing = -(ux * -0.6 + uy * -0.8) * slope; // towards the light
+  return 0.45 + 0.3 * Math.sin(Math.PI * t) + 0.3 * facing;
+}
+
+// A wedge: light where it starts, darker outwards. The addon colours it, a
+// little lighter when it holds a callout. A thin gap is left at its sides,
+// under the gold spokes.
+function wheelWedge() {
+  return render(256, 256, (x, y) => {
+    const [r, a] = wheelPolar(x, y, 256);
+    if (r < WHEEL.inner || r > WHEEL.outer || wedgeSide(r, a) < 0.5) return CLEAR;
+    const v = 1 - 0.5 * ((r - WHEEL.inner) / (WHEEL.outer - WHEEL.inner));
+    return [v, v, v, 0.95];
+  }, 4);
+}
+
+// The wedge under the mouse: a glow along its edges and a faint one inside,
+// added on top of the wedge (blend mode ADD) in gold.
+function wheelLight() {
+  return render(256, 256, (x, y) => {
+    const [r, a] = wheelPolar(x, y, 256);
+    const side = wedgeSide(r, a);
+    if (r < WHEEL.inner || r > WHEEL.outer || side < 0.5) return CLEAR;
+    const edge = Math.min(r - WHEEL.inner, WHEEL.outer - r, side);
+    return [1, 1, 1, 0.25 + 0.75 * Math.exp(-((edge / 5) ** 2))];
+  }, 4);
+}
+
+// The band along a wedge's outer edge, coloured as the chat its callout goes
+// to: brighter outwards.
+function wheelBand() {
+  return render(256, 256, (x, y) => {
+    const [r, a] = wheelPolar(x, y, 256);
+    const from = WHEEL.outer - WHEEL.band;
+    if (r < from || r > WHEEL.outer || wedgeSide(r, a) < 1.6) return CLEAR;
+    const v = 0.72 + 0.28 * ((r - from) / WHEEL.band);
+    return [v, v, v, 1];
+  }, 4);
+}
+
+// The gold of the wheel: the rim round it, the spokes between the wedges and a
+// thin ring where they start, each with a dark edge so it stands out on any
+// background.
+function wheelRim() {
+  const spokeHalf = 1.3, edgeWidth = 0.8;
+  return render(256, 256, (x, y) => {
+    const [r, a] = wheelPolar(x, y, 256);
+    if (r > WHEEL.rim) return [0, 0, 0, 0];
+    // the rim
+    if (r >= WHEEL.outer) {
+      if (r > WHEEL.rim - 1.1) return [0.08, 0.05, 0.02, 0.95];
+      if (r < WHEEL.outer + 0.9) return [0.12, 0.07, 0.02, 1];
+      const t = (r - WHEEL.outer - 0.9) / (WHEEL.rim - 1.1 - WHEEL.outer - 0.9);
+      return [...gold(ringLight(a, t)), 1];
+    }
+    // the ring where the wedges start (mostly under the medallion)
+    if (r < WHEEL.inner + 0.6) {
+      if (r < WHEEL.inner - 3) return [0, 0, 0, 0];
+      if (r < WHEEL.inner - 2.2 || r > WHEEL.inner - 0.2) return [0.1, 0.06, 0.02, 0.9];
+      return [...gold(ringLight(a, (r - WHEEL.inner + 2.2) / 2)), 1];
+    }
+    // the spokes, at the borders between the wedges
+    const off = ((((a - HALF_WEDGE) % 45) + 45) % 45); // degrees past the nearest border
+    const toBorder = Math.min(off, 45 - off);
+    const across = r * Math.sin((toBorder * Math.PI) / 180);
+    if (across <= spokeHalf) {
+      const along = (r - WHEEL.inner) / (WHEEL.outer - WHEEL.inner);
+      return [...gold(0.62 + 0.25 * (1 - across / spokeHalf) - 0.15 * along), 1];
+    }
+    if (across <= spokeHalf + edgeWidth) return [0.08, 0.05, 0.02, 0.75];
+    return [0, 0, 0, 0];
+  }, 4);
+}
+
+// The medallion in the middle (the speech): a gold ring round a dark disc that
+// is lit from the top left. Also the knob that folds the wheel, smaller.
+function wheelHub() {
+  const units = WHEEL.hub * 2 + 2; // a unit of room round it, for the soft edge
+  return render(128, 128, (x, y) => {
+    const [r, a] = wheelPolar(x, y, 128, units);
+    const R = WHEEL.hub, ring = 6.5;
+    if (r > R) return [0, 0, 0, 0];
+    if (r > R - 1) return [0.08, 0.05, 0.02, 0.95];
+    if (r > R - 1 - ring) return [...gold(ringLight(a, 1 - (r - (R - 1 - ring)) / ring)), 1];
+    if (r > R - 2 - ring) return [0.08, 0.05, 0.02, 1];
+    // the disc: a warm light at the top left, dark at its edge
+    const k = 128 / units;
+    const dx = (x - 64) / k + 0.3 * R, dy = (y - 64) / k + 0.38 * R;
+    const t = Math.min(1, Math.hypot(dx, dy) / (1.45 * R));
+    return [...mixColour([0.34, 0.21, 0.09], [0.035, 0.022, 0.012], t ** 0.8), 1];
+  }, 4);
+}
+
 // Previews -----------------------------------------------------------------------
 
 // The picture enlarged on a chequered background, to see the transparent parts.
@@ -695,6 +829,29 @@ function boardPreview(art, room) {
   return c.img;
 }
 
+// The raid wheel as the addon puts it together, 1.5 times its size, on a
+// background like the game's world: the wedges with their bands, one under
+// the mouse, the gold, and the medallion with the knob.
+function wheelPreview(art) {
+  const z = 1.5, W = Math.round(380 * z), H = Math.round(400 * z);
+  const c = canvas(W, H);
+  c.fill(() => -10, [0.12, 0.16, 0.12]);
+  const cx = W / 2, cy = 190 * z, size = WHEEL.size * z;
+  const colours = [[1, 0.28, 0], [1, 0.28, 0], [1, 0.5, 0], [1, 0.28, 0], [1, 0.5, 0], [0.67, 0.67, 1], [1, 0.25, 0.25], [1, 1, 1]];
+  c.tex(art.disc, cx, cy + 4 * z, (WHEEL.rim * 2 + 8) * z * 128 / 124, [0, 0, 0], 0.55);
+  for (let slot = 0; slot < 8; slot++) {
+    const rot = -slot * Math.PI / 4;
+    c.tex(art.wheelwedge, cx, cy, size, slot === 6 ? [0.1, 0.08, 0.06] : [0.26, 0.18, 0.1], 1, rot);
+    if (slot !== 6) c.tex(art.wheelband, cx, cy, size, colours[slot], slot === 1 ? 1 : 0.85, rot);
+  }
+  c.tex(art.wheellight, cx, cy, size, [1, 0.78, 0.3], 0.55, -Math.PI / 4);
+  c.tex(art.wheelrim, cx, cy, size);
+  c.tex(art.wheelhub, cx, cy, (WHEEL.hub * 2 + 2) * z);
+  const k = Math.SQRT1_2 * 62 * z;
+  c.tex(art.wheelhub, cx + k, cy + k, 22 * z * 106 / 104);
+  return c.img;
+}
+
 // Every glyph on a token, enlarged: how the palette and the markers look.
 function tokenSheet(art) {
   const per = 8, size = 44, pad = 10, rows = Math.ceil(GLYPHS.length / per);
@@ -727,6 +884,11 @@ const art = {
   band: lineTexture(16),
   floor: floorTile(),
   rock: rockTile(),
+  wheelwedge: wheelWedge(),
+  wheellight: wheelLight(),
+  wheelband: wheelBand(),
+  wheelrim: wheelRim(),
+  wheelhub: wheelHub(),
 };
 
 let total = 0;
@@ -746,6 +908,7 @@ if (PREVIEW) {
     writePng(path.join(PREVIEW, name + ".png"), onBackground(img, zoom, name === "glyphs"));
   }
   writePng(path.join(PREVIEW, "tokens.png"), tokenSheet(art));
+  writePng(path.join(PREVIEW, "wheel.png"), wheelPreview(art));
   for (const room of ["ring", "bridge", "cross"]) {
     writePng(path.join(PREVIEW, "board-" + room + ".png"), boardPreview(art, room));
   }

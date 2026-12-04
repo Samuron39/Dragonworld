@@ -1136,7 +1136,13 @@ function Frame:HighlightText() assert(self.kind == "EditBox", "HighlightText on 
 function Frame:SetPassword(on) assert(self.kind == "EditBox", "SetPassword on non-EditBox"); self.password = on and true or false end
 function Frame:SetChecked(v) assert(self.kind == "CheckButton", "SetChecked on non-CheckButton"); self.checked = v and true or false end
 function Frame:GetChecked() assert(self.kind == "CheckButton", "GetChecked on non-CheckButton"); return self.checked end
-function Frame:SetAttribute(key, value) Region.notLocked(self, "SetAttribute"); self.attributes = self.attributes or {}; self.attributes[key] = value end
+-- Like the game, a frame's OnAttributeChanged script hears every change.
+function Frame:SetAttribute(key, value)
+    Region.notLocked(self, "SetAttribute")
+    self.attributes = self.attributes or {}
+    self.attributes[key] = value
+    self:Fire("OnAttributeChanged", key, value)
+end
 function Frame:GetAttribute(key) return self.attributes and self.attributes[key] end
 -- What the Tactics board and its windows need of a frame. Tests place a frame
 -- on the screen with frame.screenLeft and frame.screenTop (GetLeft, GetTop),
@@ -1157,7 +1163,14 @@ function Frame:SetClipsChildren(clips) self.clips = clips and true or false end
 function Frame:GetLeft() return self.screenLeft or 0 end
 function Frame:GetTop() return self.screenTop or 0 end
 function Frame:GetBottom() return self.screenBottom or 0 end
-function Frame:SetScale(scale) assert(type(scale) == "number" and scale > 0, "SetScale needs a positive number"); self.ownScale = scale end
+function Frame:SetScale(scale) Region.notLocked(self, "SetScale"); assert(type(scale) == "number" and scale > 0, "SetScale needs a positive number"); self.ownScale = scale end
+-- Tests give a frame's place on the screen as frame.rect = { left, bottom, width, height }.
+function Frame:GetRect() local r = self.rect; if r then return r[1], r[2], r[3], r[4] end end
+function Frame:SetHitRectInsets(l, r, t, b)
+    Region.notLocked(self, "SetHitRectInsets")
+    assert(type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number", "SetHitRectInsets(left, right, top, bottom)")
+    self.hitInsets = { l, r, t, b }
+end
 function Frame:GetScale() return self.ownScale or 1 end
 -- A greyed-out button runs OnEnter and OnLeave only when it is told to.
 function Frame:SetMotionScriptsWhileDisabled(on)
@@ -1194,6 +1207,9 @@ TEMPLATE_BUILDERS = {
     -- up, not both: down when its attribute "useOnKeyDown" says so, or else
     -- the setting ActionButtonUseKeyDown does (ACTION_KEY_DOWN). A click with
     -- no `down` given counts as one on its way up.
+    -- A click for a button of another name than the mouse's own ("w3", as a
+    -- wrapped snippet may turn it into) reads "*type-w3" and "*macrotext-w3"
+    -- first, as the game's SecureButton_GetModifiedAttribute does.
     SecureActionButtonTemplate = function(f)
         assert(f.kind == "Button", "SecureActionButtonTemplate on a " .. f.kind)
         f.protected = true
@@ -1202,10 +1218,18 @@ TEMPLATE_BUILDERS = {
             local keyDown = self:GetAttribute("useOnKeyDown")
             if keyDown == nil then keyDown = ACTION_KEY_DOWN end
             if (down == true) ~= (keyDown == true) then return end
-            local text = self:GetAttribute("macrotext")
-            if self:GetAttribute("type") == "macro" and text == "/reload" then
+            local function attribute(name)
+                if type(button) == "string" and button ~= "LeftButton" and button ~= "RightButton" and button ~= "MiddleButton" then
+                    local value = self:GetAttribute(name .. "-" .. button)
+                    if value == nil then value = self:GetAttribute("*" .. name .. "-" .. button) end
+                    if value ~= nil then return value end
+                end
+                return self:GetAttribute(name)
+            end
+            local text = attribute("macrotext")
+            if attribute("type") == "macro" and text == "/reload" then
                 RELOADS = (RELOADS or 0) + 1
-            elseif self:GetAttribute("type") == "macro" and type(text) == "string" then
+            elseif attribute("type") == "macro" and type(text) == "string" then
                 for line in (text .. "\n"):gmatch("(.-)\n") do MACRO_LINES[#MACRO_LINES + 1] = line end
             end
         end
@@ -1301,6 +1325,26 @@ function SECURE_HANDLE(frame)
         return ref and SECURE_HANDLE(ref) or nil
     end
     function handle:GetAttribute(name) return frame:GetAttribute(name) end
+    -- Where the mouse is on the frame, from 0 to 1 from its bottom left, or
+    -- nil when it is not over it (as RestrictedFrames.lua works it out from
+    -- the frame's rect, which tests give as frame.rect).
+    function handle:GetMousePosition()
+        local left, bottom, width, height = frame:GetRect()
+        if not width or width == 0 or height == 0 then return nil end
+        local scale = frame:GetEffectiveScale()
+        local x, y = GetCursorPosition()
+        x, y = x / scale - left, y / scale - bottom
+        if x < 0 or x > width or y < 0 or y > height then return nil end
+        return x / width, y / height
+    end
+    -- The game's hover driver (SecureHoverDriver.lua): the frame is hidden
+    -- the given seconds after the mouse has left it. Tests let that happen
+    -- with FAKE_MOUSE_GONE().
+    function handle:RegisterAutoHide(seconds)
+        assert(frame.protected and type(seconds) == "number", "RegisterAutoHide(seconds) on a protected frame")
+        FAKE_AUTO_HIDE[frame] = seconds
+    end
+    function handle:UnregisterAutoHide() FAKE_AUTO_HIDE[frame] = nil end
     -- Like the game: no names that start with "_", and only plain values.
     function handle:SetAttribute(name, value)
         assert(type(name) == "string" and not name:match("^_"), "Invalid attribute name")
@@ -1313,23 +1357,60 @@ function SECURE_HANDLE(frame)
     return handle
 end
 
--- The game's SecureHandlerWrapScript (SecureHandlers.lua), for OnClick: the
--- snippet runs first, in the restricted environment with `self` a handle,
--- and the button's own click after it, unless the snippet returned false.
--- Like the game, a frame is wrapped only outside a fight, against a header
--- that is protected itself.
+-- What the game's restricted environment offers a snippet besides handles
+-- (RestrictedEnvironment.lua): only what the addon's snippets use.
+FAKE_SNIPPET_ENV = { abs = math.abs }
+-- The game's SecureHandlerWrapScript (SecureHandlers.lua), for OnClick and
+-- OnEnter: the snippet runs first, in the restricted environment with `self`
+-- a handle, and the frame's own script after it, unless the snippet returned
+-- false. A click snippet may return another button's name for the click. An
+-- OnEnter snippet runs only when the mouse came over the frame by moving
+-- (`motion`, as the game passes it; tests pass true). Like the game, a frame
+-- is wrapped only outside a fight, against a header that is protected itself.
 function SecureHandlerWrapScript(frame, script, header, preBody, postBody)
     assert(not inCombat, "SecureHandlerWrapScript during a fight")
     assert(type(frame) == "table" and frame.kind ~= nil and type(header) == "table" and header.protected, "SecureHandlerWrapScript(frame, script, header, preBody)")
-    assert(script == "OnClick" and type(preBody) == "string" and postBody == nil, "only OnClick with a snippet before it is modelled")
-    local inner = frame.scripts.OnClick
-    local run = assert(load("local self, button, down = ...\n" .. preBody, "=wrap", "t", {}))
+    assert((script == "OnClick" or script == "OnEnter") and type(preBody) == "string" and postBody == nil, "only OnClick and OnEnter with a snippet before it are modelled")
+    local inner = frame.scripts[script]
     frame.wraps = frame.wraps or {}
-    frame.wraps.OnClick = preBody
+    frame.wraps[script] = preBody
+    if script == "OnEnter" then
+        local run = assert(load("local self = ...\n" .. preBody, "=wrap", "t", setmetatable({}, { __index = FAKE_SNIPPET_ENV })))
+        frame.scripts.OnEnter = function(self, motion, ...)
+            if motion and run(SECURE_HANDLE(self)) == false then return end
+            if inner then return inner(self, motion, ...) end
+        end
+        return
+    end
+    local run = assert(load("local self, button, down = ...\n" .. preBody, "=wrap", "t", setmetatable({}, { __index = FAKE_SNIPPET_ENV })))
     frame.scripts.OnClick = function(self, button, down, ...)
         local newButton = run(SECURE_HANDLE(self), button, down)
         if newButton == false then return end
         if inner then return inner(self, newButton and tostring(newButton) or button, down, ...) end
+    end
+end
+-- The game's SecureHandlerSetFrameRef: hands a frame to the snippets that run
+-- on another (self:GetFrameRef(label)). Not during a fight.
+function SecureHandlerSetFrameRef(frame, label, ref)
+    assert(not inCombat or not Region.isProtected(frame), "SecureHandlerSetFrameRef on a protected frame during a fight")
+    assert(type(frame) == "table" and frame.kind ~= nil and type(label) == "string" and type(ref) == "table" and ref.kind ~= nil, "SecureHandlerSetFrameRef(frame, label, frame)")
+    frame.frameRefs = frame.frameRefs or {}
+    frame.frameRefs[label] = ref
+end
+-- The frames registered with the hover driver (handle:RegisterAutoHide), and
+-- the mouse leaving them: like the driver, it hides each that still shows
+-- (from secure code) and marks it "statehidden".
+FAKE_AUTO_HIDE = {}
+function FAKE_MOUSE_GONE()
+    for frame in pairs(FAKE_AUTO_HIDE) do
+        FAKE_AUTO_HIDE[frame] = nil
+        if frame:IsVisible() then
+            SECURE_EXEC = frame
+            frame:Hide()
+            SECURE_EXEC = frame
+            frame:SetAttribute("statehidden", true)
+            SECURE_EXEC = nil
+        end
     end
 end
 
@@ -1410,7 +1491,7 @@ local function newTooltip(name)
     end
     function t:Reset() self.lines = {}; self.colors = {}; self.wraps = {}; self:Fire("OnTooltipCleared") end
     function t:SetText(text, r, g, b) assert(type(text) == "string"); self:Reset(); self.lines[1] = text; self.colors[1] = r and { r, g, b } or nil end
-    function t:SetOwner(owner, anchor) assert(type(owner) == "table" and type(anchor) == "string"); self.owner = owner; self:Reset() end
+    function t:SetOwner(owner, anchor) assert(type(owner) == "table" and type(anchor) == "string"); self.owner, self.anchor = owner, anchor; self:Reset() end
     function t:IsOwned(frame) return self.owner == frame end
     -- An action bar slot: the game writes what is there (a macro's name).
     function t:SetAction(slot)
@@ -20198,7 +20279,25 @@ end)()
     -- and then up, each that the button listens for, its OnClick and then
     -- PostClick. The setting for action buttons is on, as it is by default.
     ACTION_KEY_DOWN = true
+    -- Puts the mouse on the disc of wedges: x and y from 0 to 1 across it, from
+    -- its bottom left. The disc lies at 100, 100 on the screen.
+    local function mouseAt(x, y)
+        local pie = DragonworldRaidWheel.pie
+        pie.rect = pie.rect or { 100, 100, W.SIZE, W.SIZE }
+        cursor[1], cursor[2] = pie.rect[1] + x * pie.rect[3], pie.rect[2] + y * pie.rect[4]
+    end
+    -- The mouse on the middle of a wedge's text.
+    local function mouseOn(slot)
+        local turn = (slot - 1) * math.pi / 4
+        mouseAt(0.5 + W.LABEL_R * math.sin(turn) / W.SIZE, 0.5 + W.LABEL_R * math.cos(turn) / W.SIZE)
+    end
+    -- A click on a button of the wheel, as the game runs it: its secure action, then PostClick.
+    -- A number is a wedge of the disc: the mouse is put on it, and the disc clicked.
     local function click(button)
+        if type(button) == "number" then
+            mouseOn(button)
+            button = DragonworldRaidWheel.pie
+        end
         assert(button:IsVisible(), "clicked a button of the wheel that is not showing")
         assert(button.clickTypes and (button.clickTypes.LeftButtonDown or button.clickTypes.LeftButtonUp), "a button of the wheel that listens for no click")
         for _, down in ipairs({ true, false }) do
@@ -20208,6 +20307,9 @@ end)()
             end
         end
     end
+    -- What a click on a wedge runs, and the wedge itself.
+    local function macroOf(slot) return DragonworldRaidWheel.pie:GetAttribute("*macrotext-w" .. slot) end
+    local function wedge(slot) return DragonworldRaidWheel.pie.wedges[slot] end
     -- What the clicks sent to chat since last asked, line by line.
     local function ran()
         local text = table.concat(MACRO_LINES, " | ")
@@ -20247,7 +20349,8 @@ end)()
             "TAC_WHEEL_EXAMPLES", "TAC_WHEEL_EXAMPLES_TIP", "TAC_WHEEL_NO_ROOM", "TAC_WHEEL_DELETE", "TAC_WHEEL_DELETE_TIP", "TAC_WHEEL_ERR_FULL",
             "TAC_WHEEL_LATER", "TAC_WHEEL_COMBAT", "TAC_WHEEL_EMPTY", "TAC_WHEEL_BAR_TIP", "TAC_WHEEL_FOLD", "TAC_WHEEL_FOLD_TIP", "TAC_WHEEL_CLOSE",
             "TAC_WHEEL_CLOSE_TIP", "TAC_WHEEL_SETUP", "TAC_WHEEL_SETUP_TIP", "TAC_SPEECH_FOE", "TAC_SPEECH_US",
-            "TAC_WHEEL_READ", "TAC_WHEEL_READ_TIP", "TAC_WHEEL_VOICE", "TAC_WHEEL_VOICE_LEADER", "TAC_WHEEL_VOICE_TIP", "TAC_WHEEL_SPEECH_STEPS" }
+            "TAC_WHEEL_READ", "TAC_WHEEL_READ_TIP", "TAC_WHEEL_VOICE", "TAC_WHEEL_VOICE_LEADER", "TAC_WHEEL_VOICE_TIP", "TAC_WHEEL_SPEECH_STEPS",
+            "TAC_WHEEL_UNFOLD", "TAC_WHEEL_SIZE", "TAC_WHEEL_SIZE_TIP", "TAC_WHEEL_NO_SPEECH" }
         for n = 1, 8 do
             keys[#keys + 1] = "TAC_WHEEL_EX_" .. n
             keys[#keys + 1] = "TAC_SPEECH_" .. n
@@ -20341,7 +20444,7 @@ end)()
                       calls = { "junk", { t = 5, ch = "bogus" }, { t = ("y"):rep(200), ch = "yell" }, { t = " Hei|cff ", ch = SECRET } } },
                 c = { inst = 4, instName = "X", boss = SECRET, calls = "x", speech = 0, own = {}, sch = "say" },
             },
-            current = 42, shown = "yes", folded = 1,
+            current = 42, shown = "yes", folded = 1, scale = 7,
         } })
         local w = W.DB()
         local b, c = w.sets[W.Key("", ("Æ"):rep(40))], w.sets[W.Key("X", "")]
@@ -20351,7 +20454,10 @@ end)()
             count == 2 and b ~= nil and c ~= nil and b.inst == 0 and b.instName == "" and b.boss == ("Æ"):rep(40) and same(b.calls[1], { t = "", ch = "rw" })
             and same(b.calls[2], { t = "", ch = "rw" }) and same(b.calls[3], { t = ("y"):rep(90), ch = "yell" }) and same(b.calls[4], { t = "Hei/cff", ch = "rw" })
             and #b.calls == 8 and b.speech == 1 and same(b.own, { "", "linje", "", "", "" }) and b.sch == "group"
-            and c.boss == "" and c.calls[1].t == "" and c.speech == 0 and c.sch == "say" and w.current == W.GENERAL and w.shown == false and w.folded == false)
+            and c.boss == "" and c.calls[1].t == "" and c.speech == 0 and c.sch == "say" and w.current == W.GENERAL and w.shown == false and w.folded == false
+            and w.scale == 1)
+        TAC.fresh({ wheel = { scale = 0.8 } })
+        check("raid wheel: ...and a size that is one of its sizes is kept", W.DB().scale == 0.8 and W.NextScale(0.8) == 0.9 and W.NextScale(1.5) == 0.7 and W.NextScale(1.2) == 1)
     end
 
     -- Where a line goes, and what a button runs.
@@ -20397,54 +20503,154 @@ end)()
     dw("tactics wheel")
     local f = DragonworldRaidWheel
     check("raid wheel: /dw tactics wheel puts the wheel on the screen, and that is remembered",
-        f ~= nil and f:IsShown() and f.parent == UIParent and wheel().shown == true and f.ring:IsShown() and f.strata == "MEDIUM" and select(1, f:GetPoint(1)) == "CENTER")
-    check("raid wheel: the ring and its buttons are secure frames, which the game lets send chat during a fight",
-        f.ring.protected and f.fold.protected and f.speech.protected and #f.calls == 8 and f.calls[1].protected and f.calls[1].template == "SecureActionButtonTemplate"
-        and f.fold.template == "SecureHandlerClickTemplate" and f.ring.template == "SecureFrameTemplate" and f.fold.frameRefs.ring == f.ring
-        and f.fold:GetAttribute("_onclick") == W.FOLD_SNIPPET)
+        f ~= nil and f:IsShown() and f.parent == UIParent and wheel().shown == true and f.ring:IsShown() and f.strata == "MEDIUM" and select(1, f:GetPoint(1)) == "CENTER"
+        and f:GetScale() == 1)
+    check("raid wheel: the disc, the medallion, the knob and the ring they fold with are secure frames, which the game lets send chat and fold during a fight",
+        f.ring.protected and f.pie.protected and f.fold.protected and f.speech.protected and f.pie.template == "SecureActionButtonTemplate"
+        and f.speech.template == "SecureActionButtonTemplate" and f.fold.template == "SecureHandlerClickTemplate" and f.ring.template == "SecureFrameTemplate"
+        and f.pie.parent == f.ring and f.bar.parent == f.ring and f.speech.parent == f and f.fold.parent == f
+        and f.fold.frameRefs.ring == f.ring and f.fold:GetAttribute("_onclick") == W.FOLD_SNIPPET)
+    check("raid wheel: the disc is one button, whose secure snippet picks the wedge under the mouse before each click, and it hears the click on its way up only",
+        W.wedging == true and f.pie.wraps.OnClick == W.PIE_SNIPPET and f.pie:GetAttribute("type") == "macro"
+        and f.pie:GetAttribute("useOnKeyDown") == false and f.pie.clickTypes.LeftButtonUp and not f.pie.clickTypes.LeftButtonDown)
     check("raid wheel: the speech steps through its lines with a secure snippet before each click, which hears the click on its way up only",
         W.stepping == true and f.steps.template == "SecureHandlerBaseTemplate" and f.steps.protected and f.speech.wraps.OnClick == W.STEP_SNIPPET
         and f.speech:GetAttribute("useOnKeyDown") == false and f.speech.clickTypes.LeftButtonUp and not f.speech.clickTypes.LeftButtonDown)
-    check("raid wheel: ...and so does every callout, so that one click runs its PostClick once",
-        f.calls[1]:GetAttribute("useOnKeyDown") == false and f.calls[8]:GetAttribute("useOnKeyDown") == false
-        and f.calls[1].clickTypes.LeftButtonUp and not f.calls[1].clickTypes.LeftButtonDown)
+    check("raid wheel: the mouse over the medallion runs a secure snippet too, that brings a folded wheel out",
+        W.peeking == true and f.speech.wraps.OnEnter == W.PEEK_SNIPPET and f.speech.frameRefs.ring == f.ring and f.ring:GetAttribute("linger") == W.LINGER)
+    check("raid wheel: the medallion lies over the disc and the knob over the medallion, and the medallion's corners are no part of it",
+        f.speech:GetFrameLevel() == f:GetFrameLevel() + 10 and f.fold:GetFrameLevel() > f.speech:GetFrameLevel() and same(f.speech.hitInsets, { W.HUB_HIT, W.HUB_HIT, W.HUB_HIT, W.HUB_HIT }))
     do
-        local function at(slot) return select(4, f.calls[slot]:GetPoint(1)) .. "," .. select(5, f.calls[slot]:GetPoint(1)) end
-        local all = true
-        for slot, button in ipairs(f.calls) do all = all and button:IsShown() and button.label.text == N["TAC_WHEEL_EX_" .. slot] end
-        check("raid wheel: its eight buttons carry the callouts, the first at the top and on round the ring",
-            all and at(1) == "0,102" and at(3) == "116,0" and at(5) == "0,-102" and at(7) == "-116,0", at(1) .. " " .. at(3) .. " " .. at(5) .. " " .. at(7))
+        local all, at = true, {}
+        for slot = 1, 8 do
+            local part = wedge(slot)
+            all = all and part.label.text == N["TAC_WHEEL_EX_" .. slot] and part.band:IsShown() and not part.light:IsShown() and not part.flash:IsShown()
+                and same(part.base.vertexColor, W.WEDGE_COLOUR) and math.abs((part.base.rotation or 0) + (slot - 1) * math.pi / 4) < 1e-9
+            at[slot] = select(4, part.label:GetPoint(1)) .. "," .. select(5, part.label:GetPoint(1))
+        end
+        check("raid wheel: its eight wedges carry the callouts, the first at the top and on round clockwise",
+            all and at[1] == "0,104" and at[2] == "74,74" and at[3] == "104,0" and at[5] == "0,-104" and at[7] == "-104,0", table.concat(at, " "))
     end
     local guild = ns.GuildName()
     local general6 = speechLines(N.TAC_SPEECH_6, "", guild)
     check("raid wheel: alone, a click says the line (raid warnings and group chat become Say)",
-        f.calls[1]:GetAttribute("type") == "macro" and f.calls[1]:GetAttribute("macrotext") == "/s " .. N.TAC_WHEEL_EX_1)
+        macroOf(1) == "/s " .. N.TAC_WHEEL_EX_1 and macroOf(8) == "/s " .. N.TAC_WHEEL_EX_8 and f.pie:GetAttribute("macrotext") == nil
+        and same(wedge(1).band.vertexColor, { 1.00, 1.00, 1.00 }))
     check("raid wheel: the speech in the middle is the first ready speech, with the guild's name in it",
         type(guild) == "string" and guild ~= "" and f.speech:IsShown() and f.speech.label.text == N.TAC_WHEEL_SPEECH .. " 1/" .. #general6
-        and speechMacro(f.speech) == macro("/s", general6) and not f.empty:IsShown() and f.title.text == N.TAC_WHEEL_ALL)
+        and speechMacro(f.speech) == macro("/s", general6) and not f.empty:IsShown() and f.title.text == N.TAC_WHEEL_ALL and not f.speech.icon.desaturated)
     MACRO_LINES = {}
-    click(f.calls[2])
-    check("raid wheel: a click sends the line, and the button lights up for a moment", ran() == "/s " .. N.TAC_WHEEL_EX_2 and f.calls[2].flash:IsShown())
+    click(2)
+    check("raid wheel: a click on a wedge sends its line, and the wedge lights up for a moment",
+        ran() == "/s " .. N.TAC_WHEEL_EX_2 and f.pie:GetAttribute("clicked") == 2 and wedge(2).flash:IsShown() and not wedge(3).flash:IsShown())
     flushNow()
-    check("raid wheel: ...then goes dark again", not f.calls[2].flash:IsShown())
+    check("raid wheel: ...then goes dark again", not wedge(2).flash:IsShown())
+    do
+        local heard = W.heard and W.heard.down or 0
+        W.CallClicked(f.pie, "LeftButton", true)
+        check("raid wheel: after a click heard on its way down nothing happens, so that a line is never read twice",
+            not wedge(2).flash:IsShown() and W.heard.down == heard + 1)
+    end
+
+    -- Which wedge the mouse is on.
+    do
+        local function slotAt(degrees, radius)
+            local turn = math.rad(degrees)
+            return W.SlotAt(0.5 + radius * math.sin(turn) / W.SIZE, 0.5 + radius * math.cos(turn) / W.SIZE)
+        end
+        local found = {}
+        for _, degrees in ipairs({ 10, 30, 80, 100, 170, 200, 250, 300, 350 }) do found[#found + 1] = tostring(slotAt(degrees, 100)) end
+        check("raid wheel: a wedge is 45 degrees round the middle, the first straight up and on clockwise",
+            table.concat(found, " ") == "1 2 3 3 5 5 7 8 1", table.concat(found, " "))
+        check("raid wheel: ...from the medallion's edge to the rim, and not in the middle, nor outside the rim, nor in the corners of the disc's square",
+            slotAt(0, 40) == nil and slotAt(0, W.HIT_IN + 1) == 1 and slotAt(0, W.HIT_OUT - 1) == 1 and slotAt(0, W.HIT_OUT + 2) == nil
+            and slotAt(45, 200) == nil and W.SlotAt(0.02, 0.98) == nil and W.HIT_IN <= W.HUB / 2 and W.HIT_OUT >= W.RIM)
+        local wrong, sent = {}, 0
+        MACRO_LINES = {}
+        for i = 0, 32 do
+            for j = 0, 32 do
+                local x, y = i / 32, j / 32
+                mouseAt(x, y)
+                f.pie.scripts.OnClick(f.pie, "LeftButton", false)
+                local want = W.SlotAt(x, y) or 0
+                if f.pie:GetAttribute("clicked") ~= want then wrong[#wrong + 1] = i .. "," .. j end
+                if want > 0 then sent = sent + 1 end
+            end
+        end
+        check("raid wheel: the disc's secure snippet finds the same wedge as the wheel's own sums all over the disc, and a click on no wedge sends nothing",
+            #wrong == 0 and #MACRO_LINES == sent and sent > 500, table.concat(wrong, " ") .. " (" .. #MACRO_LINES .. " of " .. sent .. ")")
+        MACRO_LINES = {}
+        cursor[1], cursor[2] = 50, 50
+        f.pie.scripts.OnClick(f.pie, "LeftButton", false)
+        check("raid wheel: ...also with the mouse beside the disc", #MACRO_LINES == 0 and f.pie:GetAttribute("clicked") == 0)
+    end
+
+    -- The wedge under the mouse.
+    do
+        mouseOn(3)
+        f.pie:Fire("OnEnter")
+        check("raid wheel: the wedge under the mouse lights up, its text turns white and its band bright, with a tooltip of what it says and where it goes",
+            wedge(3).light:IsShown() and not wedge(2).light:IsShown() and same(wedge(3).label.color, { 1, 1, 1 }) and same(wedge(2).label.color, W.TEXT_COLOUR)
+            and wedge(3).band.alpha == 1 and wedge(2).band.alpha == W.BAND_ALPHA and GameTooltip:IsShown() and GameTooltip:IsOwned(f.pie)
+            and table.concat(GameTooltip.lines, " / ") == N.TAC_WHEEL_EX_3 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_SAY), table.concat(GameTooltip.lines, " / "))
+        mouseOn(4)
+        f.pie:Fire("OnUpdate", 0.02)
+        check("raid wheel: ...and as the mouse moves on, the next one does instead",
+            wedge(4).light:IsShown() and not wedge(3).light:IsShown() and same(wedge(3).label.color, W.TEXT_COLOUR) and wedge(3).band.alpha == W.BAND_ALPHA
+            and GameTooltip.lines[1] == N.TAC_WHEEL_EX_4)
+        mouseAt(0.5, 0.5)
+        f.pie:Fire("OnUpdate", 0.02)
+        check("raid wheel: ...and in the middle none does, and the tooltip goes", not wedge(4).light:IsShown() and not GameTooltip:IsShown())
+        mouseOn(5)
+        f.pie:Fire("OnUpdate", 0.02)
+        f.pie:Fire("OnLeave")
+        f.pie:Fire("OnUpdate", 0.02)
+        check("raid wheel: when the mouse leaves the disc, its wedge goes dark", not wedge(5).light:IsShown() and not GameTooltip:IsShown() and f.pie.hover == nil)
+        local screen = UIParent.width
+        UIParent.width = 1600
+        f.center = { 1400, 450 }
+        mouseOn(1)
+        f.pie:Fire("OnEnter")
+        local right = GameTooltip.anchor
+        f.pie:Fire("OnLeave")
+        f.center = { 200, 450 }
+        f.pie:Fire("OnEnter")
+        local left = GameTooltip.anchor
+        f.pie:Fire("OnLeave")
+        f.center, UIParent.width = nil, screen
+        check("raid wheel: the tooltip stands beside the wheel, on the side of the screen with more room",
+            right == "ANCHOR_LEFT" and left == "ANCHOR_RIGHT", tostring(right) .. " " .. tostring(left))
+    end
+
     TAC.group(members, { raid = true, leader = true })
-    check("raid wheel: as a raid's leader, a raid warning goes out as one and group chat to the raid, and the button's edge has the colour of that chat",
-        f.calls[1]:GetAttribute("macrotext") == "/rw " .. N.TAC_WHEEL_EX_1 and speechMacro(f.speech) == macro("/raid", general6)
-        and same(f.calls[1].edge.flatColour, { 1.00, 0.28, 0.00, 1 }))
-    check("raid wheel: hovering a callout says where it goes", tip(f.calls[1]) == N.TAC_WHEEL_EX_1 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RW), tip(f.calls[1]))
+    check("raid wheel: as a raid's leader, a raid warning goes out as one and group chat to the raid, and the band on the wedge has the colour of that chat",
+        macroOf(1) == "/rw " .. N.TAC_WHEEL_EX_1 and speechMacro(f.speech) == macro("/raid", general6) and same(wedge(1).band.vertexColor, { 1.00, 0.28, 0.00 }))
+    mouseOn(1)
+    check("raid wheel: hovering a wedge says where it goes", tip(f.pie) == N.TAC_WHEEL_EX_1 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RW), tip(f.pie))
     check("raid wheel: hovering the speech says where it goes, that it goes a line per click, and shows all of it, the next line in gold",
         tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_RAID) .. " / " .. N.TAC_WHEEL_SPEECH_STEPS .. " / " .. table.concat(general6, " / ")
         and same(GameTooltip.colors[4], { 1.00, 0.82, 0.00 }) and same(GameTooltip.colors[5], { 1, 1, 1 }), tip(f.speech))
-    check("raid wheel: hovering the bar, the fold button, the gear and the x says what they do",
-        tip(f) == N.TAC_WHEEL_ALL .. " / " .. N.TAC_WHEEL_BAR_TIP and tip(f.fold) == N.TAC_WHEEL_FOLD .. " / " .. N.TAC_WHEEL_FOLD_TIP
+    check("raid wheel: hovering the bar, the knob, the gear and the x says what they do",
+        tip(f.bar) == N.TAC_WHEEL_ALL .. " / " .. N.TAC_WHEEL_BAR_TIP and tip(f.fold) == N.TAC_WHEEL_FOLD .. " / " .. N.TAC_WHEEL_FOLD_TIP
         and tip(f.gear) == N.TAC_WHEEL_SETUP .. " / " .. N.TAC_WHEEL_SETUP_TIP and tip(f.close) == N.TAC_WHEEL_CLOSE .. " / " .. N.TAC_WHEEL_CLOSE_TIP)
     do
+        W.Current().calls[4].t = ""
+        W.Apply()
+        GameTooltip:Hide()
+        MACRO_LINES = {}
+        click(4)
+        mouseOn(4)
+        f.pie:Fire("OnEnter")
+        check("raid wheel: an empty wedge is dark, has no band, and sends nothing, lights up nothing and has no tooltip",
+            ran() == "" and macroOf(4) == nil and wedge(4).label.text == "" and not wedge(4).band:IsShown() and same(wedge(4).base.vertexColor, W.EMPTY_COLOUR)
+            and f.pie:GetAttribute("clicked") == 0 and not wedge(4).flash:IsShown() and not wedge(4).light:IsShown() and not GameTooltip:IsShown())
+        f.pie:Fire("OnLeave")
         for _, call in ipairs(W.Current().calls) do call.t = "" end
         W.Apply()
-        local anyShown = false
-        for _, button in ipairs(f.calls) do anyShown = anyShown or button:IsShown() end
+        local any = false
+        for slot = 1, 8 do any = any or wedge(slot).band:IsShown() or wedge(slot).label.text ~= "" or macroOf(slot) ~= nil end
         check("raid wheel: a wheel with no callouts says how to write them, and keeps its speech",
-            not anyShown and f.empty:IsShown() and f.empty.text == N.TAC_WHEEL_EMPTY and f.speech:IsShown() and f.calls[1]:GetAttribute("macrotext") == nil)
+            not any and f.empty:IsShown() and f.empty.text == N.TAC_WHEEL_EMPTY and f.speech:IsShown() and speechMacro(f.speech) == macro("/raid", general6))
         W.FillExamples(W.Current())
         W.Apply()
     end
@@ -20457,24 +20663,44 @@ end)()
         T.ToggleWheel() == false and f:IsShown() and wheel().shown == true and has(N.TAC_WHEEL_COMBAT), chatText())
     W.Current().calls[1].t = "Ny linje"
     W.Changed()
-    check("raid wheel: a change during a fight waits: the button keeps its line until the fight is over",
-        W.pending == true and f.calls[1]:GetAttribute("macrotext") == "/rw " .. N.TAC_WHEEL_EX_1 and f.calls[1].label.text == N.TAC_WHEEL_EX_1)
+    check("raid wheel: a change during a fight waits: the wedge keeps its line until the fight is over",
+        W.pending == true and macroOf(1) == "/rw " .. N.TAC_WHEEL_EX_1 and wedge(1).label.text == N.TAC_WHEEL_EX_1)
     MACRO_LINES = {}
-    click(f.calls[1])
+    click(1)
     click(f.speech)
-    check("raid wheel: during a fight the buttons send their lines, the speech its first", ran() == "/rw " .. N.TAC_WHEEL_EX_1 .. " | /raid " .. general6[1])
-    f:Fire("OnDragStart")
+    check("raid wheel: during a fight the wedges send their lines, the speech its first", ran() == "/rw " .. N.TAC_WHEEL_EX_1 .. " | /raid " .. general6[1])
+    mouseOn(2)
+    f.pie:Fire("OnEnter")
+    check("raid wheel: ...and light up under the mouse", wedge(2).light:IsShown() and GameTooltip.lines[1] == N.TAC_WHEEL_EX_2)
+    f.pie:Fire("OnLeave")
+    f.bar:Fire("OnDragStart")
     check("raid wheel: it cannot be dragged during a fight", not f.moving and not f.dragging)
-    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
-    check("raid wheel: the button at the left of the bar folds the ring in during a fight, and that is remembered",
-        not f.ring:IsShown() and f:IsShown() and wheel().folded == true and f.fold.label.text == "+")
-    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
-    check("raid wheel: ...and out again", f.ring:IsShown() and wheel().folded == false and f.fold.label.text == "-")
+    click(f.fold)
+    check("raid wheel: the knob on the medallion folds the wheel in during a fight: only the medallion stays, and that is remembered",
+        not f.ring:IsShown() and f:IsShown() and f.speech:IsVisible() and f.fold:IsVisible() and wheel().folded == true and f.fold.label.text == "+")
+    check("raid wheel: ...and the knob's tooltip then offers to keep it out", tip(f.fold) == N.TAC_WHEEL_UNFOLD .. " / " .. N.TAC_WHEEL_FOLD_TIP)
+    f.speech:Fire("OnEnter", true)
+    check("raid wheel: folded, the mouse over the medallion brings the wheel out, also in a fight, and it stays folded",
+        f.ring:IsShown() and FAKE_AUTO_HIDE[f.ring] == W.LINGER and wheel().folded == true and f.fold.label.text == "+")
+    MACRO_LINES = {}
+    click(3)
+    check("raid wheel: ...so that a wedge can be clicked", ran() == "/rw " .. N.TAC_WHEEL_EX_3)
+    FAKE_MOUSE_GONE()
+    check("raid wheel: ...and when the mouse has left the wheel, it folds in again by itself", not f.ring:IsShown() and wheel().folded == true and f.fold.label.text == "+")
+    f.speech:Fire("OnEnter")
+    check("raid wheel: (not when the medallion came under a mouse that stood still)", not f.ring:IsShown())
+    f.speech:Fire("OnEnter", true)
+    click(f.fold)
+    check("raid wheel: a click on the knob while the mouse holds the wheel out keeps it out",
+        f.ring:IsShown() and wheel().folded == false and FAKE_AUTO_HIDE[f.ring] == nil and f.fold.label.text == "-")
+    FAKE_MOUSE_GONE()
+    f.speech:Fire("OnEnter", true)
+    check("raid wheel: ...also when the mouse leaves, and the mouse over the medallion then changes nothing", f.ring:IsShown() and FAKE_AUTO_HIDE[f.ring] == nil)
     TAC.group(members, { raid = true })
     inCombat = false
     fire("PLAYER_REGEN_ENABLED")
-    check("raid wheel: when the fight is over, the change and a group that changed during it reach the buttons",
-        W.pending == false and f.calls[1]:GetAttribute("macrotext") == "/raid Ny linje" and f.calls[2]:GetAttribute("macrotext") == "/raid " .. N.TAC_WHEEL_EX_2)
+    check("raid wheel: when the fight is over, the change and a group that changed during it reach the wedges",
+        W.pending == false and macroOf(1) == "/raid Ny linje" and macroOf(2) == "/raid " .. N.TAC_WHEEL_EX_2 and wedge(1).label.text == "Ny linje")
     TAC.group({})
 
     -- The speech goes a line per click, so that a voice reading it can keep up.
@@ -20549,15 +20775,22 @@ end)()
     end
 
     -- Moving, closing, and coming back after a reload.
-    f:Fire("OnDragStart")
+    f.bar:Fire("OnDragStart")
+    check("raid wheel: it is dragged by the bar under the disc", f.moving == true and f.dragging == true)
     f.points = { { "TOPLEFT", UIParent, "TOPLEFT", 100, -50 } }
-    f:Fire("OnDragStop")
+    f.bar:Fire("OnDragStop")
     check("raid wheel: where it is dragged to is remembered", f.moving == false and same(wheel().pos, { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 100, y = -50 }))
-    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
+    click(f.fold)
+    f.speech:Fire("OnEnter", true)
+    f.bar:Fire("OnDragStart")
+    f.bar:Fire("OnDragStop")
+    check("raid wheel: a folded wheel that the mouse brought out folds in again when it has been dragged (the game's hover driver loses it)",
+        not f.ring:IsShown() and wheel().folded == true)
     TAC.fresh(TAC.copy(DragonworldDB.modules.tactics))
     check("raid wheel: after a reload it is back where it was, folded as it was",
-        f:IsShown() and not f.ring:IsShown() and select(1, f:GetPoint(1)) == "TOPLEFT" and select(4, f:GetPoint(1)) == 100 and wheel().folded == true)
-    f.fold.scripts.OnClick(f.fold, "LeftButton", false)
+        f:IsShown() and not f.ring:IsShown() and select(1, f:GetPoint(1)) == "TOPLEFT" and select(4, f:GetPoint(1)) == 100 and wheel().folded == true
+        and f.fold.label.text == "+")
+    click(f.fold)
     fire("PLAYER_REGEN_DISABLED") -- (just before the game locks the secure frames)
     inCombat = true
     do
@@ -20594,20 +20827,20 @@ end)()
     do
         local problems, count = TAC.layoutProblems(s, 8)
         check("raid wheel: everything in the window lies inside its 560 x 614, none over another",
-            #problems == 0 and count == 29 and s:GetWidth() == 560 and s:GetHeight() == 614, table.concat(problems, "; ") .. " (" .. count .. ")")
+            #problems == 0 and count == 30 and s:GetWidth() == 560 and s:GetHeight() == 614, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     do
         local box = s.rows[1].box
         box:SetFocus()
         box:TypeText("Alle bak bossen! ")
         check("raid wheel: what is typed in a row is on the wheel at once, and the field keeps what is being typed",
-            W.Current().calls[1].t == "Alle bak bossen!" and f.calls[1].label.text == "Alle bak bossen!" and f.calls[1]:GetAttribute("macrotext") == "/s Alle bak bossen!"
+            W.Current().calls[1].t == "Alle bak bossen!" and wedge(1).label.text == "Alle bak bossen!" and macroOf(1) == "/s Alle bak bossen!"
             and box:GetText() == "Alle bak bossen! ")
         box:ClearFocus()
     end
     press(s.rows[1].chip)
     check("raid wheel: a click on where a callout goes steps to the next choice: from raid warning to yell",
-        W.Current().calls[1].ch == "yell" and s.rows[1].chip.label.text == N.TAC_WHEEL_CH_YELL and f.calls[1]:GetAttribute("macrotext") == "/y Alle bak bossen!")
+        W.Current().calls[1].ch == "yell" and s.rows[1].chip.label.text == N.TAC_WHEEL_CH_YELL and macroOf(1) == "/y Alle bak bossen!" and same(wedge(1).band.vertexColor, { 1.00, 0.25, 0.25 }))
     check("raid wheel: ...and its tooltip says what the choices mean", tip(s.rows[1].chip) == N.TAC_WHEEL_WHERE .. " / " .. N.TAC_WHEEL_CHANNEL_TIP)
     press(s.rows[1].chip)
     press(s.rows[1].chip)
@@ -20620,10 +20853,15 @@ end)()
     press(s.prevSpeech)
     press(s.prevSpeech)
     check("raid wheel: ...round from the first to your own, which gives five lines to write in, and no speech on the wheel before one is written",
-        W.Current().speech == 0 and s.speechName.text == N.TAC_WHEEL_OWN and not s.preview:IsShown() and s.own[5]:IsShown() and not f.speech:IsShown())
+        W.Current().speech == 0 and s.speechName.text == N.TAC_WHEEL_OWN and not s.preview:IsShown() and s.own[5]:IsShown()
+        and f.speech:IsShown() and f.speech.lines == nil and f.speech.label.text == N.TAC_WHEEL_SPEECH and same(f.speech.label.color, U.GREY) and f.speech.icon.desaturated)
+    MACRO_LINES = {}
+    click(f.speech)
+    check("raid wheel: ...and then the medallion stays, grey, sends nothing and says there is no speech yet",
+        ran() == "" and not f.speech.flash:IsShown() and tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_NO_SPEECH, tip(f.speech))
     do
         local problems, count = TAC.layoutProblems(s, 8)
-        check("raid wheel: ...which lie inside the window too", #problems == 0 and count == 34, table.concat(problems, "; ") .. " (" .. count .. ")")
+        check("raid wheel: ...which lie inside the window too", #problems == 0 and count == 35, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     typeInto(s.own[1], "Nå tar vi {boss}!")
     typeInto(s.own[3], "For {GUILD}!")
@@ -20639,6 +20877,37 @@ end)()
     press(s.speechChannel)
     press(s.speechChannel)
     check("raid wheel: ...or said, and round to group chat again: never as a raid warning", W.Current().sch == "group")
+
+    -- The wheel's size.
+    do
+        local function x() return select(4, f:GetPoint(1)) * f:GetScale() end
+        check("raid wheel: the window says the wheel's size, at first 100%",
+            s.size.label.text == N.TAC_WHEEL_SIZE:format(100) and tip(s.size) == N.TAC_WHEEL_SIZE:format(100) .. " / " .. N.TAC_WHEEL_SIZE_TIP and f:GetScale() == 1)
+        press(s.size)
+        check("raid wheel: a click on it makes the wheel a step bigger, at the same place on the screen, and that is remembered",
+            wheel().scale == 1.15 and f:GetScale() == 1.15 and s.size.label.text == N.TAC_WHEEL_SIZE:format(115) and math.abs(x() - 330) < 1e-6, tostring(x()))
+        press(s.size)
+        press(s.size)
+        press(s.size)
+        check("raid wheel: ...up to 150%, and then round to the smallest, 70%",
+            wheel().scale == 0.7 and f:GetScale() == 0.7 and s.size.label.text == N.TAC_WHEEL_SIZE:format(70) and math.abs(x() - 330) < 1e-6)
+        f.bar:Fire("OnDragStart")
+        f.points = { { "TOPLEFT", UIParent, "TOPLEFT", 100, -50 } }
+        f.bar:Fire("OnDragStop")
+        check("raid wheel: where a smaller wheel is dragged to is kept as it is on the screen, so that another size keeps it there",
+            same(wheel().pos, { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 70, y = -35 }), wheel().pos and wheel().pos.x)
+        fire("PLAYER_REGEN_DISABLED") -- (just before the game locks the secure frames)
+        inCombat = true
+        press(s.size)
+        check("raid wheel: during a fight a new size waits for the end of it",
+            wheel().scale == 0.8 and f:GetScale() == 0.7 and W.pending == true and s.size.label.text == N.TAC_WHEEL_SIZE:format(80))
+        inCombat = false
+        fire("PLAYER_REGEN_ENABLED")
+        check("raid wheel: ...and then the wheel has it, at the same place", f:GetScale() == 0.8 and math.abs(x() - 70) < 1e-6 and not W.pending)
+        press(s.size)
+        press(s.size)
+        check("raid wheel: ...and on to 100% again", wheel().scale == 1 and f:GetScale() == 1 and math.abs(x() - 70) < 1e-6)
+    end
 
     s.bossBox:SetFocus()
     s.bossBox:TypeText("Cookie")
@@ -20676,10 +20945,10 @@ end)()
     inCombat = true
     check("raid wheel: during a fight the window says that changes wait for the end of it", s.message.text == N.TAC_WHEEL_LATER and same(s.message.color, U.ORANGE))
     typeInto(s.rows[2].box, "Under kampen")
-    check("raid wheel: ...what is typed is kept, and the button waits", W.Current().calls[2].t == "Under kampen" and f.calls[2].label.text == N.TAC_WHEEL_EX_2 and W.pending)
+    check("raid wheel: ...what is typed is kept, and the button waits", W.Current().calls[2].t == "Under kampen" and wedge(2).label.text == N.TAC_WHEEL_EX_2 and W.pending)
     inCombat = false
     fire("PLAYER_REGEN_ENABLED")
-    check("raid wheel: ...until the fight is over", f.calls[2].label.text == "Under kampen" and s.message.text == "" and not W.pending)
+    check("raid wheel: ...until the fight is over", wedge(2).label.text == "Under kampen" and s.message.text == "" and not W.pending)
     press(f.gear)
     check("raid wheel: the gear on the wheel's bar closes the window", not s:IsShown())
     press(f.gear)
@@ -20720,6 +20989,15 @@ end)()
             fits("TAC_WHEEL_HINT", s.hint:GetWidth())                          -- one line
             fits("TAC_WHEEL_TITLE", 464 - 16)                                  -- up to Close
             fits("TAC_WHEEL_READ", room(s.read.label, s))
+            fits("TAC_WHEEL_SIZE", room(s.size.label, s), t.TAC_WHEEL_SIZE:format(150))
+            for n = 1, 8 do
+                -- A callout's example in three lines on its wedge, each word on
+                -- one (about 5.4 pixels a letter in the wedge's small font).
+                fits("TAC_WHEEL_EX_" .. n, 3 * W.LABEL_W)
+                for word in t["TAC_WHEEL_EX_" .. n]:gmatch("%S+") do
+                    if #word * 5.4 > W.LABEL_W then tight[#tight + 1] = language.code .. " TAC_WHEEL_EX_" .. n .. " (" .. word .. ")" end
+                end
+            end
             fits("TAC_WHEEL_VOICE", room(s.voice.label, s), t.TAC_WHEEL_VOICE:format(t.TAC_WHEEL_VOICE_LEADER))
             for _, who in ipairs({ t.RP_VOICE_MALE, t.RP_VOICE_FEMALE }) do
                 for _, how in ipairs({ t.RP_PITCH_LOW, t.RP_PITCH_NORMAL, t.RP_PITCH_HIGH }) do
@@ -20728,7 +21006,7 @@ end)()
             end
         end
         check("raid wheel: every text of the window and the wheel fits its place in all 7 languages",
-            #tight == 0 and chip == 134 and random == 104 and name == 180 and speech == 96, table.concat(tight, ", ") .. " (" .. chip .. " " .. random .. " " .. name .. " " .. speech .. ")")
+            #tight == 0 and chip == 134 and random == 104 and name == 180 and speech == W.HUB - 16, table.concat(tight, ", ") .. " (" .. chip .. " " .. random .. " " .. name .. " " .. speech .. ")")
     end
 
     -- Every ready speech goes out whole, also with long names.
@@ -20898,7 +21176,7 @@ end)()
         -- What you send from your own wheel is read too.
         do
             if not f:IsShown() then W.Show() end
-            if not f.ring:IsShown() then f.fold.scripts.OnClick(f.fold, "LeftButton", false) end
+            if not f.ring:IsShown() then click(f.fold) end
             local set = W.Current()
             local keptCalls = TAC.copy(set.calls)
             set.calls[1] = { t = "Stack up!", ch = "group" }
@@ -20907,24 +21185,24 @@ end)()
             W.Changed()
             MACRO_LINES = {}
             local count = #spoken
-            click(f.calls[1])
+            click(1)
             check("raid wheel: your own callout to raid chat, when you do not lead, is read from the click, in your own voice",
                 #spoken == count + 1 and last().text == "Stack up!" and last().voice == 0 and ran() == "/raid Stack up!", last() and last().text)
             done()
-            click(f.calls[3])
+            click(3)
             check("raid wheel: ...so is a raid warning that goes to raid chat because you do not lead", #spoken == count + 2 and last().text == "Big pull!" and ran() == "/raid Big pull!")
             done()
-            click(f.calls[2])
+            click(2)
             check("raid wheel: ...and a line you yell", #spoken == count + 3 and last().text == "Run!" and ran() == "/y Run!")
             done()
 
             TAC.group({ { name = "Grimbar", guid = "Player-1-Grimbar", class = "WARRIOR" }, { name = "Sylvi", guid = "Player-1-Sylvi", class = "PRIEST" } }, { raid = true, leader = true })
-            click(f.calls[3])
+            click(3)
             check("raid wheel: as the raid's leader your raid warning is not read from the click", #spoken == count + 3 and ran() == "/rw Big pull!")
             said("CHAT_MSG_RAID_WARNING", "Big pull!", "Tester", "Player-1-Tester")
             check("raid wheel: ...but when it comes back, once", #spoken == count + 4 and last().text == "Big pull!")
             done()
-            click(f.calls[1])
+            click(1)
             check("raid wheel: ...and the same with the leader's raid chat", #spoken == count + 4 and ran() == "/raid Stack up!")
 
             TAC.group({})
@@ -20933,7 +21211,7 @@ end)()
             check("raid wheel: alone, the line of the speech you say is read", #spoken == count + 5 and last().text == line and ran() == "/s " .. line, last().text)
             done()
             wheel().voice = "FL"
-            click(f.calls[2])
+            click(2)
             check("raid wheel: a voice chosen in the window reads your own lines too", #spoken == count + 6 and last().voice == 1 and last().text == low("Run!"), last().text)
             done()
             wheel().voice = ""
@@ -20958,13 +21236,13 @@ end)()
             W.Changed()
             MACRO_LINES = {}
             local count = #spoken
-            click(f.calls[1])
+            click(1)
             done()
             check("raid wheel: when the game reads Say aloud but not your own lines, the addon still reads yours",
                 #spoken == count + 1 and last().text == "Say this" and ran() == "/s Say this" and not W.GameReadsMine())
             narrate = true
             local left = W.leftToGame or 0
-            click(f.calls[1])
+            click(1)
             check("raid wheel: ...and when the game reads your own lines too, it is left to the game, so you hear it once",
                 #spoken == count + 1 and ran() == "/s Say this" and W.leftToGame == left + 1 and not ns.IsSpeaking())
             TAC.group({ { name = "Grimbar", guid = "Player-1-Grimbar", class = "WARRIOR" }, { name = "Sylvi", guid = "Player-1-Sylvi", class = "PRIEST", leader = true } }, { raid = true })
@@ -20995,7 +21273,7 @@ end)()
         done()
         check("raid wheel: turned off, what was being read stops, what waited goes, and nothing more is read",
             not s.read.selected and wheel().read == false and not ns.IsSpeaking() and #spoken == before and stopped > 0)
-        click(f.calls[2])
+        click(2)
         check("raid wheel: ...nor your own clicks", #spoken == before and #MACRO_LINES == 1)
         MACRO_LINES = {}
 

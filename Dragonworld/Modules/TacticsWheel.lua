@@ -1,41 +1,58 @@
 -- Dragonworld - Tactics: the raid wheel
 --
--- A small window on the screen with the callouts a leader has written for a
--- fight ("Stack on the tank!", "AoE incoming - spread out!"), set in a ring
--- around a button for a speech before the pull. Each click sends its line to
--- chat; nothing is ever sent by itself. The callouts are saved per dungeon or
--- raid and boss (a "set"), and the wheel shows one set at a time.
+-- A round wheel on the screen with the callouts a leader has written for a
+-- fight ("Stack on the tank!", "AoE incoming - spread out!") in eight wedges
+-- round a medallion in the middle for a speech before the pull. Each click
+-- sends its line to chat; nothing is ever sent by itself. The callouts are
+-- saved per dungeon or raid and boss (a "set"), and the wheel shows one set
+-- at a time.
 --
--- Why the buttons are secure: in a fight inside an instance the game locks
--- chat for addons (C_ChatInfo.InChatMessagingLockdown; DW.SendChat refuses
--- then). So each button on the wheel is a SecureActionButtonTemplate button
--- with a macro ("/rw Stack on the tank!"), the same kind of button as "Reload
--- now" (Update.lua): the click is the player's own, as with a macro on the
--- action bar. That brings three rules of the game's:
+-- Why the wheel is secure: in a fight inside an instance the game locks chat
+-- for addons (C_ChatInfo.InChatMessagingLockdown; DW.SendChat refuses then).
+-- So the wedges and the medallion are SecureActionButtonTemplate buttons with
+-- a macro ("/rw Stack on the tank!"), the same kind of button as "Reload now"
+-- (Update.lua): the click is the player's own, as with a macro on the action
+-- bar. That brings these rules of the game's:
 --   - The buttons can only be set out of a fight. A change made during one is
 --     saved at once and reaches the wheel when the fight is over (W.pending).
+--     So does a new size (W.SCALES).
 --   - The wheel cannot be opened, closed or moved during a fight. It can be
---     folded in and out (the button at the left of its bar): that button is a
---     SecureHandlerClickTemplate button whose snippet hides and shows the
---     ring, which the game allows in a fight.
+--     folded in and out (the knob on the medallion's edge): the knob is a
+--     SecureHandlerClickTemplate button whose snippet (W.FOLD_SNIPPET) hides
+--     and shows the ring of wedges, which the game allows in a fight.
 --   - Where a line goes is worked out when the buttons are set (W.Where):
 --     raid, party or instance chat by the group you are in (say when alone),
 --     and raid warning only for the leader and assistants of a raid (the
 --     others send it to raid chat). A group that changes during a fight is
 --     followed when the fight is over.
 --
+-- The eight wedges are one button, round, the size of the whole disc: before
+-- each click a secure snippet wrapped round it (W.PIE_SNIPPET) asks the game
+-- where the mouse is on it and turns the click into one for that wedge, whose
+-- macro is in the button's attributes "*macrotext-w1" to "-w8". A click
+-- between the wedges, on the medallion's side of them or in the corners of the
+-- square round the disc does nothing. The wedge under the mouse lights up: the
+-- addon's own code (W.Hover) works out the same wedge, and changes only
+-- textures, texts and the tooltip, which the game allows in a fight.
+--
+-- Folded, only the medallion is left: when the mouse comes over it, a snippet
+-- (W.PEEK_SNIPPET) brings the wedges out, and the game's own hover driver
+-- (RegisterAutoHide) folds them in again W.LINGER seconds after the mouse has
+-- left them. A click on the knob while they are out keeps them out.
+--
 -- The speech goes out a line per click, so that a voice reading it aloud
 -- ("Reading the leader aloud") can finish one line before the next: before
--- each click a secure snippet wrapped round the button's click
--- (W.STEP_SNIPPET) puts the next line in its macro, which the game allows in
--- a fight too. It begins again after its last line, after a fight, and after
+-- each click a secure snippet wrapped round the medallion's click
+-- (W.STEP_SNIPPET) puts the next line in its macro, which the game allows in a
+-- fight too. It begins again after its last line, after a fight, and after
 -- W.SPEECH_IDLE seconds without a click.
 --
 -- The setup window (not secure, so it opens and closes at any time) is where
 -- a set is written: which fight it is for, the eight callouts and where each
 -- goes, and the speech: one of the ready ones in Locales.lua (TAC_SPEECH_n)
 -- with the boss and the guild filled in, or lines of your own. At its bottom
--- every member can turn on reading the leader's lines aloud.
+-- every member can turn on reading the leader's lines aloud, and choose the
+-- size of the wheel.
 --
 -- Saved in DragonworldDB.modules.tactics.wheel (for the account, like the plans):
 --   sets[key] = { inst, instName, boss,                 the fight (as in a plan)
@@ -46,10 +63,12 @@
 --     key = W.Key(instName, boss); W.GENERAL is the set for all fights
 --   current = the key of the set on the wheel
 --   shown   = true while the wheel is on the screen (it comes back after a reload)
---   folded  = true while only its bar shows
+--   folded  = true while only its medallion shows (the wedges come out under the mouse)
+--   scale   = the wheel's size, one of W.SCALES (1 = as drawn)
 --   read    = true when the leader's lines, and the player's own from the wheel, are read aloud (see "Reading the leader aloud")
 --   voice   = the voice they are read with ("ML", ... as on the RP page), "" for the leader's own
 --   pos, setup = { point, relativePoint, x, y }: where the wheel and the setup window were moved to
+--                (x and y as on the screen at the size 1, whatever the wheel's size)
 --
 -- What other files may call:
 --   T.OpenWheel(plan)  shows the wheel and the setup window on the set for the
@@ -122,15 +141,67 @@ W.SPEECHES = {
 -- The words after "/dw tactics" that show or hide the wheel, in every language.
 W.WORDS = { wheel = true, hjul = true, wiel = true, rad = true, roue = true }
 
--- Folds the ring in or out. It runs in the game's secure environment, where
--- only the frames handed to the button (SetFrameRef) can be reached.
+-- Folds the wheel in or out: a click on the knob. It runs in the game's
+-- secure environment, where only the frames handed to the button
+-- (SetFrameRef) can be reached. The ring's "folded" attribute is what the
+-- player chose; out of a fight the addon keeps it in the saved data.
 W.FOLD_SNIPPET = [[
 local ring = self:GetFrameRef("ring")
-if ring:IsShown() then
-    ring:Hide()
-else
+ring:UnregisterAutoHide()
+if ring:GetAttribute("folded") then
+    ring:SetAttribute("folded", false)
     ring:Show()
+else
+    ring:SetAttribute("folded", true)
+    ring:Hide()
 end
+]]
+
+-- Brings the wedges of a folded wheel out while the mouse is over them: run
+-- when the mouse comes over the medallion. The game hides the ring again
+-- ("linger" seconds after the mouse has left it).
+W.PEEK_SNIPPET = [[
+local ring = self:GetFrameRef("ring")
+if ring:GetAttribute("folded") and not ring:IsShown() then
+    ring:Show()
+    ring:RegisterAutoHide(ring:GetAttribute("linger"))
+end
+]]
+
+-- Turns a click on the disc into one for the wedge under the mouse ("w1" to
+-- "w8"), or stops it when the mouse is on no wedge or one without a callout.
+-- "clicked" tells the addon's PostClick which wedge it was (0: none). The
+-- same sums as W.SlotAt: x and y from 0 to 1 across the disc, from its bottom
+-- left; "inner" and "outer" are where the wedges start and end, as a part of
+-- its width; 0.4142 is tan(22.5 degrees), where one wedge meets the next.
+W.PIE_SNIPPET = [[
+self:SetAttribute("clicked", 0)
+local x, y = self:GetMousePosition()
+if not x then
+    return false
+end
+x, y = x - 0.5, y - 0.5
+local r = x * x + y * y
+local inner, outer = self:GetAttribute("inner"), self:GetAttribute("outer")
+if r < inner * inner or r > outer * outer then
+    return false
+end
+local ax, ay = abs(x), abs(y)
+local slot
+if ax <= ay * 0.4142 then
+    slot = y > 0 and 1 or 5
+elseif ay <= ax * 0.4142 then
+    slot = x > 0 and 3 or 7
+elseif x > 0 then
+    slot = y > 0 and 2 or 4
+else
+    slot = y > 0 and 8 or 6
+end
+if not self:GetAttribute("*macrotext-w" .. slot) then
+    return false
+end
+self:SetAttribute("clicked", slot)
+return "w" .. slot
 ]]
 
 -- Sends the speech a line at a time: run before each click on its button, it
@@ -151,14 +222,33 @@ self:SetAttribute("macrotext", self:GetAttribute("line" .. step))
 self:SetAttribute("step", step + 1)
 ]]
 
--- The wheel: its bar (W.W x W.BAR_H, the part that is dragged) with the ring
--- under it. The eight callouts stand around the ring's middle on an ellipse
--- (W.RX x W.RY), the first at the top and on clockwise; the speech in the middle.
-W.W, W.BAR_H, W.RING_H = 360, 24, 240
-W.CALL_W, W.CALL_H = 124, 26
-W.RX, W.RY = 116, 102
-W.SPEECH_W, W.SPEECH_H = 104, 40
-W.FLASH_TIME = 0.25 -- seconds a button lights up after a click
+-- The wheel, in its own units (times W.SCALES on the screen): a disc W.SIZE
+-- across. The wedges reach from W.INNER to W.EDGE from its middle, the first
+-- at the top and on clockwise, with the chat's colour in a band W.BAND wide
+-- along their outer edge; its gold rim reaches to W.RIM. These are also the
+-- numbers of the art (tools/make_tactics_art.js). A click counts for a wedge
+-- from W.HIT_IN to W.HIT_OUT. In the middle is the medallion (the speech),
+-- W.HUB across, with the knob that folds the wheel on its edge at the bottom
+-- right; under the disc hangs a bar (W.BAR_W x W.BAR_H) with the set's name,
+-- the gear and the x, by which the wheel is dragged.
+W.SIZE, W.INNER, W.EDGE, W.RIM, W.BAND = 320, 54, 150, 159, 9
+W.HIT_IN, W.HIT_OUT = 52, 159
+W.HUB, W.HUB_HIT = 104, 6 -- the medallion, and how much of its square's edge is not for the mouse
+W.KNOB, W.KNOB_AT = 22, 44 -- the knob, and how far right and down from the middle
+W.BAR_W, W.BAR_H, W.BAR_GAP = 210, 22, 4
+W.LABEL_R, W.LABEL_W, W.LABEL_H = 104, 76, 36 -- a callout's text: how far out, and its box (three lines)
+W.FLASH_TIME = 0.25 -- seconds a wedge or the medallion lights up after a click
+W.LINGER = 0.5      -- seconds a folded wheel stays out after the mouse has left it
+W.SCALES = { 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5 } -- the sizes to choose from
+
+W.MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Tactics\\"
+W.ICON = "Interface\\Icons\\Ability_Warrior_BattleShout" -- on the medallion
+W.WEDGE_COLOUR = { 0.30, 0.21, 0.12 } -- a wedge with a callout
+W.EMPTY_COLOUR = { 0.10, 0.08, 0.06 } -- one without
+W.LIGHT_COLOUR = { 1.00, 0.76, 0.28 } -- the wedge under the mouse (added on top)
+W.FLASH_COLOUR = { 1.00, 0.86, 0.40 } -- a click (added on top)
+W.TEXT_COLOUR = { 1.00, 0.82, 0.00 }  -- a callout's text; white under the mouse
+W.BAND_ALPHA = 0.85                   -- the band of chat colour; whole under the mouse
 
 W.POINTS = {
     TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
@@ -270,6 +360,26 @@ function W.CleanVoice(value)
     return ""
 end
 
+-- A size as saved data may hold it: one of W.SCALES, or 1.
+function W.CleanScale(value)
+    for _, scale in ipairs(W.SCALES) do
+        if not DW.IsSecret(value) and value == scale then
+            return scale
+        end
+    end
+    return 1
+end
+
+-- The size after this one, round again after the largest.
+function W.NextScale(current)
+    for index, scale in ipairs(W.SCALES) do
+        if scale == current then
+            return W.SCALES[index % #W.SCALES + 1]
+        end
+    end
+    return 1
+end
+
 -- The sets --------------------------------------------------------------------------
 
 -- The key a set is saved under: the dungeon or raid and the boss, without capitals.
@@ -376,6 +486,7 @@ function W.DB()
         end
         wheel.shown = not DW.IsSecret(wheel.shown) and wheel.shown == true
         wheel.folded = not DW.IsSecret(wheel.folded) and wheel.folded == true
+        wheel.scale = W.CleanScale(wheel.scale)
         wheel.read = not DW.IsSecret(wheel.read) and wheel.read == true
         wheel.voice = W.CleanVoice(wheel.voice)
     end
@@ -626,101 +737,177 @@ end
 
 -- The wheel on the screen ----------------------------------------------------------------
 
--- Puts a frame where it was moved to (saved under `key`), or at its usual place.
+-- Puts a frame where it was moved to (saved under `key`), or at its usual
+-- place. A place is saved as on the screen at the size 1, so a frame of
+-- another size (SetScale) is put at the same place.
 function W.Place(frame, key, point, x, y)
     local wheel = W.DB()
     local saved = wheel and wheel[key]
+    local scale = frame:GetScale()
     frame:ClearAllPoints()
     if W.IsTable(saved) and W.POINTS[saved.point] then
         local relative = W.POINTS[saved.relativePoint] and saved.relativePoint or saved.point
-        frame:SetPoint(saved.point, UIParent, relative, tonumber(saved.x) or 0, tonumber(saved.y) or 0)
+        frame:SetPoint(saved.point, UIParent, relative, (tonumber(saved.x) or 0) / scale, (tonumber(saved.y) or 0) / scale)
     else
-        frame:SetPoint(point, UIParent, point, x, y)
+        frame:SetPoint(point, UIParent, point, x / scale, y / scale)
     end
 end
 
--- Lets a frame be dragged, and remembers where it was left. The wheel stays
--- where it is during a fight (the game does not let it move then).
-function W.MakeMovable(frame, key)
+-- Lets a frame be dragged by `handle` (by itself when there is none), and
+-- remembers where it was left. The wheel stays where it is during a fight
+-- (the game does not let it move then).
+function W.MakeMovable(frame, key, handle)
+    handle = handle or frame
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self)
-        if self == W.frame and W.InCombat() then
+    handle:EnableMouse(true)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function()
+        if frame == W.frame and W.InCombat() then
             return
         end
-        self.dragging = true
-        self:StartMoving()
+        frame.dragging = true
+        frame:StartMoving()
     end)
-    frame:SetScript("OnDragStop", function(self)
-        if not self.dragging then
+    handle:SetScript("OnDragStop", function()
+        if not frame.dragging then
             return
         end
-        self.dragging = false
-        pcall(self.StopMovingOrSizing, self)
-        local point, _, relativePoint, x, y = self:GetPoint(1)
+        frame.dragging = false
+        pcall(frame.StopMovingOrSizing, frame)
+        local point, _, relativePoint, x, y = frame:GetPoint(1)
         local wheel = W.DB()
         if point and wheel then
-            wheel[key] = { point = point, relativePoint = relativePoint, x = x, y = y }
+            local scale = frame:GetScale()
+            wheel[key] = { point = point, relativePoint = relativePoint, x = x * scale, y = y * scale }
+        end
+        if frame == W.frame then
+            W.Dropped()
         end
     end)
 end
 
-function W.PaintEdge(button, colour)
-    button.edge:SetColorTexture(colour[1], colour[2], colour[3], 1)
-end
-
--- Draws a button of the wheel: a thin edge, a dark middle (or `fill`), a
--- lighter middle under the mouse, and a flash when it is clicked.
-function W.Skin(button, fill)
-    fill = fill or { 0.07, 0.07, 0.09 }
-    button.edge = button:CreateTexture(nil, "BACKGROUND")
-    button.edge:SetAllPoints()
-    button.fill = button:CreateTexture(nil, "BORDER")
-    button.fill:SetPoint("TOPLEFT", 1, -1)
-    button.fill:SetPoint("BOTTOMRIGHT", -1, 1)
-    button.fill:SetColorTexture(fill[1], fill[2], fill[3], 0.92)
-    button.glow = button:CreateTexture(nil, "HIGHLIGHT")
-    button.glow:SetPoint("TOPLEFT", 1, -1)
-    button.glow:SetPoint("BOTTOMRIGHT", -1, 1)
-    button.glow:SetColorTexture(1, 1, 1, 0.12)
-    button.flash = button:CreateTexture(nil, "OVERLAY")
-    button.flash:SetPoint("TOPLEFT", 1, -1)
-    button.flash:SetPoint("BOTTOMRIGHT", -1, 1)
-    button.flash:SetColorTexture(1.00, 0.82, 0.00, 0.35)
-    button.flash:Hide()
-    W.PaintEdge(button, { 0.45, 0.45, 0.45 })
-end
-
--- A button lights up for a moment after a click (from its PostClick, which
--- the game runs after the macro, also in a fight).
-function W.Flash(button)
-    button.flash:Show()
-    button.flashes = (button.flashes or 0) + 1
-    local this = button.flashes
-    C_Timer.After(W.FLASH_TIME, function()
-        if button.flashes == this then
-            button.flash:Hide()
-        end
-    end)
-end
-
-function W.CallTip(button)
-    if not button.text then
-        return
+-- After the wheel was dragged: a folded wheel that was out folds in, since
+-- the game's hover driver loses track of a frame that moved.
+function W.Dropped()
+    local ring = W.frame.ring
+    if ring:GetAttribute("folded") and ring:IsShown() and not W.InCombat() then
+        ring:Hide()
     end
-    U.ShowTip(button, button.text, L.TAC_WHEEL_GOES_TO:format(L[W.TARGETS[button.where].key]), 0.80, 0.80, 0.80, "ANCHOR_TOP")
+end
+
+-- The wedge at a point of the disc (x and y from 0 to 1 across it, from its
+-- bottom left), or nil when no wedge is there: the same sums as W.PIE_SNIPPET.
+function W.SlotAt(x, y)
+    x, y = x - 0.5, y - 0.5
+    local r = x * x + y * y
+    local inner, outer = W.HIT_IN / W.SIZE, W.HIT_OUT / W.SIZE
+    if r < inner * inner or r > outer * outer then
+        return nil
+    end
+    local ax, ay = math.abs(x), math.abs(y)
+    if ax <= ay * 0.4142 then
+        return y > 0 and 1 or 5
+    elseif ay <= ax * 0.4142 then
+        return x > 0 and 3 or 7
+    elseif x > 0 then
+        return y > 0 and 2 or 4
+    end
+    return y > 0 and 8 or 6
+end
+
+-- Where the mouse is on a frame, worked out as the game's snippets get it
+-- (GetMousePosition in RestrictedFrames.lua): x and y from 0 to 1, from the
+-- frame's bottom left; nil when the mouse is not over it.
+function W.MouseSpot(frame)
+    local left, bottom, width, height = frame:GetRect()
+    local scale = frame:GetEffectiveScale()
+    if not (left and bottom and width and height and scale) or width <= 0 or height <= 0 or scale <= 0 then
+        return nil
+    end
+    local x, y = GetCursorPosition()
+    x, y = x / scale - left, y / scale - bottom
+    if x < 0 or x > width or y < 0 or y > height then
+        return nil
+    end
+    return x / width, y / height
+end
+
+-- A tooltip of the wheel stands beside it, on the side of the screen with
+-- more room, so that it hides no wedge: the owner and the anchor for it.
+function W.TipPlace(button)
+    local f = W.frame
+    local owner = f.ring:IsShown() and f.pie or button
+    local x = f:GetCenter()
+    local width = UIParent:GetWidth()
+    if type(x) == "number" and type(width) == "number" and x * f:GetEffectiveScale() > width * UIParent:GetEffectiveScale() / 2 then
+        return owner, "ANCHOR_LEFT"
+    end
+    return owner, "ANCHOR_RIGHT"
+end
+
+-- A wedge or the medallion lights up for a moment after a click (from the
+-- button's PostClick, which the game runs after the macro, also in a fight).
+function W.Flash(part)
+    part.flash:Show()
+    part.flashes = (part.flashes or 0) + 1
+    local this = part.flashes
+    C_Timer.After(W.FLASH_TIME, function()
+        if part.flashes == this then
+            part.flash:Hide()
+        end
+    end)
+end
+
+function W.CallTip(wedge)
+    local owner, anchor = W.TipPlace(W.frame.pie)
+    U.ShowTip(owner, wedge.text, L.TAC_WHEEL_GOES_TO:format(L[W.TARGETS[wedge.where].key]), 0.80, 0.80, 0.80, anchor)
+end
+
+-- Lights the wedge under the mouse (`slot`), or none (nil), with its tooltip.
+-- Only textures, texts and the tooltip change, which the game allows in a fight.
+function W.Light(pie, slot)
+    local old = pie.hover and pie.wedges[pie.hover]
+    if old then
+        old.light:Hide()
+        old.band:SetAlpha(W.BAND_ALPHA)
+        old.label:SetTextColor(W.TEXT_COLOUR[1], W.TEXT_COLOUR[2], W.TEXT_COLOUR[3])
+    end
+    pie.hover = slot
+    local wedge = slot and pie.wedges[slot]
+    if wedge then
+        wedge.light:Show()
+        wedge.band:SetAlpha(1)
+        wedge.label:SetTextColor(1, 1, 1)
+        W.CallTip(wedge)
+    elseif old and GameTooltip:IsOwned(pie) then
+        U.HideTip()
+    end
+end
+
+-- While the mouse is over the disc: the wedge under it, when it has a callout.
+function W.Hover(pie)
+    local x, y = W.MouseSpot(pie)
+    local slot = x and W.SlotAt(x, y)
+    if slot and not pie.wedges[slot].text then
+        slot = nil
+    end
+    if slot ~= pie.hover then
+        W.Light(pie, slot)
+    end
 end
 
 -- The speech's tooltip: where it goes, and all its lines, the one the next
 -- click sends in gold and those already sent in grey.
 function W.SpeechTip(button)
+    local owner, anchor = W.TipPlace(button)
+    GameTooltip:SetOwner(owner, anchor)
+    GameTooltip:AddLine(L.TAC_WHEEL_SPEECH)
     if not button.lines then
+        GameTooltip:AddLine(L.TAC_WHEEL_NO_SPEECH, 0.80, 0.80, 0.80, true)
+        GameTooltip:Show()
         return
     end
-    GameTooltip:SetOwner(button, "ANCHOR_TOP")
-    GameTooltip:AddLine(L.TAC_WHEEL_SPEECH)
     GameTooltip:AddLine(L.TAC_WHEEL_GOES_TO:format(L[W.TARGETS[button.where].key]), 0.80, 0.80, 0.80, true)
     local stepping = W.stepping and #button.lines > 1
     if stepping then
@@ -749,8 +936,9 @@ function W.NextLine(speech)
     return step
 end
 
--- The speech's name on its button, with how far it has come when it has more
--- than one line: "Speech 2/5" when the next click sends the second.
+-- The speech's name on the medallion, with how far it has come when it has
+-- more than one line: "Speech 2/5" when the next click sends the second. Grey
+-- while there is no speech to send.
 function W.SpeechLabel()
     local speech = W.frame and W.frame.speech
     if not speech then
@@ -762,6 +950,9 @@ function W.SpeechLabel()
     else
         speech.label:SetText(L.TAC_WHEEL_SPEECH)
     end
+    local colour = count > 0 and W.TEXT_COLOUR or U.GREY
+    speech.label:SetTextColor(colour[1], colour[2], colour[3])
+    speech.icon:SetDesaturated(count == 0)
 end
 
 -- Puts the speech's lines on its button: one macro each, which W.STEP_SNIPPET
@@ -802,8 +993,9 @@ end
 
 -- Counts the clicks the wheel's buttons hear, on the way down and up (for
 -- /dw debug), and says whether this one is the click the button acts on:
--- the one on its way up (see W.Create). The game runs PostClick after each
--- click a button hears, so this keeps a line from being read twice.
+-- the one on its way up (see W.CreatePie and W.CreateHub). The game runs
+-- PostClick after each click a button hears, so this keeps a line from
+-- being read twice.
 function W.Acted(down)
     W.heard = W.heard or { down = 0, up = 0 }
     if down then
@@ -814,13 +1006,20 @@ function W.Acted(down)
     return true
 end
 
--- After a click on a callout: its flash, and its line read aloud.
-function W.CallClicked(button, _, down)
+-- After a click on the disc: the flash of the wedge it was for, and its line
+-- read aloud. (W.PIE_SNIPPET stopped a click on no wedge and left "clicked"
+-- at 0; the game runs PostClick all the same.)
+function W.CallClicked(pie, _, down)
     if not W.Acted(down) then
         return
     end
-    W.Flash(button)
-    W.ReadOwn(button.where, button.text)
+    local slot = pie:GetAttribute("clicked")
+    local wedge = type(slot) == "number" and pie.wedges[slot]
+    if not wedge or not wedge.text then
+        return
+    end
+    W.Flash(wedge)
+    W.ReadOwn(wedge.where, wedge.text)
 end
 
 -- After a click on the speech: its flash, the line it sent read aloud, and
@@ -830,8 +1029,11 @@ function W.SpeechClicked(button, _, down)
     if not W.Acted(down) then
         return
     end
+    local lines = button.lines
+    if not lines then
+        return -- (no speech: nothing was sent)
+    end
     W.Flash(button)
-    local lines = button.lines or {}
     if W.stepping then
         local step = button:GetAttribute("step")
         local sent = (not DW.IsSecret(step) and type(step) == "number") and step - 1 or 0
@@ -852,7 +1054,8 @@ function W.SpeechClicked(button, _, down)
     end)
 end
 
--- The bar of the wheel: what the wheel is for, and the folding button's sign.
+-- The bar under the disc (the set's name), and the knob's sign: "+" while the
+-- wheel is folded, "-" while it stays out.
 function W.RefreshBar()
     local f = W.frame
     if not f then
@@ -860,11 +1063,19 @@ function W.RefreshBar()
     end
     local set = W.Current()
     f.title:SetText(set and W.SetName(set) or "")
-    f.fold.label:SetText(f.ring:IsShown() and "-" or "+")
+    f.fold.label:SetText(f.ring:GetAttribute("folded") and "+" or "-")
 end
 
--- Sets the wheel's buttons from the set on it. In a fight the game does not
--- allow it: then it is done when the fight is over.
+-- Folds the wheel in or out, out of a fight (in one only the knob can).
+function W.SetFolded(folded)
+    local ring = W.frame.ring
+    ring:SetAttribute("folded", folded and true or false)
+    ring:SetShown(not folded)
+end
+
+-- Sets the wheel's buttons, and its size, from the set on it and the saved
+-- data. In a fight the game does not allow it: then it is done when the
+-- fight is over.
 function W.Apply()
     local f = W.frame
     if not f then
@@ -875,25 +1086,33 @@ function W.Apply()
         return
     end
     W.pending = false
+    local wheel = W.DB()
+    if wheel and f:GetScale() ~= wheel.scale then
+        f:SetScale(wheel.scale)
+        W.Place(f, "pos", "CENTER", 330, 120)
+    end
     local set = W.Current()
-    local any = false
-    for slot, button in ipairs(f.calls) do
+    local pie, any = f.pie, false
+    for slot, wedge in ipairs(pie.wedges) do
         local call = set and set.calls[slot]
+        local colour = W.EMPTY_COLOUR
         if call and call.t ~= "" then
             local where = W.Where(call.ch)
-            button:SetAttribute("type", "macro")
-            button:SetAttribute("macrotext", W.Macro(where, { call.t }))
-            button.text, button.where = call.t, where
-            button.label:SetText(call.t)
-            W.PaintEdge(button, W.TARGETS[where].colour)
-            button:Show()
+            pie:SetAttribute("*macrotext-w" .. slot, W.Macro(where, { call.t }))
+            wedge.text, wedge.where = call.t, where
+            local band = W.TARGETS[where].colour
+            wedge.band:SetVertexColor(band[1], band[2], band[3])
+            colour = W.WEDGE_COLOUR
             any = true
         else
-            button.text, button.where = nil, nil
-            button:SetAttribute("macrotext", nil)
-            button:Hide()
+            pie:SetAttribute("*macrotext-w" .. slot, nil)
+            wedge.text, wedge.where = nil, nil
         end
+        wedge.label:SetText(wedge.text or "")
+        wedge.band:SetShown(wedge.text ~= nil)
+        wedge.base:SetVertexColor(colour[1], colour[2], colour[3])
     end
+    W.Light(pie, nil) -- (the wedge under the mouse is lit again as it moves)
     local speech = f.speech
     local lines = set and W.SpeechLines(set) or {}
     local where = #lines > 0 and W.Where(set.sch) or nil
@@ -901,14 +1120,11 @@ function W.Apply()
     for index, line in ipairs(lines) do
         macros[index] = W.Macro(where, { line })
     end
-    speech:SetAttribute("type", "macro")
     W.SetSpeech(speech, lines, macros)
     if #lines > 0 then
         speech.lines, speech.where = lines, where
-        speech:Show()
     else
         speech.lines, speech.where = nil, nil
-        speech:Hide()
     end
     W.SpeechLabel()
     f.empty:SetText(L.TAC_WHEEL_EMPTY)
@@ -917,66 +1133,119 @@ function W.Apply()
     W.RefreshBar()
 end
 
-function W.Create()
-    local f = CreateFrame("Frame", W.NAME, UIParent, "BackdropTemplate")
-    W.frame = f
-    f:Hide()
-    f:SetSize(W.W, W.BAR_H)
-    f:SetFrameStrata("MEDIUM")
-    f:SetFrameLevel(20)
-    f:SetBackdrop(DW.PANEL_BACKDROP)
-    f:SetBackdropColor(0.10, 0.08, 0.04, 0.92)
-    f:SetBackdropBorderColor(0.90, 0.72, 0.30, 1)
-    W.Place(f, "pos", "CENTER", 330, 120)
-    W.MakeMovable(f, "pos")
-    U.AddTip(f, function()
+-- A texture of the wheel's own art over the whole of `parent`, turned
+-- clockwise by `turn` (radians).
+function W.WheelTexture(parent, name, layer, sublevel, turn)
+    local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+    texture:SetTexture(W.MEDIA .. name)
+    texture:SetAllPoints()
+    if turn ~= 0 then
+        texture:SetRotation(-turn) -- (the game turns anticlockwise)
+    end
+    return texture
+end
+
+-- The disc of wedges: one secure button over the whole of it (see W.PIE_SNIPPET).
+function W.CreatePie(f)
+    local pie = CreateFrame("Button", W.NAME .. "Wedges", f.ring, "SecureActionButtonTemplate")
+    pie:SetSize(W.SIZE, W.SIZE)
+    pie:SetPoint("TOP", f.ring, "TOP", 0, 0)
+    -- The snippet runs on every click the button hears, so it hears only the
+    -- click on its way up, and acts on that one whatever the setting for
+    -- action buttons ("useOnKeyDown", which the game's
+    -- SecureActionButton_OnClick asks before that setting).
+    pie:RegisterForClicks("LeftButtonUp")
+    pie:SetAttribute("useOnKeyDown", false)
+    pie:SetAttribute("type", "macro")
+    pie:SetAttribute("inner", W.HIT_IN / W.SIZE)
+    pie:SetAttribute("outer", W.HIT_OUT / W.SIZE)
+    f.pie = pie
+
+    -- A shadow under the disc, so that it stands out from the world.
+    local shadow = pie:CreateTexture(nil, "BACKGROUND", nil, -8)
+    shadow:SetTexture(W.MEDIA .. "disc")
+    shadow:SetVertexColor(0, 0, 0)
+    shadow:SetAlpha(0.55)
+    local across = (W.RIM * 2 + 8) * 128 / 124 -- (the disc fills 124 of its 128)
+    shadow:SetSize(across, across)
+    shadow:SetPoint("CENTER", pie, "CENTER", 0, -4)
+
+    pie.wedges = {}
+    for slot = 1, W.SLOTS do
+        local turn = (slot - 1) * 2 * math.pi / W.SLOTS
+        local wedge = { slot = slot }
+        wedge.base = W.WheelTexture(pie, "wheelwedge", "BACKGROUND", 0, turn)
+        wedge.band = W.WheelTexture(pie, "wheelband", "BORDER", 0, turn)
+        wedge.band:SetAlpha(W.BAND_ALPHA)
+        wedge.light = W.WheelTexture(pie, "wheellight", "ARTWORK", 0, turn)
+        wedge.light:SetBlendMode("ADD")
+        wedge.light:SetVertexColor(W.LIGHT_COLOUR[1], W.LIGHT_COLOUR[2], W.LIGHT_COLOUR[3])
+        wedge.light:Hide()
+        wedge.flash = W.WheelTexture(pie, "wheelwedge", "ARTWORK", 1, turn)
+        wedge.flash:SetBlendMode("ADD")
+        wedge.flash:SetVertexColor(W.FLASH_COLOUR[1], W.FLASH_COLOUR[2], W.FLASH_COLOUR[3])
+        wedge.flash:Hide()
+        wedge.label = pie:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        wedge.label:SetSize(W.LABEL_W, W.LABEL_H)
+        wedge.label:SetPoint("CENTER", pie, "CENTER", floor(W.LABEL_R * math.sin(turn) + 0.5), floor(W.LABEL_R * math.cos(turn) + 0.5))
+        wedge.label:SetJustifyH("CENTER")
+        wedge.label:SetJustifyV("MIDDLE")
+        wedge.label:SetTextColor(W.TEXT_COLOUR[1], W.TEXT_COLOUR[2], W.TEXT_COLOUR[3])
+        pie.wedges[slot] = wedge
+    end
+    W.WheelTexture(pie, "wheelrim", "ARTWORK", 2, 0)
+
+    pie:SetScript("PostClick", W.CallClicked)
+    pie:SetScript("OnEnter", function(self)
+        self.over = true
+        W.Hover(self)
+    end)
+    pie:SetScript("OnLeave", function(self)
+        self.over = false
+        W.Light(self, nil)
+    end)
+    pie:SetScript("OnUpdate", function(self)
+        if self.over then
+            W.Hover(self)
+        end
+    end)
+    if f.steps then
+        W.wedging = pcall(SecureHandlerWrapScript, pie, "OnClick", f.steps, W.PIE_SNIPPET) == true
+    end
+
+    -- With no callouts: where to write them.
+    f.empty = pie:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.empty:SetPoint("CENTER", pie, "CENTER", 0, W.LABEL_R)
+    f.empty:SetWidth(W.SIZE - 140)
+    f.empty:SetJustifyH("CENTER")
+    f.empty:Hide()
+end
+
+-- The bar under the disc: the set's name, the gear for the setup window and
+-- the x. The wheel is dragged by it. None of it is secure.
+function W.CreateBar(f)
+    local bar = CreateFrame("Frame", nil, f.ring, "BackdropTemplate")
+    bar:SetSize(W.BAR_W, W.BAR_H)
+    bar:SetPoint("BOTTOM", f.ring, "BOTTOM", 0, 0)
+    bar:SetBackdrop(DW.PANEL_BACKDROP)
+    bar:SetBackdropColor(0.10, 0.08, 0.04, 0.92)
+    bar:SetBackdropBorderColor(0.90, 0.72, 0.30, 1)
+    W.MakeMovable(f, "pos", bar)
+    U.AddTip(bar, function()
         local set = W.Current()
         return set and W.SetPlace(set) or L.TAC_WHEEL
-    end, "TAC_WHEEL_BAR_TIP", "ANCHOR_TOP")
+    end, "TAC_WHEEL_BAR_TIP", "ANCHOR_BOTTOM")
+    f.bar = bar
 
-    -- The ring hangs under the bar. It is a secure frame itself, so that the
-    -- folding button may hide and show it in a fight.
-    local ring = CreateFrame("Frame", W.NAME .. "Ring", f, "SecureFrameTemplate")
-    ring:SetSize(W.W, W.RING_H)
-    ring:SetPoint("TOP", f, "BOTTOM", 0, -2)
-    f.ring = ring
-
-    -- Folding: in the bar's left end.
-    local fold = CreateFrame("Button", W.NAME .. "Fold", f, "SecureHandlerClickTemplate")
-    fold:SetSize(20, 18)
-    fold:SetPoint("LEFT", 3, 0)
-    fold:RegisterForClicks("LeftButtonUp")
-    W.Skin(fold, { 0.20, 0.16, 0.06 })
-    W.PaintEdge(fold, { 0.90, 0.72, 0.30 })
-    fold.label = fold:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    fold.label:SetPoint("CENTER", 0, 1)
-    fold:SetFrameRef("ring", ring)
-    fold:SetAttribute("_onclick", W.FOLD_SNIPPET)
-    U.AddTip(fold, "TAC_WHEEL_FOLD", "TAC_WHEEL_FOLD_TIP", "ANCHOR_TOP")
-    f.fold = fold
-
-    -- What the folding did, kept for the next time (the snippet itself
-    -- cannot reach the saved data).
-    local function Folded()
-        local wheel = W.DB()
-        if wheel then
-            wheel.folded = not ring:IsShown()
-        end
-        W.RefreshBar()
-    end
-    ring:SetScript("OnShow", Folded)
-    ring:SetScript("OnHide", Folded)
-
-    -- Close and the setup window: in the bar's right end. Neither is secure.
-    f.close = U.Chip(f, 20, 18, true)
+    f.close = U.Chip(bar, 20, 18, true)
     f.close:SetPoint("RIGHT", -3, 0)
     f.close.label:SetText("x")
     f.close:SetScript("OnClick", function()
         U.HideTip()
         W.Hide()
     end)
-    U.AddTip(f.close, "TAC_WHEEL_CLOSE", "TAC_WHEEL_CLOSE_TIP", "ANCHOR_TOP")
-    f.gear = CreateFrame("Button", nil, f)
+    U.AddTip(f.close, "TAC_WHEEL_CLOSE", "TAC_WHEEL_CLOSE_TIP", "ANCHOR_BOTTOM")
+    f.gear = CreateFrame("Button", nil, bar)
     f.gear:SetSize(18, 18)
     f.gear:SetPoint("RIGHT", f.close, "LEFT", -4, 0)
     f.gear.icon = f.gear:CreateTexture(nil, "ARTWORK")
@@ -988,75 +1257,152 @@ function W.Create()
         U.HideTip()
         S.Toggle()
     end)
-    U.AddTip(f.gear, "TAC_WHEEL_SETUP", "TAC_WHEEL_SETUP_TIP", "ANCHOR_TOP")
+    U.AddTip(f.gear, "TAC_WHEEL_SETUP", "TAC_WHEEL_SETUP_TIP", "ANCHOR_BOTTOM")
 
-    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.title:SetPoint("LEFT", fold, "RIGHT", 6, 0)
+    f.title = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.title:SetPoint("LEFT", 8, 0)
     f.title:SetPoint("RIGHT", f.gear, "LEFT", -6, 0)
     f.title:SetJustifyH("LEFT")
     f.title:SetWordWrap(false)
+end
 
-    -- The callouts, around the middle.
-    f.calls = {}
-    for slot = 1, W.SLOTS do
-        local button = CreateFrame("Button", W.NAME .. "Call" .. slot, ring, "SecureActionButtonTemplate")
-        button:SetSize(W.CALL_W, W.CALL_H)
-        local angle = math.pi / 2 - (slot - 1) * 2 * math.pi / W.SLOTS
-        button:SetPoint("CENTER", ring, "CENTER", floor(W.RX * math.cos(angle) + 0.5), floor(W.RY * math.sin(angle) + 0.5))
-        -- Only the click on its way up, which it acts on whatever the setting
-        -- for action buttons ("useOnKeyDown", which the game's
-        -- SecureActionButton_OnClick asks before that setting). With down
-        -- too, PostClick would run twice for one click, and read the line twice.
-        button:RegisterForClicks("LeftButtonUp")
-        button:SetAttribute("useOnKeyDown", false)
-        W.Skin(button)
-        button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        button.label:SetPoint("LEFT", 6, 0)
-        button.label:SetPoint("RIGHT", -6, 0)
-        button.label:SetJustifyH("CENTER")
-        button.label:SetWordWrap(false)
-        button:SetScript("PostClick", W.CallClicked)
-        button:SetScript("OnEnter", W.CallTip)
-        button:SetScript("OnLeave", U.HideTip)
-        button:Hide()
-        f.calls[slot] = button
-    end
+-- A gold ring of light round a round button while the mouse is over it.
+function W.Glow(button, across)
+    local glow = button:CreateTexture(nil, "HIGHLIGHT")
+    glow:SetTexture(W.MEDIA .. "ring")
+    glow:SetSize(across, across)
+    glow:SetPoint("CENTER")
+    glow:SetBlendMode("ADD")
+    glow:SetVertexColor(1.00, 0.82, 0.30)
+end
 
-    -- The speech, in the middle.
-    local speech = CreateFrame("Button", W.NAME .. "Speech", ring, "SecureActionButtonTemplate")
-    speech:SetSize(W.SPEECH_W, W.SPEECH_H)
-    speech:SetPoint("CENTER", ring, "CENTER", 0, 0)
+-- The medallion in the middle, which is the speech: it stays when the wheel
+-- is folded, and then the mouse over it brings the wedges out. On its edge
+-- the knob that folds the wheel.
+function W.CreateHub(f)
+    local speech = CreateFrame("Button", W.NAME .. "Speech", f, "SecureActionButtonTemplate")
+    speech:SetSize(W.HUB, W.HUB)
+    speech:SetPoint("CENTER", f, "CENTER", 0, 0)
+    speech:SetFrameLevel(f:GetFrameLevel() + 10) -- (over the disc)
+    -- Not the corners of its square, which lie outside the medallion.
+    speech:SetHitRectInsets(W.HUB_HIT, W.HUB_HIT, W.HUB_HIT, W.HUB_HIT)
     -- The snippet that steps to the next line runs on every click the button
-    -- hears, so it hears only the click on its way up, and acts on that one
-    -- whatever the setting for action buttons ("useOnKeyDown", which the
-    -- game's SecureActionButton_OnClick asks before that setting).
+    -- hears, so it hears only the click on its way up (as the disc).
     speech:RegisterForClicks("LeftButtonUp")
     speech:SetAttribute("useOnKeyDown", false)
-    if type(SecureHandlerWrapScript) == "function" then
-        f.steps = CreateFrame("Frame", W.NAME .. "Steps", f, "SecureHandlerBaseTemplate")
-        W.stepping = pcall(SecureHandlerWrapScript, speech, "OnClick", f.steps, W.STEP_SNIPPET) == true
-    end
-    W.Skin(speech, { 0.38, 0.27, 0.04 })
-    W.PaintEdge(speech, { 1.00, 0.82, 0.00 })
-    speech.label = speech:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    speech.label:SetPoint("LEFT", 4, 0)
-    speech.label:SetPoint("RIGHT", -4, 0)
+    speech:SetAttribute("type", "macro")
+
+    -- The medallion's art has a unit of room round it.
+    speech.art = speech:CreateTexture(nil, "BACKGROUND")
+    speech.art:SetTexture(W.MEDIA .. "wheelhub")
+    speech.art:SetSize(W.HUB + 2, W.HUB + 2)
+    speech.art:SetPoint("CENTER")
+    speech.icon = speech:CreateTexture(nil, "ARTWORK")
+    speech.icon:SetTexture(W.ICON)
+    speech.icon:SetSize(34, 34)
+    speech.icon:SetPoint("CENTER", 0, 11)
+    speech.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local mask = speech:CreateMaskTexture()
+    mask:SetTexture(W.MEDIA .. "disc", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(speech.icon)
+    speech.icon:AddMaskTexture(mask)
+    local frame = speech:CreateTexture(nil, "ARTWORK", nil, 1)
+    frame:SetTexture(W.MEDIA .. "ring")
+    frame:SetSize(42, 42)
+    frame:SetPoint("CENTER", speech.icon, "CENTER")
+    frame:SetVertexColor(0.90, 0.72, 0.30)
+    speech.label = speech:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    speech.label:SetPoint("CENTER", 0, -18)
+    speech.label:SetWidth(W.HUB - 16)
     speech.label:SetJustifyH("CENTER")
     speech.label:SetWordWrap(false)
+    speech.flash = speech:CreateTexture(nil, "OVERLAY", nil, 1)
+    speech.flash:SetTexture(W.MEDIA .. "disc")
+    speech.flash:SetSize(W.HUB - 14, W.HUB - 14)
+    speech.flash:SetPoint("CENTER")
+    speech.flash:SetBlendMode("ADD")
+    speech.flash:SetVertexColor(W.FLASH_COLOUR[1], W.FLASH_COLOUR[2], W.FLASH_COLOUR[3])
+    speech.flash:SetAlpha(0.45)
+    speech.flash:Hide()
+    W.Glow(speech, (W.HUB / 2) * 64 / 27.5) -- (the ring's art is 27.5 out of 32 from its middle)
+
     speech:SetScript("PostClick", W.SpeechClicked)
     speech:SetScript("OnEnter", W.SpeechTip)
     speech:SetScript("OnLeave", U.HideTip)
+    if f.steps then
+        SecureHandlerSetFrameRef(speech, "ring", f.ring)
+        W.stepping = pcall(SecureHandlerWrapScript, speech, "OnClick", f.steps, W.STEP_SNIPPET) == true
+        W.peeking = pcall(SecureHandlerWrapScript, speech, "OnEnter", f.steps, W.PEEK_SNIPPET) == true
+    end
     f.speech = speech
 
-    -- With no callouts: where to write them.
-    f.empty = ring:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.empty:SetPoint("CENTER", ring, "CENTER", 0, 50)
-    f.empty:SetWidth(W.W - 40)
-    f.empty:SetJustifyH("CENTER")
-    f.empty:Hide()
+    -- The knob that folds the wheel, on the medallion's edge at the bottom right.
+    local fold = CreateFrame("Button", W.NAME .. "Fold", f, "SecureHandlerClickTemplate")
+    fold:SetSize(W.KNOB, W.KNOB)
+    fold:SetPoint("CENTER", f, "CENTER", W.KNOB_AT, -W.KNOB_AT)
+    fold:SetFrameLevel(f:GetFrameLevel() + 12)
+    fold:RegisterForClicks("LeftButtonUp")
+    fold.art = fold:CreateTexture(nil, "BACKGROUND")
+    fold.art:SetTexture(W.MEDIA .. "wheelhub")
+    fold.art:SetAllPoints()
+    fold.label = fold:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fold.label:SetPoint("CENTER", 0, 1)
+    W.Glow(fold, (W.KNOB / 2 + 2) * 64 / 27.5)
+    fold:SetFrameRef("ring", f.ring)
+    fold:SetAttribute("_onclick", W.FOLD_SNIPPET)
+    U.AddTip(fold, function()
+        return f.ring:GetAttribute("folded") and L.TAC_WHEEL_UNFOLD or L.TAC_WHEEL_FOLD
+    end, "TAC_WHEEL_FOLD_TIP", "ANCHOR_RIGHT")
+    f.fold = fold
+end
 
+function W.Create()
+    local f = CreateFrame("Frame", W.NAME, UIParent)
+    W.frame = f
+    f:Hide()
+    f:SetSize(W.HUB, W.HUB)
+    f:SetFrameStrata("MEDIUM")
+    f:SetFrameLevel(20)
+    f:SetClampedToScreen(true)
     local wheel = W.DB()
-    ring:SetShown(not (wheel and wheel.folded))
+    f:SetScale(wheel and wheel.scale or 1)
+    W.Place(f, "pos", "CENTER", 330, 120)
+
+    -- The ring: the disc and the bar under it, hidden while the wheel is
+    -- folded. It is a secure frame itself, so that the knob and the medallion
+    -- may show and hide it in a fight. The game's hover driver folds it in
+    -- again when the mouse has left its rect, which holds the bar too.
+    local ring = CreateFrame("Frame", W.NAME .. "Ring", f, "SecureFrameTemplate")
+    ring:SetSize(W.SIZE, W.SIZE + W.BAR_GAP + W.BAR_H)
+    ring:SetPoint("TOP", f, "CENTER", 0, W.SIZE / 2)
+    ring:SetAttribute("linger", W.LINGER)
+    f.ring = ring
+    -- The header the snippets on the disc and the medallion run against.
+    if type(SecureHandlerWrapScript) == "function" then
+        f.steps = CreateFrame("Frame", W.NAME .. "Steps", f, "SecureHandlerBaseTemplate")
+    end
+
+    W.CreatePie(f)
+    W.CreateBar(f)
+    W.CreateHub(f)
+
+    -- What the knob chose, kept for the next time (the snippet itself cannot
+    -- reach the saved data). The ring hidden by the hover driver is no change.
+    ring:SetScript("OnAttributeChanged", function(_, name, value)
+        if name == "folded" then
+            local saved = W.DB()
+            if saved then
+                saved.folded = value == true
+            end
+            W.RefreshBar()
+        end
+    end)
+    ring:SetScript("OnHide", function()
+        f.pie.over = false
+        W.Light(f.pie, nil)
+    end)
+    W.SetFolded(wheel and wheel.folded)
+
     f:SetScript("OnShow", function()
         W.RefreshBar()
         S.RefreshState()
@@ -1125,14 +1471,27 @@ function W.Restore()
     W.restore = false
     local f = W.frame
     if f then
+        f:SetScale(wheel.scale)
         W.Place(f, "pos", "CENTER", 330, 120)
-        f.ring:SetShown(not wheel.folded)
+        W.SetFolded(wheel.folded)
     end
     if wheel.shown then
         W.Show()
     elseif f then
         f:Hide()
     end
+end
+
+-- Steps to the next size of the wheel. It changes size at once, or when a
+-- fight is over.
+function W.StepScale()
+    local wheel = W.DB()
+    if not wheel then
+        return
+    end
+    wheel.scale = W.NextScale(wheel.scale)
+    W.Apply()
+    S.Refresh()
 end
 
 -- Something in a set changed: to the wheel and to the setup window.
@@ -1169,8 +1528,8 @@ end
 -- heading at 104, then a row of 26 for each from 124: number, text, where it
 -- goes); the speech (a heading at 342, the choices at 364, from 394 the
 -- speech as it will be sent or the lines of your own); a line for what is
--- wrong or waiting (520); reading the leader aloud (542 to 566); and the
--- buttons at the bottom (574 to 600).
+-- wrong or waiting (520); reading the leader aloud and the wheel's size (542
+-- to 566); and the buttons at the bottom (574 to 600).
 
 S.W, S.H = 560, 614
 S.READ_Y = -542
@@ -1240,6 +1599,7 @@ function S.Refresh()
     f.read:SetDimmed(not canRead)
     f.voice.label:SetText(L.TAC_WHEEL_VOICE:format(W.VoiceText(wheel.voice)))
     U.SetChipOn(f.voice, canRead)
+    f.size.label:SetText(L.TAC_WHEEL_SIZE:format(floor(wheel.scale * 100 + 0.5)))
 
     f.examples.label:SetText(L.TAC_WHEEL_EXAMPLES)
     U.Disarm(f.delete, "TAC_WHEEL_DELETE")
@@ -1482,10 +1842,10 @@ function S.CreateSpeech(f)
 end
 
 -- Reading the leader aloud: for every member, also those who never send a
--- callout themselves.
+-- callout themselves. And the size of the wheel.
 function S.CreateRead(f)
-    f.read = DW.CreateChip(f, 230, 24)
-    f.read:SetPoint("TOPLEFT", 16, S.READ_Y) -- 16 to 246
+    f.read = DW.CreateChip(f, 180, 24)
+    f.read:SetPoint("TOPLEFT", 16, S.READ_Y) -- 16 to 196
     f.read.label:ClearAllPoints()
     f.read.label:SetPoint("LEFT", 4, 0)
     f.read.label:SetPoint("RIGHT", -4, 0)
@@ -1500,12 +1860,21 @@ function S.CreateRead(f)
         return W.CanRead() and L.TAC_WHEEL_READ_TIP or L.RP_NO_VOICES
     end, "ANCHOR_TOP")
 
-    f.voice = U.Chip(f, 230, 24, true)
-    f.voice:SetPoint("TOPLEFT", 254, S.READ_Y) -- 254 to 484
+    f.voice = U.Chip(f, 190, 24, true)
+    f.voice:SetPoint("TOPLEFT", 204, S.READ_Y) -- 204 to 394
     f.voice:SetScript("OnClick", function()
         W.StepVoice()
     end)
     U.AddTip(f.voice, "RP_VOICE", "TAC_WHEEL_VOICE_TIP", "ANCHOR_TOP")
+
+    f.size = U.Chip(f, 142, 24, true)
+    f.size:SetPoint("TOPLEFT", 402, S.READ_Y) -- 402 to 544
+    f.size:SetScript("OnClick", function()
+        W.StepScale()
+    end)
+    U.AddTip(f.size, function(self)
+        return self.label:GetText()
+    end, "TAC_WHEEL_SIZE_TIP", "ANCHOR_TOP")
 end
 
 function S.CreateBottom(f)
@@ -1991,10 +2360,13 @@ DW.AddDebug("wheel", function(add)
     add(("gruppe: %s | raid: %s | leder: %s | assistent: %s | gruppe går til: %s | raid warning går til: %s"):format(
         text(W.Yes(IsInGroup)), text(W.Yes(IsInRaid)), text(W.Yes(UnitIsGroupLeader, "player")), text(W.Yes(UnitIsGroupAssistant, "player")),
         W.Where("group"), W.Where("rw")))
+    add(("størrelse: %d%% | hjulet velger kile: %s | ut ved mus over: %s | sist trykket kile: %s"):format(floor((wheel and wheel.scale or 1) * 100 + 0.5),
+        text(W.wedging), text(W.peeking), text(W.frame and W.frame.pie:GetAttribute("clicked"))))
     if W.frame then
-        for slot, button in ipairs(W.frame.calls) do
-            if button.text then
-                add(("%d: %s"):format(slot, text(button:GetAttribute("macrotext"))))
+        for slot = 1, W.SLOTS do
+            local macro = W.frame.pie:GetAttribute("*macrotext-w" .. slot)
+            if macro then
+                add(("%d: %s"):format(slot, text(macro)))
             end
         end
         local speech = W.frame.speech
