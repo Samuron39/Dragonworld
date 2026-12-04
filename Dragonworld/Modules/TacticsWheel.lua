@@ -91,15 +91,16 @@ W.SPEECH_CHANNELS = { "group", "yell", "say" } -- (a speech is too long for a ra
 W.CHANNEL_KEYS = { group = "TAC_WHEEL_CH_GROUP", rw = "TAC_WHEEL_CH_RW", yell = "TAC_WHEEL_CH_YELL", say = "TAC_WHEEL_CH_SAY" }
 
 -- What a channel turns into when the buttons are set (W.Where): the chat
--- command in the macro, its name in the tooltips, and the colour the game's
--- own chat has for it (the edge of the button).
+-- command in the macro, its name in the tooltips, the colour the game's own
+-- chat has for it (the edge of the button), and the game's name for that
+-- chat (CHAT_MSG_ without its start; see W.GameReads).
 W.TARGETS = {
-    raid = { slash = "/raid", key = "TAC_WHEEL_TO_RAID", colour = { 1.00, 0.50, 0.00 } },
-    rw = { slash = "/rw", key = "TAC_WHEEL_TO_RW", colour = { 1.00, 0.28, 0.00 } },
-    party = { slash = "/p", key = "TAC_WHEEL_TO_PARTY", colour = { 0.67, 0.67, 1.00 } },
-    instance = { slash = "/i", key = "TAC_WHEEL_TO_INSTANCE", colour = { 1.00, 0.50, 0.00 } },
-    say = { slash = "/s", key = "TAC_WHEEL_TO_SAY", colour = { 1.00, 1.00, 1.00 } },
-    yell = { slash = "/y", key = "TAC_WHEEL_TO_YELL", colour = { 1.00, 0.25, 0.25 } },
+    raid = { slash = "/raid", key = "TAC_WHEEL_TO_RAID", colour = { 1.00, 0.50, 0.00 }, chat = "RAID" },
+    rw = { slash = "/rw", key = "TAC_WHEEL_TO_RW", colour = { 1.00, 0.28, 0.00 }, chat = "RAID_WARNING" },
+    party = { slash = "/p", key = "TAC_WHEEL_TO_PARTY", colour = { 0.67, 0.67, 1.00 }, chat = "PARTY" },
+    instance = { slash = "/i", key = "TAC_WHEEL_TO_INSTANCE", colour = { 1.00, 0.50, 0.00 }, chat = "INSTANCE_CHAT" },
+    say = { slash = "/s", key = "TAC_WHEEL_TO_SAY", colour = { 1.00, 1.00, 1.00 }, chat = "SAY" },
+    yell = { slash = "/y", key = "TAC_WHEEL_TO_YELL", colour = { 1.00, 0.25, 0.25 }, chat = "YELL" },
 }
 
 -- The ready speeches (Locales.lua); each line of the text is one line in
@@ -799,8 +800,25 @@ function W.RestartSpeech()
     W.SpeechLabel()
 end
 
+-- Counts the clicks the wheel's buttons hear, on the way down and up (for
+-- /dw debug), and says whether this one is the click the button acts on:
+-- the one on its way up (see W.Create). The game runs PostClick after each
+-- click a button hears, so this keeps a line from being read twice.
+function W.Acted(down)
+    W.heard = W.heard or { down = 0, up = 0 }
+    if down then
+        W.heard.down = W.heard.down + 1
+        return false
+    end
+    W.heard.up = W.heard.up + 1
+    return true
+end
+
 -- After a click on a callout: its flash, and its line read aloud.
-function W.CallClicked(button)
+function W.CallClicked(button, _, down)
+    if not W.Acted(down) then
+        return
+    end
     W.Flash(button)
     W.ReadOwn(button.where, button.text)
 end
@@ -808,7 +826,10 @@ end
 -- After a click on the speech: its flash, the line it sent read aloud, and
 -- the next line on its button. W.SPEECH_IDLE seconds without another click,
 -- and it begins again.
-function W.SpeechClicked(button)
+function W.SpeechClicked(button, _, down)
+    if not W.Acted(down) then
+        return
+    end
     W.Flash(button)
     local lines = button.lines or {}
     if W.stepping then
@@ -982,9 +1003,12 @@ function W.Create()
         button:SetSize(W.CALL_W, W.CALL_H)
         local angle = math.pi / 2 - (slot - 1) * 2 * math.pi / W.SLOTS
         button:SetPoint("CENTER", ring, "CENTER", floor(W.RX * math.cos(angle) + 0.5), floor(W.RY * math.sin(angle) + 0.5))
-        -- Both down and up: the game acts on one of them, depending on the
-        -- setting for action buttons, and ignores the other.
-        button:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+        -- Only the click on its way up, which it acts on whatever the setting
+        -- for action buttons ("useOnKeyDown", which the game's
+        -- SecureActionButton_OnClick asks before that setting). With down
+        -- too, PostClick would run twice for one click, and read the line twice.
+        button:RegisterForClicks("LeftButtonUp")
+        button:SetAttribute("useOnKeyDown", false)
         W.Skin(button)
         button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         button.label:SetPoint("LEFT", 6, 0)
@@ -1644,7 +1668,8 @@ end
 -- rest. What the player sends from their own wheel is read too, from the
 -- click (W.ReadOwn), also in Say and Yell and when alone; a line that comes
 -- back as one of the events above is read from there only, so it is heard
--- once.
+-- once. A line the game's own Text to Speech reads aloud as well is left to
+-- it (W.GameReads), also so that it is heard once.
 --
 -- The reading is Roleplay.lua's (DW.SpeakChat), with the voice chosen here
 -- (wheel.voice), or else the writer's own (DW.VoiceFor: the voice on their
@@ -1726,15 +1751,58 @@ function W.ReadByEvent(where)
     return false
 end
 
+-- The kinds of chat the leader's lines come on, as the game's Text to Speech
+-- settings name them: those of the leader go with their group's.
+W.CHAT_GROUP = { RAID_LEADER = "RAID", PARTY_LEADER = "PARTY", INSTANCE_CHAT_LEADER = "INSTANCE_CHAT" }
+
+-- Is the game's own Text to Speech for chat on?
+function W.GameReading()
+    return type(C_TTSSettings) == "table" and W.Yes(GetCVarBool, "textToSpeech")
+end
+
+-- Does it read the player's own lines too ("Narrate my messages")?
+function W.GameReadsMine()
+    local kind = type(Enum) == "table" and type(Enum.TtsBoolSetting) == "table" and Enum.TtsBoolSetting.NarrateMyMessages or nil
+    return kind ~= nil and type(C_TTSSettings) == "table" and W.Yes(C_TTSSettings.GetSetting, kind)
+end
+
+-- Does the game's own Text to Speech read a line on this chat ("SAY",
+-- "RAID_WARNING", ... as in the event's name after CHAT_MSG_) aloud as well?
+-- Then the addon leaves the line to it, so that it is heard once. As in
+-- Blizzard's TextToSpeechFrame_MessageEventHandler: the setting is on, the
+-- chat or its group is switched on, and for the player's own lines
+-- "Narrate my messages" too.
+function W.GameReads(chat, fromPlayer)
+    if type(chat) ~= "string" or not W.GameReading() or (fromPlayer and not W.GameReadsMine()) then
+        return false
+    end
+    local enabled = C_TTSSettings.GetChatTypeEnabled
+    return W.Yes(enabled, chat) or (W.CHAT_GROUP[chat] ~= nil and W.Yes(enabled, W.CHAT_GROUP[chat]))
+end
+
+-- Is a chat line (its sender and the sender's GUID) the player's own? No
+-- when the game hides who wrote it.
+function W.FromPlayer(sender, guid)
+    local name, own = W.Person("player")
+    if W.Plain(guid) and own then
+        return guid == own
+    end
+    return name ~= nil and DW.SameCharacter(sender, name)
+end
+
 -- A line the player just sent from the wheel (`where` = the chat it went to),
 -- read aloud when the player wants the callouts read, unless it is read when
--- it comes back (W.ReadByEvent).
+-- it comes back (W.ReadByEvent) or the game reads it itself (W.GameReads).
 function W.ReadOwn(where, text)
     local wheel = W.DB()
     if not (wheel and wheel.read and DW.HasAccess() and W.CanRead()) then
         return
     end
     if type(text) ~= "string" or text == "" or not W.TARGETS[where] or W.ReadByEvent(where) then
+        return
+    end
+    if W.GameReads(W.TARGETS[where].chat, true) then
+        W.leftToGame = (W.leftToGame or 0) + 1
         return
     end
     local voice = wheel.voice ~= "" and wheel.voice or W.OwnVoice()
@@ -1762,6 +1830,10 @@ function W.Heard(event, text, sender, guid)
         return
     end
     if not DW.IsSecret(text) and type(text) ~= "string" then
+        return
+    end
+    if W.GameReads(event:sub(10), W.FromPlayer(sender, guid)) then
+        W.leftToGame = (W.leftToGame or 0) + 1
         return
     end
     local voice = wheel.voice
@@ -1934,4 +2006,14 @@ DW.AddDebug("wheel", function(add)
         text(wheel and wheel.read), text(wheel and wheel.voice ~= "" and wheel.voice or "lederens egen"),
         text(W.leaderVoice ~= nil and W.leaderVoice ~= "" and W.leaderVoice or "-"), text(W.ownVoice ~= nil and W.ownVoice ~= "" and W.ownVoice or "-"),
         W.readCount or 0, W.ownCount or 0, text(W.CanRead())))
+    local chats = {}
+    for _, chat in ipairs({ "SAY", "YELL", "RAID", "RAID_WARNING", "PARTY", "INSTANCE_CHAT" }) do
+        if W.GameReads(chat, false) then
+            chats[#chats + 1] = chat
+        end
+    end
+    add(("spillets egen Text to Speech: %s | leser dine egne linjer: %s | leser chattene: %s | linjer overlatt til spillet: %d"):format(
+        text(W.GameReading()), text(W.GameReadsMine()), #chats > 0 and table.concat(chats, ", ") or "ingen", W.leftToGame or 0))
+    add(("klikk på hjulet hørt: ned %d, opp %d | ActionButtonUseKeyDown: %s"):format(W.heard and W.heard.down or 0, W.heard and W.heard.up or 0,
+        text(type(GetCVar) == "function" and GetCVar("ActionButtonUseKeyDown"))))
 end)

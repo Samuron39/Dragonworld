@@ -1048,7 +1048,11 @@ function Frame:SetMovable(m) self.movable = m end
 function Frame:SetClampedToScreen(c) end
 function Frame:EnableMouse(e) self.mouse = e end
 function Frame:RegisterForDrag(button) end
-function Frame:RegisterForClicks(...) assert(self.kind == "Button" or self.kind == "CheckButton", "RegisterForClicks on non-button"); assert(select("#", ...) > 0) end
+function Frame:RegisterForClicks(...)
+    assert(self.kind == "Button" or self.kind == "CheckButton", "RegisterForClicks on non-button"); assert(select("#", ...) > 0)
+    self.clickTypes = {}
+    for _, kind in ipairs({ ... }) do self.clickTypes[kind] = true end
+end
 function Frame:SetHighlightTexture(t) assert(self.kind == "Button" or self.kind == "CheckButton", "SetHighlightTexture on non-button"); assert(t ~= nil) end
 function Frame:SetEnabled(enabled) assert(self.kind == "Button" or self.kind == "CheckButton", "SetEnabled on non-button"); self.enabled = enabled and true or false end
 function Frame:IsEnabled() assert(self.kind == "Button" or self.kind == "CheckButton", "IsEnabled on non-button"); return self.enabled ~= false end
@@ -1186,11 +1190,18 @@ TEMPLATE_BUILDERS = {
     -- modelled: type "macro" with macrotext "/reload" reloads (counted in RELOADS);
     -- any other macro text is run line by line into MACRO_LINES (the raid wheel's
     -- chat lines), also during a fight. (PostClick is not run here: a test runs it.)
+    -- Like SecureActionButton_OnClick, it acts on the click on its way down or
+    -- up, not both: down when its attribute "useOnKeyDown" says so, or else
+    -- the setting ActionButtonUseKeyDown does (ACTION_KEY_DOWN). A click with
+    -- no `down` given counts as one on its way up.
     SecureActionButtonTemplate = function(f)
         assert(f.kind == "Button", "SecureActionButtonTemplate on a " .. f.kind)
         f.protected = true
         f.scripts.OnClick = function(self, button, down)
             assert(not self.protected or self:IsVisible(), "a hidden secure button was clicked")
+            local keyDown = self:GetAttribute("useOnKeyDown")
+            if keyDown == nil then keyDown = ACTION_KEY_DOWN end
+            if (down == true) ~= (keyDown == true) then return end
             local text = self:GetAttribute("macrotext")
             if self:GetAttribute("type") == "macro" and text == "/reload" then
                 RELOADS = (RELOADS or 0) + 1
@@ -1264,6 +1275,9 @@ TEMPLATE_BUILDERS = {
 }
 -- The lines secure macro buttons have run (see SecureActionButtonTemplate).
 MACRO_LINES = {}
+-- The game's setting ActionButtonUseKeyDown (on by default in the game; off
+-- here, where most tests click without saying down or up).
+ACTION_KEY_DOWN = false
 -- What a secure snippet holds instead of a frame (RestrictedFrames.lua): only
 -- the methods the addon's snippets use. Like the game, it may show and hide a
 -- protected frame during a fight, and nothing else that is protected.
@@ -20180,11 +20194,19 @@ end)()
     MACRO_LINES = {}
     local members = { { name = "Altine", guid = "Player-1-Altine", class = "MAGE" } }
     local function wheel() return DragonworldDB.modules.tactics.wheel end
-    -- A click on a button of the wheel, as the game runs it: its secure action, then PostClick.
+    -- A click on a button of the wheel, as the game runs it: on its way down
+    -- and then up, each that the button listens for, its OnClick and then
+    -- PostClick. The setting for action buttons is on, as it is by default.
+    ACTION_KEY_DOWN = true
     local function click(button)
         assert(button:IsVisible(), "clicked a button of the wheel that is not showing")
-        button.scripts.OnClick(button, "LeftButton", false)
-        if button.scripts.PostClick then button.scripts.PostClick(button, "LeftButton", false) end
+        assert(button.clickTypes and (button.clickTypes.LeftButtonDown or button.clickTypes.LeftButtonUp), "a button of the wheel that listens for no click")
+        for _, down in ipairs({ true, false }) do
+            if button.clickTypes[down and "LeftButtonDown" or "LeftButtonUp"] then
+                button.scripts.OnClick(button, "LeftButton", down)
+                if button.scripts.PostClick then button.scripts.PostClick(button, "LeftButton", down) end
+            end
+        end
     end
     -- What the clicks sent to chat since last asked, line by line.
     local function ran()
@@ -20382,7 +20404,10 @@ end)()
         and f.fold:GetAttribute("_onclick") == W.FOLD_SNIPPET)
     check("raid wheel: the speech steps through its lines with a secure snippet before each click, which hears the click on its way up only",
         W.stepping == true and f.steps.template == "SecureHandlerBaseTemplate" and f.steps.protected and f.speech.wraps.OnClick == W.STEP_SNIPPET
-        and f.speech:GetAttribute("useOnKeyDown") == false)
+        and f.speech:GetAttribute("useOnKeyDown") == false and f.speech.clickTypes.LeftButtonUp and not f.speech.clickTypes.LeftButtonDown)
+    check("raid wheel: ...and so does every callout, so that one click runs its PostClick once",
+        f.calls[1]:GetAttribute("useOnKeyDown") == false and f.calls[8]:GetAttribute("useOnKeyDown") == false
+        and f.calls[1].clickTypes.LeftButtonUp and not f.calls[1].clickTypes.LeftButtonDown)
     do
         local function at(slot) return select(4, f.calls[slot]:GetPoint(1)) .. "," .. select(5, f.calls[slot]:GetPoint(1)) end
         local all = true
@@ -20918,6 +20943,50 @@ end)()
             TAC.group({ { name = "Grimbar", guid = "Player-1-Grimbar", class = "WARRIOR" }, { name = "Sylvi", guid = "Player-1-Sylvi", class = "PRIEST", leader = true } }, { raid = true })
         end
 
+        -- A line the game's own Text to Speech reads as well is left to it.
+        do
+            local keptCVar, keptBool = GetCVarBool, Enum.TtsBoolSetting
+            local enabledChats, narrate = { SAY = true, RAID = true }, false
+            GetCVarBool = function(name) return name == "textToSpeech" end
+            Enum.TtsBoolSetting = { NarrateMyMessages = 4 }
+            C_TTSSettings.GetSetting = function(kind) return kind == 4 and narrate end
+            C_TTSSettings.GetChatTypeEnabled = function(chat) return enabledChats[chat] == true end
+            TAC.group({})
+            local set = W.Current()
+            local keptCalls = TAC.copy(set.calls)
+            set.calls[1] = { t = "Say this", ch = "say" }
+            W.Changed()
+            MACRO_LINES = {}
+            local count = #spoken
+            click(f.calls[1])
+            done()
+            check("raid wheel: when the game reads Say aloud but not your own lines, the addon still reads yours",
+                #spoken == count + 1 and last().text == "Say this" and ran() == "/s Say this" and not W.GameReadsMine())
+            narrate = true
+            local left = W.leftToGame or 0
+            click(f.calls[1])
+            check("raid wheel: ...and when the game reads your own lines too, it is left to the game, so you hear it once",
+                #spoken == count + 1 and ran() == "/s Say this" and W.leftToGame == left + 1 and not ns.IsSpeaking())
+            TAC.group({ { name = "Grimbar", guid = "Player-1-Grimbar", class = "WARRIOR" }, { name = "Sylvi", guid = "Player-1-Sylvi", class = "PRIEST", leader = true } }, { raid = true })
+            said("CHAT_MSG_RAID_LEADER", "From the leader", "Sylvi", "Player-1-Sylvi")
+            check("raid wheel: the leader's raid chat, which the game reads with Raid switched on there, is left to it", #spoken == count + 1 and W.leftToGame == left + 2)
+            said("CHAT_MSG_RAID_WARNING", "A warning", "Sylvi", "Player-1-Sylvi")
+            check("raid wheel: ...but a raid warning, switched off there, is read here", #spoken == count + 2 and last().text == "A warning" and last().voice == 1)
+            done()
+            enabledChats.RAID_WARNING, narrate = true, false
+            said("CHAT_MSG_RAID_WARNING", "My warning", "Tester-Stormrage", "Player-1-Tester")
+            check("raid wheel: your own raid warning is read here when the game does not read your own lines", #spoken == count + 3 and last().text == "My warning")
+            done()
+            GetCVarBool, Enum.TtsBoolSetting = keptCVar, keptBool
+            C_TTSSettings.GetSetting, C_TTSSettings.GetChatTypeEnabled = nil, nil
+            said("CHAT_MSG_RAID_LEADER", "Heard again", "Sylvi", "Player-1-Sylvi")
+            check("raid wheel: with the game's own reading off, the leader's raid chat is read here again", #spoken == count + 4 and last().text == "Heard again")
+            done()
+            set.calls = keptCalls
+            W.Changed()
+            MACRO_LINES = {}
+        end
+
         said("CHAT_MSG_RAID_WARNING", "One", "Grimbar", "Player-1-Grimbar")
         said("CHAT_MSG_RAID_WARNING", "Two", "Grimbar", "Player-1-Grimbar")
         local before = #spoken
@@ -20945,6 +21014,7 @@ end)()
     W.Hide()
     TAC.group({})
     MACRO_LINES = {}
+    ACTION_KEY_DOWN = false
     check("raid wheel: nothing is left on the screen or waiting", not f:IsShown() and not s:IsShown() and not W.pending and not W.restore and inCombat == false)
     TAC.windowsDone()
 end)()
