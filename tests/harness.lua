@@ -24717,6 +24717,137 @@ end)()
         clearChat()
     end
 
+    -- 2a2. The guild's chat from while you were away: a guild is a club too,
+    -- and its guild chat is the club's Guild stream, whose history the game
+    -- hands out. A line that comes both as guild chat and from the stream is
+    -- kept once.
+    do
+        local nb = ns.strings.nb
+        local gc = DragonworldWhisperScroll.parent
+        local names = { "GetGuildClubId", "GetStreams", "FocusStream", "GetMessageRanges", "GetMessagesBefore", "GetMessageInfo",
+            "RequestMoreMessagesBefore", "IsBeginningOfStream", "SendMessage" }
+        local savedClub, savedApi = C_Club, {}
+        C_Club = C_Club or {}
+        for _, name in ipairs(names) do savedApi[name] = C_Club[name] end
+        local kept = gcDB().messages
+        local savedLines = {}
+        for index = #kept, 1, -1 do savedLines[index] = table.remove(kept, index) end
+        local now = time()
+        local function line(seconds, n, name, text)
+            return { messageId = { epoch = (now + seconds) * 1e6, position = n }, content = text,
+                author = { name = name, isSelf = false, classID = 8 }, destroyed = false, edited = false }
+        end
+        -- GUILD_HISTORY is a global: new fake state.
+        GUILD_HISTORY = { lines = { line(-7200, 1, "Borin Kuld", "Mens du var borte"), line(20, 2, "Altine Vale", "Hei igjen") },
+            have = 0, focused = {}, asked = {}, sent = {} }
+        local function first() return #GUILD_HISTORY.lines - GUILD_HISTORY.have + 1 end
+        C_Club.GetGuildClubId = function() return 7001 end
+        C_Club.GetStreams = function(clubId)
+            if clubId ~= 7001 then return {} end
+            return { { streamId = 4, name = "Officer", streamType = 2 }, { streamId = 3, name = "Guild", streamType = 1 } }
+        end
+        C_Club.FocusStream = function(clubId, streamId) GUILD_HISTORY.focused[#GUILD_HISTORY.focused + 1] = clubId .. ":" .. streamId; return true end
+        C_Club.GetMessageRanges = function(clubId, streamId)
+            assert(clubId == 7001 and streamId == 3, "the guild's Guild stream")
+            if GUILD_HISTORY.have == 0 then return {} end
+            return { { oldestMessageId = GUILD_HISTORY.lines[first()].messageId, newestMessageId = GUILD_HISTORY.lines[#GUILD_HISTORY.lines].messageId } }
+        end
+        C_Club.GetMessagesBefore = function()
+            local list = {}
+            for index = first(), #GUILD_HISTORY.lines do list[#list + 1] = GUILD_HISTORY.lines[index] end
+            return list
+        end
+        C_Club.GetMessageInfo = function(clubId, streamId, id)
+            for _, info in ipairs(GUILD_HISTORY.lines) do
+                if info.messageId.epoch == id.epoch and info.messageId.position == id.position then return info end
+            end
+        end
+        C_Club.RequestMoreMessagesBefore = function(clubId, streamId, id)
+            GUILD_HISTORY.asked[#GUILD_HISTORY.asked + 1] = id and "more" or "first"
+            return false
+        end
+        C_Club.IsBeginningOfStream = function() return GUILD_HISTORY.have >= #GUILD_HISTORY.lines end
+        C_Club.SendMessage = function(clubId, streamId, text) GUILD_HISTORY.sent[#GUILD_HISTORY.sent + 1] = text end
+        local function texts()
+            local out = {}
+            for _, m in ipairs(kept) do out[#out + 1] = m.from .. ": " .. m.text end
+            return table.concat(out, " | ")
+        end
+        local function shown()
+            local out = {}
+            for _, m in ipairs(gc.chat.messages or {}) do out[#out + 1] = m.text end
+            return out
+        end
+
+        community(false)
+        ns.OpenModule("ryddesekk")
+        ns.OpenModule("guildchat")
+        click(gc.views.chat)
+        check("guild history: in a guild the Chat view watches the guild's own Guild stream and asks for its history",
+            GUILD_HISTORY.focused[#GUILD_HISTORY.focused] == "7001:3" and GUILD_HISTORY.asked[1] == "first" and gc.views.log:IsShown(),
+            table.concat(GUILD_HISTORY.focused, ",") .. " / " .. table.concat(GUILD_HISTORY.asked, ","))
+        check("guild history: until anything has come, the view says that also what was written while you were offline shows up",
+            #kept == 0 and shown()[1] == nb.GC_EMPTY and nb.GC_EMPTY:find("logget av", 1, true) ~= nil, tostring(shown()[1]))
+
+        -- (Forever has first and last names and no realms: the same person can
+        -- come as "First Last" from the stream and "First-Last" as guild chat.)
+        -- A line comes as guild chat while you are online...
+        fire("CHAT_MSG_GUILD", "Hei igjen", "Altine-Vale")
+        check("guild history: a guild chat line is kept as before", #kept == 1 and kept[1].e == nil, texts())
+        -- ...then the history arrives: the older line, and the same line again.
+        GUILD_HISTORY.have = 2
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        local l = shown()
+        check("guild history: what was written while you were offline is shown before it, with its time, and the line that came both ways is kept once",
+            #kept == 2 and kept[1].text == "Mens du var borte" and kept[1].t == now - 7200 and kept[2].text == "Hei igjen"
+            and kept[2].e == (now + 20) * 1e6 and kept[2].heard == true and #l == 2
+            and l[1]:find("[" .. date("%H:%M", now - 7200) .. "]", 1, true) ~= nil and l[1]:find("Mens du var borte", 1, true) ~= nil, texts())
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: the same history again adds nothing", #kept == 2)
+
+        -- The other way round: the stream has the line first, then it comes as guild chat.
+        GUILD_HISTORY.lines[3] = line(60, 3, "Borin Kuld", "Nytt")
+        GUILD_HISTORY.have = 3
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[3].messageId)
+        fire("CHAT_MSG_GUILD", "Nytt", "Borin-Kuld")
+        check("guild history: a line from the stream that then comes as guild chat is kept once", #kept == 3 and #shown() == 3, texts())
+
+        -- Written twice: kept twice, also when the stream then has both.
+        fire("CHAT_MSG_GUILD", "lol", "Borin-Kuld")
+        fire("CHAT_MSG_GUILD", "lol", "Borin-Kuld")
+        GUILD_HISTORY.lines[4] = line(70, 4, "Borin Kuld", "lol")
+        GUILD_HISTORY.lines[5] = line(75, 5, "Borin Kuld", "lol")
+        GUILD_HISTORY.have = 5
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line written twice is kept twice, and the stream's two copies are matched with them",
+            #kept == 5 and kept[4].e ~= nil and kept[5].e ~= nil and kept[4].e ~= kept[5].e, texts())
+        -- The same text by someone else is another line.
+        fire("CHAT_MSG_GUILD", "lol", "Altine-Vale")
+        check("guild history: the same text by someone else is a line of its own", #kept == 6, texts())
+
+        -- Writing in a guild is still guild chat.
+        local sentToGuild = #guildChat
+        gc.chatInput:TypeText("Hei guild")
+        gc.chatInput.scripts.OnEnterPressed(gc.chatInput)
+        check("guild history: the field still sends as guild chat, not to the stream", #guildChat == sentToGuild + 1 and #GUILD_HISTORY.sent == 0)
+        gc.chatInput:SetText("")
+
+        -- In a community the guild's stream is left alone.
+        community(true)
+        local focused = #GUILD_HISTORY.focused
+        GUILD_HISTORY.lines[6] = line(90, 6, "Borin Kuld", "Fra guilden")
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[6].messageId)
+        check("guild history: on a character that represents a community, the guild's stream is not read", #kept == 6 and #GUILD_HISTORY.focused == focused, texts())
+        community(false)
+
+        ns.OpenModule("ryddesekk")
+        for index = #kept, 1, -1 do table.remove(kept, index) end
+        for index, message in ipairs(savedLines) do kept[index] = message end
+        for _, name in ipairs(names) do C_Club[name] = savedApi[name] end
+        C_Club = savedClub
+        clearChat()
+    end
+
     -- 2b. Chat & Log on a character without a guild or community: the whispers
     -- only, as in a community, with their windows, and nothing of a guild.
     do

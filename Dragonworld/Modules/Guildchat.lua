@@ -36,9 +36,11 @@
 -- the moment they arrive.
 --
 -- Chat and whispers are kept only on this PC (in SavedVariables), and are
--- never shared with anyone. Only what arrived while the addon was on is
--- included: the game gives addons no older chat (a community's chat is the
--- exception, see below).
+-- never shared with anyone. Whispers are kept from what arrived while the
+-- addon was on. Guild chat is too, and on top of that the game keeps the
+-- guild's chat on its side and hands out its history, as for a community
+-- (see "The guild's and the community's chat" below): so the Chat view also
+-- shows what was written while the player was offline.
 --
 -- The guild chat belongs to the guild (it is kept with that guild's data,
 -- Core.lua "Membership and places"). The whispers and their windows are the
@@ -77,8 +79,9 @@ local ROW_HEIGHT = 40
 -- module's own storage); db.whispers and db.popouts are the account's
 -- (DragonworldDB.chat), the same in every guild and community.
 --   db.messages = { { t = time (local clock), from = "Name-Realm", text }, ... }, oldest first
---       (a line of a community's chat also has e and p, the game's identity
---        for it, and own = true when you wrote it)
+--       (a line from the game's history of the chat also has e and p, the
+--        game's identity for it, and own = true when you wrote it; in a guild
+--        heard = true when it also came as guild chat, see MatchHeard)
 --   db.whispers[key] = {
 --       name   = the name as the game last gave it (used when you reply),
 --       bn     = the friend's BattleTag ("Name#1234") when the conversation is
@@ -382,13 +385,18 @@ local function AddMessage(message)
     end
 end
 
--- The community's chat -----------------------------------------------------------
+-- The guild's and the community's chat -------------------------------------------
 --
 -- A community (the game calls it a club) has chat of its own, in "streams".
 -- Every community has one General stream, and that is the one the Chat view
 -- shows, where a guild has its guild chat; the field at the bottom sends to it.
+-- A guild is a club too, and its guild chat is its Guild stream: that is how
+-- the game's own Guild & Communities window shows guild chat from while the
+-- player was offline. In a guild the Chat view reads the history of that
+-- stream; the field still sends as guild chat (CHAT_MSG_GUILD), and a line
+-- that comes both ways is kept once (MatchHeard).
 --
--- Unlike guild chat, the game keeps a community's chat and hands out its
+-- The game keeps this chat and hands out its
 -- history (C_Club.GetMessagesBefore; more is asked for with
 -- RequestMoreMessagesBefore and arrives with CLUB_MESSAGE_HISTORY_RECEIVED).
 -- New lines arrive with CLUB_MESSAGE_ADDED, but only for a stream that is
@@ -405,7 +413,7 @@ end
 local CLUB_HISTORY = 100   -- lines asked for at a time
 local CLUB_ASK_PAUSE = 10  -- seconds between two requests for history
 local CLUB_ASK_MAX = 3     -- requests for older history per session
--- club, stream: the General stream, once found. watched: the game was asked
+-- club, stream: the stream, once found. watched: the game was asked
 -- to send its new lines. asked, asks: when history was last asked for, and
 -- how many times.
 local clubChat = {}
@@ -414,13 +422,30 @@ local function PlainNumber(value)
     return type(value) == "number" and not DW.IsSecret(value)
 end
 
--- The community this character represents and its General stream, or nothing
--- (not a community, or the game has not loaded its streams yet).
-local function GeneralStream()
-    if not (DW.IsCommunity() and C_Club and C_Club.GetStreams) then
+-- The club whose chat the Chat view shows, and the kind of stream that is its
+-- chat: the community's General stream, or the guild's own Guild stream. Nothing
+-- outside both, or when the game does not give the guild's ID.
+local function ChatClub()
+    local types = Enum and Enum.ClubStreamType
+    if DW.IsCommunity() then
+        return DW.CommunityId(), types and types.General or 0
+    end
+    if InGuild() and C_Club and C_Club.GetGuildClubId then
+        local ok, id = pcall(C_Club.GetGuildClubId)
+        if ok and id ~= nil and not DW.IsSecret(id) and id ~= 0 and id ~= "" then
+            return id, types and types.Guild or 1
+        end
+    end
+    return nil
+end
+
+-- The club and the stream that is its chat (see ChatClub), or nothing (not in a
+-- guild or community, or the game has not loaded its streams yet).
+local function ChatStream()
+    if not (C_Club and C_Club.GetStreams) then
         return nil
     end
-    local clubId = DW.CommunityId()
+    local clubId, general = ChatClub()
     if clubId == nil then
         return nil
     end
@@ -431,7 +456,6 @@ local function GeneralStream()
     if not ok or type(streams) ~= "table" or DW.IsSecret(streams) then
         return nil
     end
-    local general = Enum and Enum.ClubStreamType and Enum.ClubStreamType.General or 0
     for _, stream in ipairs(streams) do
         if type(stream) == "table" and not DW.IsSecret(stream) then
             local kind, id = stream.streamType, stream.streamId
@@ -448,7 +472,7 @@ end
 -- (Blizzard's own window stops the watch when it is closed on that stream).
 -- Returns the community and the stream.
 local function WatchClubChat(again)
-    local clubId, streamId = GeneralStream()
+    local clubId, streamId = ChatStream()
     if clubId and C_Club.FocusStream and (again or not clubChat.watched) then
         clubChat.watched = true
         pcall(C_Club.FocusStream, clubId, streamId)
@@ -456,9 +480,9 @@ local function WatchClubChat(again)
     return clubId, streamId
 end
 
--- Is this the community's General stream?
+-- Is this the stream the Chat view shows?
 local function IsClubChat(clubId, streamId)
-    local mine, stream = GeneralStream()
+    local mine, stream = ChatStream()
     return mine ~= nil and clubId ~= nil and streamId ~= nil and not DW.IsSecret(clubId) and not DW.IsSecret(streamId)
         and tostring(clubId) == tostring(mine) and tostring(streamId) == tostring(stream)
 end
@@ -498,6 +522,35 @@ local function LineKey(line)
     return ("%.0f:%.0f"):format(line.e, line.p)
 end
 
+-- In a guild a line can come twice: as guild chat (CHAT_MSG_GUILD), and from
+-- the guild's stream. The two have no identity in common, so the same writer
+-- with the same text a short while apart is taken to be the same line (the
+-- PC's clock and the game's may differ a little). Each line is matched once,
+-- so a line written twice is kept twice. withId: look for a line from the
+-- stream that has not come as guild chat yet; otherwise for a line that came
+-- as guild chat only. Returns the line kept, or nothing.
+local MATCH_SECONDS = 180
+
+local function MatchHeard(line, withId)
+    if not (InGuild() and DW.SameCharacter and line.text and line.from) then
+        return nil
+    end
+    for index = #db.messages, 1, -1 do
+        local old = db.messages[index]
+        local fits
+        if withId then
+            fits = old.e ~= nil and not old.heard
+        else
+            fits = old.e == nil
+        end
+        if fits and old.text == line.text and math.abs((old.t or 0) - (line.t or 0)) <= MATCH_SECONDS
+            and DW.SameCharacter(old.from, line.from) then
+            return old
+        end
+    end
+    return nil
+end
+
 -- Takes lines the game has into what is kept: a new one is added, an edited
 -- one gets its new text, a deleted one goes. True if anything changed.
 local function TakeClubLines(infos)
@@ -519,8 +572,15 @@ local function TakeClubLines(infos)
                 old.text, changed = line.text, true
             end
         elseif line then
-            known[LineKey(line)] = line
-            db.messages[#db.messages + 1] = line
+            local twin = MatchHeard(line, false)
+            if twin then
+                -- Came as guild chat already: it gets the game's identity and time.
+                twin.e, twin.p, twin.t, twin.own, twin.heard = line.e, line.p, line.t, line.own, true
+                known[LineKey(line)] = twin
+            else
+                known[LineKey(line)] = line
+                db.messages[#db.messages + 1] = line
+            end
             changed = true
         end
     end
@@ -559,7 +619,7 @@ end
 -- Reads what the game has of the stream's history into what is kept, and
 -- asks for (more) history when it has little. True if anything changed.
 local function ReadClubChat()
-    local clubId, streamId = GeneralStream()
+    local clubId, streamId = ChatStream()
     if not clubId or not (C_Club.GetMessageRanges and C_Club.GetMessagesBefore) then
         return false
     end
@@ -598,7 +658,7 @@ local function ReadClubChat()
     return messages ~= nil and TakeClubLines(messages)
 end
 
--- What is kept of the community's chat changed: what is on the screen follows.
+-- What is kept of the chat changed: what is on the screen follows.
 local function ClubChatChanged()
     if DW.QueueAlertRefresh then
         DW.QueueAlertRefresh()
@@ -608,14 +668,15 @@ local function ClubChatChanged()
     end
 end
 
--- One of the game's events about a community's chat.
+-- One of the game's events about a club's chat.
 local function OnClubEvent(event, clubId, streamId, messageId)
-    if not DW.IsCommunity() then
+    if not (DW.IsCommunity() or InGuild()) then
         return
     end
     if event == "CLUB_STREAMS_LOADED" then
-        -- The streams were not there yet when the community became known.
-        if not DW.IsSecret(clubId) and tostring(clubId) == tostring(DW.CommunityId()) and WatchClubChat()
+        -- The streams were not there yet when the guild or community became known.
+        local mine = ChatClub()
+        if mine ~= nil and not DW.IsSecret(clubId) and tostring(clubId) == tostring(mine) and WatchClubChat()
             and panel and panel:IsVisible() and View() == "chat" and ReadClubChat() then
             ClubChatChanged()
         end
@@ -625,7 +686,8 @@ local function OnClubEvent(event, clubId, streamId, messageId)
         local ok, info = pcall(C_Club.GetMessageInfo, clubId, streamId, messageId)
         if ok and TakeClubLines({ info }) then
             ClubChatChanged()
-            local line = event == "CLUB_MESSAGE_ADDED" and ClubLine(info)
+            -- (In a guild the line is read aloud when it comes as guild chat.)
+            local line = event == "CLUB_MESSAGE_ADDED" and DW.IsCommunity() and ClubLine(info)
             if line and not line.gone and not line.own then
                 Narrate("chat", line.from, Plain(info.author.guid), line.text)
             end
@@ -1356,11 +1418,9 @@ local function RefreshPanel()
     end
     if current == "chat" then
         RefreshMotd()
-        if DW.IsCommunity() then
-            -- The community's chat as the game has it now.
-            WatchClubChat(true)
-            ReadClubChat()
-        end
+        -- The guild's or the community's chat as the game has it now.
+        WatchClubChat(true)
+        ReadClubChat()
         ShowMessages()
     elseif current == "whisper" then
         RefreshWhispers()
@@ -1719,7 +1779,13 @@ frame:SetScript("OnEvent", function(self, event, ...)
     local text, name = Plain((...)), Plain((select(2, ...)))
     if event == "CHAT_MSG_GUILD" then
         if text and name and not community then
-            AddMessage({ t = time(), at = DW.AlertNow and DW.AlertNow() or time(), from = name, text = text })
+            local message = { t = time(), at = DW.AlertNow and DW.AlertNow() or time(), from = name, text = text }
+            local twin = MatchHeard(message, true)
+            if twin then
+                twin.heard = true -- the game's stream had it first: it is kept already
+            else
+                AddMessage(message)
+            end
             if not DW.IsMe(name) then
                 Narrate("chat", name, Plain((select(12, ...))), text) -- the 12th value is the writer's GUID
             end
@@ -1781,7 +1847,7 @@ DW.OnMembershipChanged(function(member)
     RefreshPanel()
     if member then
         RestoreOnce()
-        WatchClubChat() -- in a community: its chat, from now on
+        WatchClubChat() -- the guild's or the community's chat, from now on
         -- OnEvent ignores PLAYER_ENTERING_WORLD and GUILD_MOTD until the guild
         -- name is known, so read the message of the day for Home here too.
         if C_Timer and C_Timer.After then
@@ -1813,13 +1879,13 @@ DW.AddDebug("guildchat", function(add)
     add("meldinger lagret: " .. #db.messages .. " | samtaler: " .. conversations .. " | uleste: " .. UnreadTotal()
         .. " | logg-funksjoner: " .. DW.DebugText(GetGuildEventInfo ~= nil and GetNumGuildEvents ~= nil and QueryGuildEventLog ~= nil)
         .. " | i loggen nå: " .. DW.DebugText(GetNumGuildEvents and GetNumGuildEvents()))
-    local clubId, streamId = GeneralStream()
+    local clubId, streamId = ChatStream()
     local watched
     if clubId and C_Club.IsSubscribedToStream then
         local ok, result = pcall(C_Club.IsSubscribedToStream, clubId, streamId)
         watched = ok and result
     end
-    add("community-chat: stream " .. DW.DebugText(streamId) .. " | følges: " .. DW.DebugText(watched)
+    add("klubb-chat (guild/community): stream " .. DW.DebugText(streamId) .. " | følges: " .. DW.DebugText(watched)
         .. " | C_Club.SendMessage: " .. DW.DebugText(C_Club ~= nil and C_Club.SendMessage ~= nil)
         .. " | spurt om historikk: " .. tostring(clubChat.asks or 0))
 end)
