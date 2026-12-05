@@ -24726,6 +24726,219 @@ end)()
         clearChat()
     end
 
+    -- 2a2. The guild's chat from while you were away: a guild is a club too,
+    -- and its guild chat is the club's Guild stream, whose history the game
+    -- hands out. A line that comes both as guild chat and from the stream is
+    -- kept once.
+    do
+        local nb = ns.strings.nb
+        local gc = DragonworldWhisperScroll.parent
+        local names = { "GetGuildClubId", "GetStreams", "FocusStream", "GetMessageRanges", "GetMessagesBefore", "GetMessageInfo",
+            "RequestMoreMessagesBefore", "IsBeginningOfStream", "SendMessage" }
+        local savedClub, savedApi = C_Club, {}
+        C_Club = C_Club or {}
+        for _, name in ipairs(names) do savedApi[name] = C_Club[name] end
+        local kept = gcDB().messages
+        local savedLines = {}
+        for index = #kept, 1, -1 do savedLines[index] = table.remove(kept, index) end
+        local now = time()
+        local function line(seconds, n, name, text)
+            return { messageId = { epoch = (now + seconds) * 1e6, position = n }, content = text,
+                author = { name = name, isSelf = false, classID = 8 }, destroyed = false, edited = false }
+        end
+        -- GUILD_HISTORY is a global: new fake state.
+        GUILD_HISTORY = { lines = { line(-7200, 1, "Borin Kuld", "Mens du var borte"), line(20, 2, "Altine Vale", "Hei igjen") },
+            have = 0, focused = {}, asked = {}, sent = {} }
+        local function first() return #GUILD_HISTORY.lines - GUILD_HISTORY.have + 1 end
+        C_Club.GetGuildClubId = function() return 7001 end
+        C_Club.GetStreams = function(clubId)
+            if clubId ~= 7001 then return {} end
+            return { { streamId = 4, name = "Officer", streamType = 2 }, { streamId = 3, name = "Guild", streamType = 1 } }
+        end
+        C_Club.FocusStream = function(clubId, streamId) GUILD_HISTORY.focused[#GUILD_HISTORY.focused + 1] = clubId .. ":" .. streamId; return true end
+        C_Club.GetMessageRanges = function(clubId, streamId)
+            assert(clubId == 7001 and streamId == 3, "the guild's Guild stream")
+            if GUILD_HISTORY.have == 0 then return {} end
+            return { { oldestMessageId = GUILD_HISTORY.lines[first()].messageId, newestMessageId = GUILD_HISTORY.lines[#GUILD_HISTORY.lines].messageId } }
+        end
+        C_Club.GetMessagesBefore = function()
+            local list = {}
+            for index = first(), #GUILD_HISTORY.lines do list[#list + 1] = GUILD_HISTORY.lines[index] end
+            return list
+        end
+        C_Club.GetMessageInfo = function(clubId, streamId, id)
+            for _, info in ipairs(GUILD_HISTORY.lines) do
+                if info.messageId.epoch == id.epoch and info.messageId.position == id.position then return info end
+            end
+        end
+        C_Club.RequestMoreMessagesBefore = function(clubId, streamId, id)
+            GUILD_HISTORY.asked[#GUILD_HISTORY.asked + 1] = id and "more" or "first"
+            return false
+        end
+        C_Club.IsBeginningOfStream = function() return GUILD_HISTORY.have >= #GUILD_HISTORY.lines end
+        C_Club.SendMessage = function(clubId, streamId, text) GUILD_HISTORY.sent[#GUILD_HISTORY.sent + 1] = text end
+        local function texts()
+            local out = {}
+            for _, m in ipairs(kept) do out[#out + 1] = m.from .. ": " .. m.text end
+            return table.concat(out, " | ")
+        end
+        local function shown()
+            local out = {}
+            for _, m in ipairs(gc.chat.messages or {}) do out[#out + 1] = m.text end
+            return out
+        end
+
+        community(false)
+        ns.OpenModule("ryddesekk")
+        ns.OpenModule("guildchat")
+        click(gc.views.chat)
+        check("guild history: in a guild the Chat view watches the guild's own Guild stream and asks for its history",
+            GUILD_HISTORY.focused[#GUILD_HISTORY.focused] == "7001:3" and GUILD_HISTORY.asked[1] == "first" and gc.views.log:IsShown(),
+            table.concat(GUILD_HISTORY.focused, ",") .. " / " .. table.concat(GUILD_HISTORY.asked, ","))
+        check("guild history: until anything has come, the view says that also what was written while you were offline shows up",
+            #kept == 0 and shown()[1] == nb.GC_EMPTY and nb.GC_EMPTY:find("logget av", 1, true) ~= nil, tostring(shown()[1]))
+
+        -- (Forever has first and last names and no realms: the same person can
+        -- come as "First Last" from the stream and "First-Last" as guild chat.)
+        -- A line comes as guild chat while you are online...
+        fire("CHAT_MSG_GUILD", "Hei igjen", "Altine-Vale")
+        check("guild history: a guild chat line is kept as before", #kept == 1 and kept[1].e == nil, texts())
+        -- ...then the history arrives: the older line, and the same line again.
+        GUILD_HISTORY.have = 2
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        local l = shown()
+        check("guild history: what was written while you were offline is shown before it, with its time, and the line that came both ways is kept once",
+            #kept == 2 and kept[1].text == "Mens du var borte" and kept[1].t == now - 7200 and kept[2].text == "Hei igjen"
+            and kept[2].e == (now + 20) * 1e6 and kept[2].heard == true and #l == 2
+            and l[1]:find("[" .. date("%H:%M", now - 7200) .. "]", 1, true) ~= nil and l[1]:find("Mens du var borte", 1, true) ~= nil, texts())
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: the same history again adds nothing", #kept == 2)
+
+        -- The other way round: the stream has the line first, then it comes as guild chat.
+        GUILD_HISTORY.lines[3] = line(60, 3, "Borin Kuld", "Nytt")
+        GUILD_HISTORY.have = 3
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[3].messageId)
+        fire("CHAT_MSG_GUILD", "Nytt", "Borin-Kuld")
+        check("guild history: a line from the stream that then comes as guild chat is kept once", #kept == 3 and #shown() == 3, texts())
+
+        -- Written twice: kept twice, also when the stream then has both.
+        fire("CHAT_MSG_GUILD", "lol", "Borin-Kuld")
+        fire("CHAT_MSG_GUILD", "lol", "Borin-Kuld")
+        GUILD_HISTORY.lines[4] = line(70, 4, "Borin Kuld", "lol")
+        GUILD_HISTORY.lines[5] = line(75, 5, "Borin Kuld", "lol")
+        GUILD_HISTORY.have = 5
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line written twice is kept twice, and the stream's two copies are matched with them",
+            #kept == 5 and kept[4].e ~= nil and kept[5].e ~= nil and kept[4].e ~= kept[5].e, texts())
+        -- The same text by someone else is another line.
+        fire("CHAT_MSG_GUILD", "lol", "Altine-Vale")
+        check("guild history: the same text by someone else is a line of its own", #kept == 6, texts())
+
+        -- As seen in the game: guild chat gives the name with something after a
+        -- "-" that is not this realm, the stream without it; and the text with a
+        -- space at the end.
+        fire("CHAT_MSG_GUILD", "send it ", "Echoes Vin-Forever")
+        GUILD_HISTORY.lines[6] = line(100, 6, "Echoes Vin", "send it")
+        GUILD_HISTORY.have = 6
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[6].messageId)
+        check("guild history: the same line is kept once also when the two ways write the name differently", #kept == 7, texts())
+        -- Lines kept twice before this was in place are made one, the guild chat copy going.
+        kept[#kept + 1] = { t = now + 110, at = now + 110, from = "Echoes Vin-Forever", text = "mailing it" }
+        GUILD_HISTORY.lines[7] = line(110, 7, "Echoes Vin", "mailing it")
+        kept[#kept + 1] = { e = GUILD_HISTORY.lines[7].messageId.epoch, p = 7, t = now + 110, at = now + 110, from = "Echoes Vin", text = "mailing it" }
+        GUILD_HISTORY.have = 7
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line kept twice already is made one", #kept == 8 and kept[8].e ~= nil and kept[8].heard == true and kept[7].e ~= nil, texts())
+
+        -- The game writes large numbers to SavedVariables with fewer digits:
+        -- after a /reload the kept identities differ a little from the game's.
+        for _, kept1 in ipairs(kept) do
+            if kept1.e then kept1.e, kept1.k = kept1.e + 3, nil end
+        end
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: after a /reload the history the game gives again is not kept a second time", #kept == 8, texts())
+        -- Lines already kept twice that way are made one.
+        local copy = {}
+        for key, value in pairs(kept[3]) do copy[key] = value end
+        copy.e, copy.k = copy.e + 4, nil
+        table.insert(kept, 4, copy)
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line of the stream kept twice already is made one", #kept == 8, texts())
+
+        -- The game may give a line one identity when it comes (CLUB_MESSAGE_ADDED)
+        -- and another in its history: it is kept once.
+        local added = line(130, 9, "Bun Moonwater", "<3")
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = added
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, added.messageId)
+        local count = #kept
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines] = line(131, 10, "Bun Moonwater", "<3")
+        GUILD_HISTORY.have = #GUILD_HISTORY.lines
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line the game gave under two identities is kept once", #kept == count and kept[#kept].p == 10, texts())
+        -- Kept twice already that way: the copy the history does not have goes.
+        local stale = {}
+        for key, value in pairs(kept[#kept]) do stale[key] = value end
+        stale.e, stale.p, stale.k = stale.e - 2e6, 11, nil
+        table.insert(kept, #kept, stale)
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line kept twice under two identities is made one, the history's staying",
+            #kept == count and kept[#kept].p == 10, texts())
+
+        -- As in the game: the stream gives the text as a protected code, which
+        -- can't be compared; guild chat gives the words, a few seconds apart.
+        count = #kept
+        fire("CHAT_MSG_GUILD", "first of two", "Psychc Psyching")
+        CLOCK_SHIFT = CLOCK_SHIFT + 5
+        fire("CHAT_MSG_GUILD", "second of two", "Psychc Psyching")
+        CLOCK_SHIFT = CLOCK_SHIFT - 5
+        local p1 = line(2, 30, "Psychc Psyching", "|Kw84|k")
+        p1.messageId.epoch = (time() + 2) * 1e6
+        local p2 = line(7, 31, "Psychc Psyching", "|Kw85|k")
+        p2.messageId.epoch = (time() + 7) * 1e6
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = p1
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = p2
+        GUILD_HISTORY.have = #GUILD_HISTORY.lines
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        local words = {}
+        for _, m in ipairs(kept) do if m.from == "Psychc Psyching" then words[#words + 1] = m.text .. "/" .. tostring(m.p) end end
+        check("guild history: a line whose text the stream gives as a protected code is kept once, with the words guild chat gave, in order",
+            #kept == count + 2 and table.concat(words, ",") == "first of two/30,second of two/31", table.concat(words, ",") .. " / " .. texts())
+        -- Kept twice already that way: made one, with the words.
+        kept[#kept + 1] = { t = time() + 300, at = time() + 300, from = "Aerock Ii", text = "and a ritch twin brother helps :D" }
+        local p3 = line(302, 32, "Aerock Ii", "|Kw86|k")
+        p3.messageId.epoch = (time() + 302) * 1e6
+        kept[#kept + 1] = { e = p3.messageId.epoch, p = 32, t = time() + 302, at = time() + 302, from = "Aerock Ii", text = "|Kw86|k" }
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = p3
+        GUILD_HISTORY.have = #GUILD_HISTORY.lines
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line kept twice with a protected code is made one, and the words stay",
+            #kept == count + 3 and kept[#kept].text == "and a ritch twin brother helps :D" and kept[#kept].e ~= nil, texts())
+        count = #kept
+
+        -- Writing in a guild is still guild chat.
+        local sentToGuild = #guildChat
+        gc.chatInput:TypeText("Hei guild")
+        gc.chatInput.scripts.OnEnterPressed(gc.chatInput)
+        check("guild history: the field still sends as guild chat, not to the stream", #guildChat == sentToGuild + 1 and #GUILD_HISTORY.sent == 0)
+        gc.chatInput:SetText("")
+
+        -- In a community the guild's stream is left alone.
+        community(true)
+        local focused = #GUILD_HISTORY.focused
+        local before = #kept
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = line(200, 20, "Borin Kuld", "Fra guilden")
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[#GUILD_HISTORY.lines].messageId)
+        check("guild history: on a character that represents a community, the guild's stream is not read", #kept == before and #GUILD_HISTORY.focused == focused, texts())
+        community(false)
+
+        ns.OpenModule("ryddesekk")
+        for index = #kept, 1, -1 do table.remove(kept, index) end
+        for index, message in ipairs(savedLines) do kept[index] = message end
+        for _, name in ipairs(names) do C_Club[name] = savedApi[name] end
+        C_Club = savedClub
+        clearChat()
+    end
+
     -- 2b. Chat & Log on a character without a guild or community: the whispers
     -- only, as in a community, with their windows, and nothing of a guild.
     do
