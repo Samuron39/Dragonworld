@@ -57,7 +57,7 @@
 -- work while the wheel is on the screen, folded too (the buttons' attribute
 -- "onscreen", W.KeysOn), also in a fight.
 --
--- The Raid wheel tab in the main window, under Tactics (not secure, so it
+-- The Raid wheel tab in the main window, under Dungeons beside Tactics (not secure, so it
 -- opens and closes at any time; the gear on the wheel opens it too), is where
 -- a set is written: which fight it is for, the eight callouts and where each
 -- goes, and the speech: one of the ready ones in Locales.lua (TAC_SPEECH_n)
@@ -1685,7 +1685,7 @@ end
 -- The Raid wheel tab ------------------------------------------------------------------------
 --
 -- Where a set is written: a tab of its own in the main window, which lies
--- under Tactics (its chip shows under that tab's while one of the two is
+-- under Dungeons (its chip shows under that tab's while one of the two is
 -- open, as Guild Bank's does under Bank; MainWindow.lua). The gear on the
 -- wheel's bar opens it too. It is the pane every tab has, 612 x 434. From
 -- the top: what the wheel does (y 8); the fight, with Delete on the right
@@ -2539,7 +2539,7 @@ T.module.OnSlash = function(self, rest)
     end
 end
 
--- The Raid wheel tab, under Tactics in the menu. Its saved data is Tactics'
+-- The Raid wheel tab, under Dungeons in the menu, beside Tactics. Its saved data is Tactics'
 -- (DragonworldDB.modules.tactics.wheel), for the account like the plans.
 W.module = DW.RegisterModule({
     id = W.MODULE_ID,
@@ -2547,7 +2547,7 @@ W.module = DW.RegisterModule({
     notesKey = "TAC_WHEEL_HINT",
     icon = W.ICON,
     personal = true, -- as Tactics: the callouts go to the group, not the guild
-    under = T.module.id, -- in the menu its chip lies under that tab's (MainWindow.lua)
+    under = "dungeons", -- in the menu its chip lies under that tab's, beside Tactics (MainWindow.lua)
 
     CreatePanel = function(self, parent)
         return S.Create(parent)

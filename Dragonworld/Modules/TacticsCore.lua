@@ -2337,6 +2337,7 @@ T.module = DW.RegisterModule({
     notesKey = "TAC_NOTES",
     icon = "Interface\\Icons\\INV_Misc_Map_01",
     personal = true, -- the messages go to the group, not the guild
+    under = "dungeons", -- in the menu its chip lies under that tab's, with the Raid wheel (MainWindow.lua)
 
     OnLoad = function(self, db)
         saved = db

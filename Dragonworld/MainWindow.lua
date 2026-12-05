@@ -369,7 +369,7 @@ local FOLDER_INDENT = 14
 local folderChip -- made with the window
 
 -- A tab may also lie under another tab (the module's "under": Materials lies
--- under Professions, Guild Bank under Bank). Its chip is shown only while that tab or the tab
+-- under Professions, Guild Bank under Bank, Tactics and the Raid wheel under Dungeons). Its chip is shown only while that tab or the tab
 -- itself is open, right below it and a little to the right, so the menu is
 -- one chip shorter the rest of the time; until then that tab's chip has a
 -- small "+", and while its tabs show a "-", like the folder. A second click
