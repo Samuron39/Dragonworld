@@ -1,0 +1,21 @@
+<Bindings>
+    <!--
+        Dragonworld: key bindings. The game reads this file by itself (it is
+        not in the .toc), and shows these in its Keybindings, in a section of
+        their own.
+
+        The raid wheel (Modules/TacticsWheel.lua): a key for each of its eight
+        callouts and for its speech, which does what a click on it does. The
+        names the game shows for them are set in TacticsWheel.lua
+        (W.NameKeys), and the commands must stay as W.KeyCommand makes them.
+    -->
+    <Binding name="CLICK DragonworldRaidWheelWedges:w1" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelWedges:w2" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelWedges:w3" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelWedges:w4" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelWedges:w5" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelWedges:w6" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelWedges:w7" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelWedges:w8" category="Dragonworks"></Binding>
+    <Binding name="CLICK DragonworldRaidWheelSpeech:LeftButton" category="Dragonworks"></Binding>
+</Bindings>

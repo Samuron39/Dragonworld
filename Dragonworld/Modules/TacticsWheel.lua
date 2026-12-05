@@ -47,7 +47,18 @@
 -- fight too. It begins again after its last line, after a fight, and after
 -- W.SPEECH_IDLE seconds without a click.
 --
--- The setup window (not secure, so it opens and closes at any time) is where
+-- Keys: Bindings.xml (which the game reads by itself, without the .toc) puts
+-- the eight wedges and the speech in the game's Keybindings, in a section
+-- "Dragonworks", with the names W.NameKeys gives them. A key is a click on
+-- the button from the game, on its way down and up; the buttons hear only the
+-- one up, as with the mouse. The disc's key comes by another name than the
+-- mouse's ("w1" to "w8", W.KeyCommand), which W.PIE_SNIPPET takes as that
+-- wedge without asking where the mouse is; the speech's is a left click. They
+-- work while the wheel is on the screen, folded too (the buttons' attribute
+-- "onscreen", W.KeysOn), also in a fight.
+--
+-- The Raid wheel tab in the main window, under Tactics (not secure, so it
+-- opens and closes at any time; the gear on the wheel opens it too), is where
 -- a set is written: which fight it is for, the eight callouts and where each
 -- goes, and the speech: one of the ready ones in Locales.lua (TAC_SPEECH_n)
 -- with the boss and the guild filled in, or lines of your own. At its bottom
@@ -67,13 +78,13 @@
 --   scale   = the wheel's size, one of W.SCALES (1 = as drawn)
 --   read    = true when the leader's lines, and the player's own from the wheel, are read aloud (see "Reading the leader aloud")
 --   voice   = the voice they are read with ("ML", ... as on the RP page), "" for the leader's own
---   pos, setup = { point, relativePoint, x, y }: where the wheel and the setup window were moved to
---                (x and y as on the screen at the size 1, whatever the wheel's size)
+--   pos     = { point, relativePoint, x, y }: where the wheel was moved to
+--             (x and y as on the screen at the size 1, whatever the wheel's size)
 --
 -- What other files may call:
---   T.OpenWheel(plan)  shows the wheel and the setup window on the set for the
---                      plan's fight (made with examples when it is new); with no
---                      plan, on the set the wheel has
+--   T.OpenWheel(plan)  opens the Raid wheel tab and shows the wheel, on the set
+--                      for the plan's fight (made with examples when it is new);
+--                      with no plan, on the set the wheel has
 --   T.ToggleWheel()    shows or hides the wheel ("/dw tactics wheel")
 --
 -- All text is in Locales.lua (the names that start with TAC_WHEEL_ and TAC_SPEECH_).
@@ -88,11 +99,11 @@ local floor, min = math.floor, math.min
 -- The functions, and what they remember, are kept in two tables (the game's
 -- Lua lets a function reach for at most 60 names outside itself).
 local W = {} -- the sets, and the wheel on the screen
-local S = {} -- the setup window
+local S = {} -- the Raid wheel tab, where a set is written
 T.Wheel = W
 
 W.NAME = "DragonworldRaidWheel"
-S.NAME = "DragonworldRaidWheelSetup"
+S.NAME = "DragonworldRaidWheelTab"
 
 W.SLOTS = 8        -- callouts on the wheel
 W.MAX_CALL = 90    -- letters in a callout
@@ -170,34 +181,41 @@ end
 
 -- Turns a click on the disc into one for the wedge under the mouse ("w1" to
 -- "w8"), or stops it when the mouse is on no wedge or one without a callout.
--- "clicked" tells the addon's PostClick which wedge it was (0: none). The
--- same sums as W.SlotAt: x and y from 0 to 1 across the disc, from its bottom
--- left; "inner" and "outer" are where the wedges start and end, as a part of
--- its width; 0.4142 is tan(22.5 degrees), where one wedge meets the next.
+-- A key for a wedge comes as that wedge's name already, and counts while the
+-- wheel is on the screen ("onscreen"; "slot-w1" to "slot-w8" are the wedges'
+-- numbers). Any other button does nothing. "clicked" tells the addon's
+-- PostClick which wedge it was (0: none). The same sums as W.SlotAt: x and y
+-- from 0 to 1 across the disc, from its bottom left; "inner" and "outer" are
+-- where the wedges start and end, as a part of its width; 0.4142 is
+-- tan(22.5 degrees), where one wedge meets the next.
 W.PIE_SNIPPET = [[
 self:SetAttribute("clicked", 0)
-local x, y = self:GetMousePosition()
-if not x then
-    return false
-end
-x, y = x - 0.5, y - 0.5
-local r = x * x + y * y
-local inner, outer = self:GetAttribute("inner"), self:GetAttribute("outer")
-if r < inner * inner or r > outer * outer then
-    return false
-end
-local ax, ay = abs(x), abs(y)
 local slot
-if ax <= ay * 0.4142 then
-    slot = y > 0 and 1 or 5
-elseif ay <= ax * 0.4142 then
-    slot = x > 0 and 3 or 7
-elseif x > 0 then
-    slot = y > 0 and 2 or 4
-else
-    slot = y > 0 and 8 or 6
+if button == "LeftButton" then
+    local x, y = self:GetMousePosition()
+    if not x then
+        return false
+    end
+    x, y = x - 0.5, y - 0.5
+    local r = x * x + y * y
+    local inner, outer = self:GetAttribute("inner"), self:GetAttribute("outer")
+    if r < inner * inner or r > outer * outer then
+        return false
+    end
+    local ax, ay = abs(x), abs(y)
+    if ax <= ay * 0.4142 then
+        slot = y > 0 and 1 or 5
+    elseif ay <= ax * 0.4142 then
+        slot = x > 0 and 3 or 7
+    elseif x > 0 then
+        slot = y > 0 and 2 or 4
+    else
+        slot = y > 0 and 8 or 6
+    end
+elseif button and self:GetAttribute("onscreen") then
+    slot = self:GetAttribute("slot-" .. button)
 end
-if not self:GetAttribute("*macrotext-w" .. slot) then
+if not slot or not self:GetAttribute("*macrotext-w" .. slot) then
     return false
 end
 self:SetAttribute("clicked", slot)
@@ -208,10 +226,12 @@ return "w" .. slot
 -- puts the next line in the button's macro. It runs in the game's secure
 -- environment (also in a fight), on the button's own attributes: "steps" =
 -- how many lines, "line1", "line2", ... = the macro for each, "step" = the
--- one the next click sends. False stops a click when there is nothing to send.
+-- one the next click sends. False stops a click when there is nothing to send,
+-- and a key's while the wheel is not on the screen ("onscreen": the mouse
+-- can only click it there).
 W.STEP_SNIPPET = [[
 local steps = self:GetAttribute("steps") or 0
-if steps < 1 then
+if steps < 1 or not self:GetAttribute("onscreen") then
     return false
 end
 local step = self:GetAttribute("step") or 1
@@ -489,6 +509,7 @@ function W.DB()
         wheel.scale = W.CleanScale(wheel.scale)
         wheel.read = not DW.IsSecret(wheel.read) and wheel.read == true
         wheel.voice = W.CleanVoice(wheel.voice)
+        wheel.setup = nil -- where the setup window was dragged to, before it became the Raid wheel tab
     end
     return wheel
 end
@@ -833,6 +854,78 @@ function W.MouseSpot(frame)
     return x / width, y / height
 end
 
+-- Keys --------------------------------------------------------------------------
+
+-- The game's command for the key of a wedge (slot), or of the speech (nil):
+-- what Bindings.xml lists.
+function W.KeyCommand(slot)
+    if slot then
+        return "CLICK " .. W.NAME .. "Wedges:w" .. slot
+    end
+    return "CLICK " .. W.NAME .. "Speech:LeftButton"
+end
+
+-- The keys' names in the game's Keybindings, in the chosen language: the
+-- globals "BINDING_NAME_" .. command, which the game reads when it shows them.
+function W.NameKeys()
+    for slot = 1, W.SLOTS do
+        _G["BINDING_NAME_" .. W.KeyCommand(slot)] = L.TAC_WHEEL_KEY_CALL:format(slot, L["TAC_WHEEL_AT_" .. slot])
+    end
+    _G["BINDING_NAME_" .. W.KeyCommand(nil)] = L.TAC_WHEEL_KEY_SPEECH
+end
+
+-- The key set for a wedge (slot) or the speech (nil), as the game writes it
+-- ("Shift-F1"), or nil when there is none.
+function W.KeyText(slot)
+    if type(GetBindingKey) ~= "function" then
+        return nil
+    end
+    local ok, key = pcall(GetBindingKey, W.KeyCommand(slot))
+    if not ok or type(key) ~= "string" or key == "" then
+        return nil
+    end
+    if type(GetBindingText) == "function" then
+        local named, text = pcall(GetBindingText, key)
+        if named and type(text) == "string" and text ~= "" then
+            return text
+        end
+    end
+    return key
+end
+
+-- The name of the game's own page of keys, as the game writes it.
+function W.KeysPage()
+    for _, name in ipairs({ "SETTINGS_KEYBINDINGS_LABEL", "KEY_BINDINGS" }) do
+        if type(_G[name]) == "string" and _G[name] ~= "" then
+            return _G[name]
+        end
+    end
+    return "Keybindings"
+end
+
+-- The key under a tooltip of the wheel, when one is set.
+function W.AddKeyLine(slot)
+    local key = W.KeyText(slot)
+    if key then
+        GameTooltip:AddLine(L.TAC_WHEEL_KEY_IS:format(key), 0.80, 0.80, 0.80)
+        GameTooltip:Show()
+    end
+end
+
+-- Lets the keys work while the wheel is on the screen, folded too, and not
+-- while it is closed (the buttons' attribute "onscreen", which the snippets
+-- ask). Run as the wheel is shown or hidden, which the addon does only out of
+-- a fight. Hidden with the whole interface, the wheel is still on the screen.
+function W.KeysOn()
+    local f = W.frame
+    if not f or W.InCombat() then
+        return
+    end
+    local on = f:IsShown()
+    f.pie:SetAttribute("onscreen", on)
+    f.speech:SetAttribute("onscreen", on)
+end
+
 -- A tooltip of the wheel stands beside it, on the side of the screen with
 -- more room, so that it hides no wedge: the owner and the anchor for it.
 function W.TipPlace(button)
@@ -862,6 +955,7 @@ end
 function W.CallTip(wedge)
     local owner, anchor = W.TipPlace(W.frame.pie)
     U.ShowTip(owner, wedge.text, L.TAC_WHEEL_GOES_TO:format(L[W.TARGETS[wedge.where].key]), 0.80, 0.80, 0.80, anchor)
+    W.AddKeyLine(wedge.slot)
 end
 
 -- Lights the wedge under the mouse (`slot`), or none (nil), with its tooltip.
@@ -906,6 +1000,7 @@ function W.SpeechTip(button)
     if not button.lines then
         GameTooltip:AddLine(L.TAC_WHEEL_NO_SPEECH, 0.80, 0.80, 0.80, true)
         GameTooltip:Show()
+        W.AddKeyLine(nil)
         return
     end
     GameTooltip:AddLine(L.TAC_WHEEL_GOES_TO:format(L[W.TARGETS[button.where].key]), 0.80, 0.80, 0.80, true)
@@ -924,6 +1019,7 @@ function W.SpeechTip(button)
         end
     end
     GameTooltip:Show()
+    W.AddKeyLine(nil)
 end
 
 -- The speech line the next click sends (1 when it begins again).
@@ -1032,6 +1128,9 @@ function W.SpeechClicked(button, _, down)
     local lines = button.lines
     if not lines then
         return -- (no speech: nothing was sent)
+    end
+    if W.stepping and not button:GetAttribute("onscreen") then
+        return -- (a key while the wheel was closed: W.STEP_SNIPPET stopped it)
     end
     W.Flash(button)
     if W.stepping then
@@ -1153,12 +1252,16 @@ function W.CreatePie(f)
     -- The snippet runs on every click the button hears, so it hears only the
     -- click on its way up, and acts on that one whatever the setting for
     -- action buttons ("useOnKeyDown", which the game's
-    -- SecureActionButton_OnClick asks before that setting).
-    pie:RegisterForClicks("LeftButtonUp")
+    -- SecureActionButton_OnClick asks before that setting). Any button, for
+    -- the keys' "w1" to "w8" (the snippet stops the mouse's other buttons).
+    pie:RegisterForClicks("AnyUp")
     pie:SetAttribute("useOnKeyDown", false)
     pie:SetAttribute("type", "macro")
     pie:SetAttribute("inner", W.HIT_IN / W.SIZE)
     pie:SetAttribute("outer", W.HIT_OUT / W.SIZE)
+    for slot = 1, W.SLOTS do
+        pie:SetAttribute("slot-w" .. slot, slot)
+    end
     f.pie = pie
 
     -- A shadow under the disc, so that it stands out from the world.
@@ -1221,7 +1324,7 @@ function W.CreatePie(f)
     f.empty:Hide()
 end
 
--- The bar under the disc: the set's name, the gear for the setup window and
+-- The bar under the disc: the set's name, the gear for the Raid wheel tab and
 -- the x. The wheel is dragged by it. None of it is secure.
 function W.CreateBar(f)
     local bar = CreateFrame("Frame", nil, f.ring, "BackdropTemplate")
@@ -1287,7 +1390,8 @@ function W.CreateHub(f)
     -- Not the corners of its square, which lie outside the medallion.
     speech:SetHitRectInsets(W.HUB_HIT, W.HUB_HIT, W.HUB_HIT, W.HUB_HIT)
     -- The snippet that steps to the next line runs on every click the button
-    -- hears, so it hears only the click on its way up (as the disc).
+    -- hears, so it hears only the click on its way up (as the disc). Its key
+    -- is a left click too.
     speech:RegisterForClicks("LeftButtonUp")
     speech:SetAttribute("useOnKeyDown", false)
     speech:SetAttribute("type", "macro")
@@ -1404,10 +1508,12 @@ function W.Create()
     W.SetFolded(wheel and wheel.folded)
 
     f:SetScript("OnShow", function()
+        W.KeysOn()
         W.RefreshBar()
         S.RefreshState()
     end)
     f:SetScript("OnHide", function()
+        W.KeysOn()
         U.HideTip()
         S.RefreshState()
     end)
@@ -1494,7 +1600,7 @@ function W.StepScale()
     S.Refresh()
 end
 
--- Something in a set changed: to the wheel and to the setup window.
+-- Something in a set changed: to the wheel and to the Raid wheel tab.
 function W.Changed()
     W.Apply()
     S.Refresh()
@@ -1507,6 +1613,8 @@ function T.ToggleWheel()
     return W.Show()
 end
 
+-- The Tactics tab's button: the Raid wheel tab, and the wheel on the screen,
+-- on the set for the plan's fight (made with examples when it is new).
 function T.OpenWheel(plan)
     if not W.DB() then
         return
@@ -1517,25 +1625,91 @@ function T.OpenWheel(plan)
             S.problem = reason
         end
     end
-    W.Show()
     S.Open()
+    W.ShowBeside()
 end
 
--- The setup window ------------------------------------------------------------------------
---
--- 560 x 614. From the top: the heading and a line on what the wheel does
--- (to y 50); the fight (a heading at 58, the choices at 72); the callouts (a
--- heading at 104, then a row of 26 for each from 124: number, text, where it
--- goes); the speech (a heading at 342, the choices at 364, from 394 the
--- speech as it will be sent or the lines of your own); a line for what is
--- wrong or waiting (520); reading the leader aloud and the wheel's size (542
--- to 566); and the buttons at the bottom (574 to 600).
+-- Shows the wheel from the main window (the tab's button, and Tactics'). The
+-- window lies a layer over the wheel: when it covers the wheel's middle as
+-- the wheel comes out, the wheel moves beside it, to the right where there is
+-- room, else to the left, and stays there. False when a fight does not allow
+-- showing it (it says so in chat).
+function W.ShowBeside()
+    local was = W.frame ~= nil and W.frame:IsShown()
+    if not W.Show() then
+        return false
+    end
+    if not was then
+        W.OutFromUnder()
+    end
+    return true
+end
 
-S.W, S.H = 560, 614
-S.READ_Y = -542
-S.LEVEL = 150 -- above the editor (100), under the slideshow (210)
-S.ROW_Y, S.ROW_H = -124, 26
-S.CHANNEL_X, S.CHANNEL_W = 404, 140
+-- Places and sizes are worked out on the scale of UIParent (the screen).
+function W.ScreenRect(frame)
+    local left, bottom, width, height = frame:GetRect()
+    local base = UIParent:GetEffectiveScale()
+    if not (left and bottom and width and height and base and base > 0) then
+        return nil
+    end
+    local scale = frame:GetEffectiveScale() / base
+    return left * scale, bottom * scale, width * scale, height * scale
+end
+
+function W.OutFromUnder()
+    local f, window, wheel = W.frame, _G[W.MAIN_WINDOW], W.DB()
+    if not (f and wheel and window and window:IsShown()) or W.InCombat() then
+        return
+    end
+    local left, bottom, width, height = W.ScreenRect(f)
+    local wLeft, wBottom, wWidth, wHeight = W.ScreenRect(window)
+    if not (left and wLeft) then
+        return
+    end
+    local x, y = left + width / 2, bottom + height / 2
+    if x < wLeft or x > wLeft + wWidth or y < wBottom or y > wBottom + wHeight then
+        return
+    end
+    local across = W.SIZE * width / W.HUB -- the disc, on the screen
+    if wLeft + wWidth + W.BESIDE + across <= UIParent:GetWidth() then
+        x = wLeft + wWidth + W.BESIDE + across / 2
+    elseif wLeft - W.BESIDE - across >= 0 then
+        x = wLeft - W.BESIDE - across / 2
+    else
+        return
+    end
+    wheel.pos = { point = "CENTER", relativePoint = "BOTTOMLEFT", x = x, y = y }
+    W.Place(f, "pos", "CENTER", 330, 120)
+end
+
+-- The Raid wheel tab ------------------------------------------------------------------------
+--
+-- Where a set is written: a tab of its own in the main window, which lies
+-- under Tactics (its chip shows under that tab's while one of the two is
+-- open, as Guild Bank's does under Bank; MainWindow.lua). The gear on the
+-- wheel's bar opens it too. It is the pane every tab has, 612 x 434. From
+-- the top: what the wheel does (y 8); the fight, with Delete on the right
+-- (labels at 28, the choices at 42); the callouts (a heading at 76, where the
+-- keys are set beside it and Fill in examples on the right, then two columns
+-- of four rows of 26 from 98:
+-- number, text and where it goes; 1 to 4 on the left, 5 to 8 on the right);
+-- the speech (a heading at 210, the choices at 228, from 258 the speech as it
+-- will be sent or the lines of your own); a line for what is wrong or
+-- waiting (382); and at the bottom (398 to 424) reading aloud, the voice, the
+-- wheel's size and the button that shows the wheel.
+
+W.MODULE_ID = "raidwheel"
+W.MAIN_WINDOW = "DragonworldFrame" -- the main window's name (MainWindow.lua)
+W.BESIDE = 8                       -- from the main window's edge to a wheel moved out from under it
+S.COLUMNS = { 12, 312 }            -- where the two columns of callouts start
+S.ROW_Y, S.ROW_H = -98, 26
+S.KEYS_X, S.KEYS_END = 100, 464   -- where the keys are set: after the heading, up to Fill in examples
+S.BOX_W = 140                      -- a callout's text
+S.CHANNEL_X, S.CHANNEL_W = 164, 124 -- where it goes: from the column's start, and how wide
+S.SPEECH_Y = -210
+S.OWN_Y, S.OWN_H = -258, 24        -- the lines of your own speech
+S.MESSAGE_Y = -382
+S.BOTTOM_Y = -400
 
 function S.Refresh()
     local f = S.frame
@@ -1546,8 +1720,6 @@ function S.Refresh()
     if not set then
         return
     end
-    f.heading:SetText(L.TAC_WHEEL_TITLE)
-    f.close.label:SetText(L.TAC_ED_CLOSE)
     f.hint:SetText(L.TAC_WHEEL_HINT)
     f.instLabel:SetText(L.TAC_ED_INSTANCE)
     f.instChip.label:SetText(set.instName ~= "" and set.instName or L.TAC_WHEEL_ALL)
@@ -1556,11 +1728,12 @@ function S.Refresh()
         U.SetBox(f.bossBox, set.boss)
     end
     f.callsLabel:SetText(L.TAC_WHEEL_CALLS)
-    f.whereLabel:SetText(L.TAC_WHEEL_WHERE)
+    f.keys:SetText(L.TAC_WHEEL_KEYS:format(W.KeysPage()))
     for slot, row in ipairs(f.rows) do
         local call = set.calls[slot]
         if not row.box:HasFocus() then
             U.SetBox(row.box, call.t)
+            S.ShowStart(row.box)
         end
         row.chip.label:SetText(W.ChannelName(call.ch))
     end
@@ -1590,6 +1763,7 @@ function S.Refresh()
         box:SetShown(speech == 0)
         if speech == 0 and not box:HasFocus() then
             U.SetBox(box, set.own[line])
+            S.ShowStart(box)
         end
     end
 
@@ -1741,24 +1915,46 @@ function S.OpenBossMenu(owner)
     end)
 end
 
--- One row of a callout: its number, its text and where it goes.
+-- A text field too narrow for its text shows the start of it, not the end
+-- (where the game leaves the cursor), while it is not being typed in. The
+-- whole callout is in the field's tooltip.
+function S.ShowStart(box)
+    if not box:HasFocus() then
+        box:SetCursorPosition(0)
+    end
+end
+
+-- One row of a callout: its number, its text and where it goes. Callouts 1
+-- to 4 are the left column, 5 to 8 the right one.
 function S.CreateRow(f, slot)
-    local y = S.ROW_Y - (slot - 1) * S.ROW_H
+    local half = W.SLOTS / 2
+    local x = S.COLUMNS[slot <= half and 1 or 2]
+    local y = S.ROW_Y - ((slot - 1) % half) * S.ROW_H
     local row = {}
-    row.number = U.Label(f, "GameFontHighlightSmall", 16, y - 5)
+    row.number = U.Label(f, "GameFontHighlightSmall", x, y - 5)
     row.number:SetText(slot .. ".")
     U.Paint(row.number, U.GREY)
     -- (A text field's frame art reaches some 5 further left than the field.)
-    row.box = U.Box(f, 340, W.MAX_CALL, function(text)
+    row.box = U.Box(f, S.BOX_W, W.MAX_CALL, function(text)
         local set = W.Current()
         if set then
             set.calls[slot].t = T.CleanText(text, W.MAX_CALL)
             S.Typed()
         end
     end)
-    row.box:SetPoint("TOPLEFT", 42, y) -- 42 to 382
+    row.box:SetPoint("TOPLEFT", x + 20, y) -- to x + 160
+    row.box:HookScript("OnEditFocusLost", S.ShowStart)
+    -- The whole callout, and where it goes now, as on the wheel.
+    U.AddTip(row.box, function()
+        local set = W.Current()
+        return set and set.calls[slot].t
+    end, function()
+        local set = W.Current()
+        local target = set and W.TARGETS[W.Where(set.calls[slot].ch)]
+        return target and L.TAC_WHEEL_GOES_TO:format(L[target.key]), 0.80, 0.80, 0.80
+    end, "ANCHOR_TOP")
     row.chip = U.Chip(f, S.CHANNEL_W, 22, true)
-    row.chip:SetPoint("TOPLEFT", S.CHANNEL_X, y)
+    row.chip:SetPoint("TOPLEFT", x + S.CHANNEL_X, y) -- to x + 288
     row.chip:SetScript("OnClick", function()
         local set = W.Current()
         if set then
@@ -1767,19 +1963,19 @@ function S.CreateRow(f, slot)
             W.Changed()
         end
     end)
-    U.AddTip(row.chip, "TAC_WHEEL_WHERE", "TAC_WHEEL_CHANNEL_TIP", "ANCHOR_RIGHT")
+    U.AddTip(row.chip, "TAC_WHEEL_WHERE", "TAC_WHEEL_CHANNEL_TIP", "ANCHOR_TOP")
     return row
 end
 
 function S.CreateSpeech(f)
-    f.speechLabel = U.Label(f, "GameFontNormal", 16, -342)
-    f.fillTip = U.Label(f, "GameFontHighlightSmall", 200, -344)
-    f.fillTip:SetWidth(S.W - 216)
+    f.speechLabel = U.Label(f, "GameFontNormal", 12, S.SPEECH_Y)
+    f.fillTip = U.Label(f, "GameFontHighlightSmall", 200, S.SPEECH_Y - 2)
+    f.fillTip:SetWidth(f:GetWidth() - 212)
     f.fillTip:SetWordWrap(false)
     U.Paint(f.fillTip, U.GREY)
 
     f.prevSpeech = U.Chip(f, 26, 22)
-    f.prevSpeech:SetPoint("TOPLEFT", 16, -364)
+    f.prevSpeech:SetPoint("TOPLEFT", 12, S.SPEECH_Y - 18)
     f.prevSpeech.label:SetText("<")
     f.prevSpeech:SetScript("OnClick", function()
         local set = W.Current()
@@ -1788,7 +1984,7 @@ function S.CreateSpeech(f)
         end
     end)
     f.nextSpeech = U.Chip(f, 26, 22)
-    f.nextSpeech:SetPoint("TOPLEFT", 230, -364)
+    f.nextSpeech:SetPoint("TOPLEFT", 236, S.SPEECH_Y - 18)
     f.nextSpeech.label:SetText(">")
     f.nextSpeech:SetScript("OnClick", function()
         local set = W.Current()
@@ -1801,8 +1997,8 @@ function S.CreateSpeech(f)
     f.speechName:SetPoint("RIGHT", f.nextSpeech, "LEFT", -4, 0)
     f.speechName:SetJustifyH("CENTER")
     f.speechName:SetWordWrap(false)
-    f.random = U.Chip(f, 110, 22, true)
-    f.random:SetPoint("TOPLEFT", 264, -364) -- 264 to 374
+    f.random = U.Chip(f, 90, 22, true)
+    f.random:SetPoint("TOPLEFT", 270, S.SPEECH_Y - 18) -- 270 to 360
     f.random:SetScript("OnClick", function()
         local set = W.Current()
         if set then
@@ -1811,7 +2007,7 @@ function S.CreateSpeech(f)
     end)
     U.AddTip(f.random, "TAC_WHEEL_RANDOM", "TAC_WHEEL_RANDOM_TIP", "ANCHOR_TOP")
     f.speechChannel = U.Chip(f, S.CHANNEL_W, 22, true)
-    f.speechChannel:SetPoint("TOPLEFT", S.CHANNEL_X, -364)
+    f.speechChannel:SetPoint("TOPLEFT", S.COLUMNS[2] + S.CHANNEL_X, S.SPEECH_Y - 18) -- under the right column's choices
     f.speechChannel:SetScript("OnClick", function()
         local set = W.Current()
         if set then
@@ -1819,23 +2015,24 @@ function S.CreateSpeech(f)
             W.Changed()
         end
     end)
-    U.AddTip(f.speechChannel, "TAC_WHEEL_WHERE", "TAC_WHEEL_SPEECH_CHANNEL_TIP", "ANCHOR_RIGHT")
+    U.AddTip(f.speechChannel, "TAC_WHEEL_WHERE", "TAC_WHEEL_SPEECH_CHANNEL_TIP", "ANCHOR_TOP")
 
     -- The speech as it will be sent, or the lines of your own.
-    f.preview = U.Label(f, "GameFontHighlightSmall", 16, -396)
-    f.preview:SetWidth(S.W - 32)
+    f.preview = U.Label(f, "GameFontHighlightSmall", 12, S.OWN_Y - 2)
+    f.preview:SetWidth(f:GetWidth() - 24)
     f.preview:SetJustifyV("TOP")
     f.preview:SetSpacing(2)
     f.own = {}
     for line = 1, W.OWN_LINES do
-        local box = U.Box(f, S.W - 44, W.MAX_LINE, function(text)
+        local box = U.Box(f, f:GetWidth() - 30, W.MAX_LINE, function(text)
             local set = W.Current()
             if set then
                 set.own[line] = T.CleanText(text, W.MAX_LINE)
                 S.Typed()
             end
         end)
-        box:SetPoint("TOPLEFT", 22, -394 - (line - 1) * 24) -- the last ends at 512
+        box:SetPoint("TOPLEFT", 18, S.OWN_Y - (line - 1) * S.OWN_H) -- 18 to the right edge; the last ends at 376
+        box:HookScript("OnEditFocusLost", S.ShowStart)
         U.AddTip(box, "TAC_WHEEL_OWN", "TAC_WHEEL_OWN_TIP", "ANCHOR_TOP")
         f.own[line] = box
     end
@@ -1844,8 +2041,8 @@ end
 -- Reading the leader aloud: for every member, also those who never send a
 -- callout themselves. And the size of the wheel.
 function S.CreateRead(f)
-    f.read = DW.CreateChip(f, 180, 24)
-    f.read:SetPoint("TOPLEFT", 16, S.READ_Y) -- 16 to 196
+    f.read = DW.CreateChip(f, 136, 24)
+    f.read:SetPoint("TOPLEFT", 12, S.BOTTOM_Y) -- 12 to 148
     f.read.label:ClearAllPoints()
     f.read.label:SetPoint("LEFT", 4, 0)
     f.read.label:SetPoint("RIGHT", -4, 0)
@@ -1860,15 +2057,15 @@ function S.CreateRead(f)
         return W.CanRead() and L.TAC_WHEEL_READ_TIP or L.RP_NO_VOICES
     end, "ANCHOR_TOP")
 
-    f.voice = U.Chip(f, 190, 24, true)
-    f.voice:SetPoint("TOPLEFT", 204, S.READ_Y) -- 204 to 394
+    f.voice = U.Chip(f, 164, 24, true)
+    f.voice:SetPoint("TOPLEFT", 154, S.BOTTOM_Y) -- 154 to 318
     f.voice:SetScript("OnClick", function()
         W.StepVoice()
     end)
     U.AddTip(f.voice, "RP_VOICE", "TAC_WHEEL_VOICE_TIP", "ANCHOR_TOP")
 
-    f.size = U.Chip(f, 142, 24, true)
-    f.size:SetPoint("TOPLEFT", 402, S.READ_Y) -- 402 to 544
+    f.size = U.Chip(f, 108, 24, true)
+    f.size:SetPoint("TOPLEFT", 324, S.BOTTOM_Y) -- 324 to 432
     f.size:SetScript("OnClick", function()
         W.StepScale()
     end)
@@ -1877,20 +2074,27 @@ function S.CreateRead(f)
     end, "TAC_WHEEL_SIZE_TIP", "ANCHOR_TOP")
 end
 
-function S.CreateBottom(f)
-    f.message = U.Label(f, "GameFontHighlightSmall", 16, -520)
-    f.message:SetWidth(S.W - 32)
+-- The line for what is wrong or waiting, the button that shows the wheel,
+-- Fill in examples beside the heading of the callouts, and Delete beside the
+-- fight.
+function S.CreateButtons(f)
+    f.message = U.Label(f, "GameFontHighlightSmall", 12, S.MESSAGE_Y)
+    f.message:SetWidth(f:GetWidth() - 24)
 
-    f.show = DW.CreateButton(f, 170, 26, "gold")
-    f.show:SetPoint("BOTTOMLEFT", 16, 14)
+    f.show = DW.CreateButton(f, 130, 26, "gold")
+    f.show:SetPoint("BOTTOMRIGHT", -12, 10) -- 470 to 600
     f.show:SetScript("OnClick", function()
-        T.ToggleWheel()
+        if W.frame and W.frame:IsShown() then
+            W.Hide()
+        else
+            W.ShowBeside()
+        end
         S.RefreshState()
     end)
     U.AddTip(f.show, "TAC_WHEEL", "TAC_WHEEL_SHOW_TIP", "ANCHOR_TOP")
 
-    f.examples = U.Chip(f, 170, 26)
-    f.examples:SetPoint("BOTTOMLEFT", 194, 14)
+    f.examples = U.Chip(f, 128, 22, true)
+    f.examples:SetPoint("TOPRIGHT", -12, S.ROW_Y + 25) -- 472 to 600, ends 3 above the rows
     f.examples:SetScript("OnClick", function()
         local set = W.Current()
         if not set then
@@ -1907,8 +2111,8 @@ function S.CreateBottom(f)
     U.AddTip(f.examples, "TAC_WHEEL_EXAMPLES", "TAC_WHEEL_EXAMPLES_TIP", "ANCHOR_TOP")
 
     -- Red, and needs a second click, as elsewhere in the addon.
-    f.delete = DW.CreateButton(f, 120, 26, "red")
-    f.delete:SetPoint("BOTTOMRIGHT", -16, 14)
+    f.delete = DW.CreateButton(f, 90, 26, "red")
+    f.delete:SetPoint("TOPRIGHT", -12, -40) -- 510 to 600
     f.delete:SetScript("OnClick", function(self)
         local wheel = W.DB()
         if wheel and U.Confirmed(self, wheel.current) then
@@ -1921,49 +2125,32 @@ function S.CreateBottom(f)
     U.AddTip(f.delete, "TAC_WHEEL_DELETE", "TAC_WHEEL_DELETE_TIP", "ANCHOR_TOP")
 end
 
-function S.Create()
-    local f = CreateFrame("Frame", S.NAME, UIParent, "BackdropTemplate")
+-- Called by the main window the first time the tab is chosen.
+function S.Create(parent)
+    local f = CreateFrame("Frame", S.NAME, parent)
     S.frame = f
-    f:Hide()
-    f:SetSize(S.W, S.H)
-    f:SetFrameStrata("DIALOG")
-    f:SetFrameLevel(S.LEVEL)
-    f:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        edgeSize = 16,
-        insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
-    f:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
-    f:SetBackdropBorderColor(0.90, 0.72, 0.30, 1)
-    W.Place(f, "setup", "CENTER", -220, 0)
-    W.MakeMovable(f, "setup")
-    -- Escape closes it. (Not the wheel: in a fight the game would refuse.)
-    table.insert(UISpecialFrames, S.NAME)
+    f:SetAllPoints(parent)
+    local width = parent:GetWidth()
+    f:SetSize(width, parent:GetHeight())
 
-    f.heading = U.Label(f, "GameFontNormalLarge", 16, -12)
-    f.close = U.Chip(f, 84, 24)
-    f.close:SetPoint("TOPRIGHT", -12, -10)
-    f.close:SetScript("OnClick", function()
-        f:Hide()
-    end)
-    f.hint = U.Label(f, "GameFontHighlightSmall", 16, -36)
-    f.hint:SetWidth(S.W - 32)
+    -- What the wheel does, in the strip at the top that every tab has.
+    f.hint = U.Label(f, "GameFontHighlightSmall", 12, -8)
+    f.hint:SetWidth(width - 24)
     f.hint:SetWordWrap(false)
-    U.Paint(f.hint, U.GREY)
+    f.hint:SetTextColor(0.75, 0.75, 0.75)
 
     -- The fight.
-    f.instLabel = U.Label(f, "GameFontNormalSmall", 16, -58)
-    f.instChip = DW.CreateChip(f, 230, 22)
-    f.instChip:SetPoint("TOPLEFT", 16, -72) -- 16 to 246
+    f.instLabel = U.Label(f, "GameFontNormalSmall", 12, -28)
+    f.instChip = DW.CreateChip(f, 200, 22)
+    f.instChip:SetPoint("TOPLEFT", 12, -42) -- 12 to 212
     f.instChip:SetScript("OnClick", function(self)
         GameTooltip:Hide()
         S.OpenInstanceMenu(self)
     end)
     U.AddTip(f.instChip, "TAC_ED_INSTANCE", "TAC_WHEEL_INSTANCE_TIP", "ANCHOR_BOTTOM")
-    f.bossLabel = U.Label(f, "GameFontNormalSmall", 262, -58)
-    f.bossBox = U.Box(f, 200, T.MAX_NAME)
-    f.bossBox:SetPoint("TOPLEFT", 268, -72) -- 268 to 468
+    f.bossLabel = U.Label(f, "GameFontNormalSmall", 222, -28)
+    f.bossBox = U.Box(f, 170, T.MAX_NAME)
+    f.bossBox:SetPoint("TOPLEFT", 228, -42) -- 228 to 398
     f.bossBox:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
         S.CommitBoss()
@@ -1972,16 +2159,25 @@ function S.Create()
         S.CommitBoss()
     end)
     f.bossMenu = U.Arrow(f, "Down", 22)
-    f.bossMenu:SetPoint("TOPLEFT", 474, -72) -- 474 to 496
+    f.bossMenu:SetPoint("TOPLEFT", 402, -42) -- 402 to 424
     f.bossMenu:SetScript("OnClick", function(self)
         GameTooltip:Hide()
         S.OpenBossMenu(self)
     end)
     U.AddTip(f.bossMenu, "TAC_ED_BOSS", "TAC_ED_BOSS_TIP", "ANCHOR_BOTTOM")
 
-    -- The callouts.
-    f.callsLabel = U.Label(f, "GameFontNormal", 16, -104)
-    f.whereLabel = U.Label(f, "GameFontNormalSmall", S.CHANNEL_X, -106)
+    -- The callouts, and where the keys for them are set (Bindings.xml).
+    f.callsLabel = U.Label(f, "GameFontNormal", 12, S.ROW_Y + 22)
+    f.keys = U.Label(f, "GameFontHighlightSmall", S.KEYS_X, S.ROW_Y + 20)
+    f.keys:SetWidth(S.KEYS_END - S.KEYS_X)
+    f.keys:SetWordWrap(false)
+    U.Paint(f.keys, U.GREY)
+    f.keysTip = CreateFrame("Frame", nil, f)
+    f.keysTip:SetAllPoints(f.keys)
+    f.keysTip:EnableMouse(true)
+    U.AddTip(f.keysTip, function()
+        return L.TAC_WHEEL_KEYS:format(W.KeysPage())
+    end, "TAC_WHEEL_KEYS_TIP", "ANCHOR_TOP")
     f.rows = {}
     for slot = 1, W.SLOTS do
         f.rows[slot] = S.CreateRow(f, slot)
@@ -1989,7 +2185,7 @@ function S.Create()
 
     S.CreateSpeech(f)
     S.CreateRead(f)
-    S.CreateBottom(f)
+    S.CreateButtons(f)
 
     f:SetScript("OnShow", function()
         S.Refresh()
@@ -2006,30 +2202,25 @@ function S.Create()
     return f
 end
 
+-- Opens the main window on the tab.
 function S.Open()
-    if not W.DB() then
-        return
-    end
-    local f = S.frame or S.Create()
-    if f:IsShown() then
-        S.Refresh()
-    else
-        f:Show()
+    if W.DB() and DW.OpenModule then
+        DW.OpenModule(W.MODULE_ID)
     end
 end
 
+-- The gear on the wheel's bar: opens the tab, or closes the main window when
+-- the tab is what it shows.
 function S.Toggle()
-    if S.frame and S.frame:IsShown() then
-        S.frame:Hide()
-    else
-        S.Open()
+    if W.DB() and DW.ToggleModule then
+        DW.ToggleModule(W.MODULE_ID)
     end
 end
 
 -- Reading the leader aloud ------------------------------------------------------------------
 --
 -- Each member can have the leader's lines read aloud as they come (the chip
--- at the bottom of the setup window, saved as wheel.read): raid warnings, and
+-- at the bottom of the Raid wheel tab, saved as wheel.read): raid warnings, and
 -- what the group's leader writes in raid, party or instance chat. That is
 -- where the wheel sends its callouts, but every such line is read, also the
 -- player's own. Others' Yell and Say are not: in an instance the game hides
@@ -2296,8 +2487,12 @@ for event in pairs(W.READ_EVENTS) do
     pcall(W.events.RegisterEvent, W.events, event)
 end
 
--- The speech names the guild, and the ready texts are in the chosen language.
+-- The speech names the guild, and the ready texts and the keys' names are in
+-- the chosen language. (The keys are named at once as well, for a game that
+-- shows its Keybindings before a language is chosen.)
+W.NameKeys()
 DW.OnLanguageChanged(function()
+    W.NameKeys()
     W.Apply()
     S.Refresh()
 end)
@@ -2306,14 +2501,12 @@ DW.OnGuildChanged(function()
     S.Refresh()
 end)
 
--- The wheel is for those who may use the tab.
+-- The wheel is for those who may use the tab. (The main window sees to the
+-- Raid wheel tab itself.)
 DW.OnAccessChanged(function(access)
     if access then
         W.Restore()
         return
-    end
-    if S.frame then
-        S.frame:Hide()
     end
     if W.frame and W.frame:IsShown() and not W.InCombat() then
         W.frame:Hide()
@@ -2345,6 +2538,21 @@ T.module.OnSlash = function(self, rest)
         DW.OpenModule(self.id)
     end
 end
+
+-- The Raid wheel tab, under Tactics in the menu. Its saved data is Tactics'
+-- (DragonworldDB.modules.tactics.wheel), for the account like the plans.
+W.module = DW.RegisterModule({
+    id = W.MODULE_ID,
+    titleKey = "TAC_WHEEL",
+    notesKey = "TAC_WHEEL_HINT",
+    icon = W.ICON,
+    personal = true, -- as Tactics: the callouts go to the group, not the guild
+    under = T.module.id, -- in the menu its chip lies under that tab's (MainWindow.lua)
+
+    CreatePanel = function(self, parent)
+        return S.Create(parent)
+    end,
+})
 
 -- Debugging.
 DW.AddDebug("wheel", function(add)
@@ -2388,4 +2596,13 @@ DW.AddDebug("wheel", function(add)
         text(W.GameReading()), text(W.GameReadsMine()), #chats > 0 and table.concat(chats, ", ") or "ingen", W.leftToGame or 0))
     add(("klikk på hjulet hørt: ned %d, opp %d | ActionButtonUseKeyDown: %s"):format(W.heard and W.heard.down or 0, W.heard and W.heard.up or 0,
         text(type(GetCVar) == "function" and GetCVar("ActionButtonUseKeyDown"))))
+    local keys = {}
+    for slot = 1, W.SLOTS + 1 do
+        local key = W.KeyText(slot <= W.SLOTS and slot or nil)
+        if key then
+            keys[#keys + 1] = (slot <= W.SLOTS and slot or "tale") .. "=" .. key
+        end
+    end
+    add(("taster virker nå: %s | taster satt: %s"):format(text(W.frame ~= nil and W.frame.pie:GetAttribute("onscreen") == true),
+        #keys > 0 and table.concat(keys, ", ") or "ingen"))
 end)

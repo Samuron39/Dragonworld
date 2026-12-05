@@ -784,6 +784,35 @@ local function keysOf(command)
         if binding[1] == command then return table.concat(binding, ",", 3) end
     end
 end
+-- The keys set for a command, and a key as the game writes it ("SHIFT-F1" as "Shift-F1").
+function GetBindingKey(command)
+    for _, binding in ipairs(BINDINGS) do
+        if binding[1] == command then return table.unpack(binding, 3) end
+    end
+end
+function GetBindingText(key)
+    assert(type(key) == "string", "GetBindingText(key)")
+    return (key:gsub("(%u+)%-", function(modifier) return modifier:sub(1, 1) .. modifier:sub(2):lower() .. "-" end))
+end
+-- A key pressed for a command "CLICK <button's name>:<mouse button>" (a
+-- binding from Bindings.xml): as the game does, a click on that button on the
+-- key's way down and then up, each that the button hears (FAKE_HEARS), with
+-- its OnClick and PostClick; also when the button is hidden. Nothing when no
+-- button has that name.
+function FAKE_KEY(command)
+    local name, button = command:match("^CLICK ([^:]+):(.+)$")
+    assert(name, "FAKE_KEY needs a CLICK command")
+    local frame = _G[name]
+    if type(frame) ~= "table" or frame.kind == nil then return end
+    FAKE_KEY_PRESS = true
+    for _, down in ipairs({ true, false }) do
+        if FAKE_HEARS(frame, button, down) then
+            if frame.scripts.OnClick then frame.scripts.OnClick(frame, button, down) end
+            if frame.scripts.PostClick then frame.scripts.PostClick(frame, button, down) end
+        end
+    end
+    FAKE_KEY_PRESS = nil
+end
 
 -- Spec (the two talent groups) --------------------------------------------------------
 local activeSpec = 1
@@ -1053,6 +1082,13 @@ function Frame:RegisterForClicks(...)
     self.clickTypes = {}
     for _, kind in ipairs({ ... }) do self.clickTypes[kind] = true end
 end
+-- Does a button hear a click of this mouse button (or of a key's name for
+-- one, as "w3") on its way down or up, as its RegisterForClicks says?
+-- "AnyUp" and "AnyDown" are every button's.
+function FAKE_HEARS(frame, button, down)
+    local types, way = frame.clickTypes or {}, down and "Down" or "Up"
+    return types[button .. way] == true or types["Any" .. way] == true
+end
 function Frame:SetHighlightTexture(t) assert(self.kind == "Button" or self.kind == "CheckButton", "SetHighlightTexture on non-button"); assert(t ~= nil) end
 function Frame:SetEnabled(enabled) assert(self.kind == "Button" or self.kind == "CheckButton", "SetEnabled on non-button"); self.enabled = enabled and true or false end
 function Frame:IsEnabled() assert(self.kind == "Button" or self.kind == "CheckButton", "IsEnabled on non-button"); return self.enabled ~= false end
@@ -1090,13 +1126,22 @@ function Frame:SetText(text)
     assert(self.kind == "EditBox", "SetText on a frame that is not an EditBox")
     assert(type(text) == "string")
     self.text = limitText(self, text)
+    self.cursor = #self.text -- (the game leaves the cursor after the text)
     self:Fire("OnTextChanged", false)
 end
 -- Test helper, not a game method: the player types this text into the box.
 function Frame:TypeText(text)
     assert(self.kind == "EditBox" and self:IsVisible(), "typing into something that is not a visible text field")
     self.text = limitText(self, text)
+    self.cursor = #self.text
     self:Fire("OnTextChanged", true)
+end
+-- Where the cursor stands (0: before the first letter); a field too narrow
+-- for its text shows the part round the cursor.
+function Frame:SetCursorPosition(position)
+    assert(self.kind == "EditBox", "SetCursorPosition on non-EditBox")
+    assert(type(position) == "number" and position >= 0, "SetCursorPosition needs a position")
+    self.cursor = position
 end
 function Frame:SetMaxLetters(letters) assert(self.kind == "EditBox" and type(letters) == "number", "SetMaxLetters"); self.maxLetters = letters end
 function Frame:SetNormalTexture(t) assert(self.kind == "Button" or self.kind == "CheckButton", "SetNormalTexture on non-button"); assert(t ~= nil); self.normalTexture = t end
@@ -1214,7 +1259,7 @@ TEMPLATE_BUILDERS = {
         assert(f.kind == "Button", "SecureActionButtonTemplate on a " .. f.kind)
         f.protected = true
         f.scripts.OnClick = function(self, button, down)
-            assert(not self.protected or self:IsVisible(), "a hidden secure button was clicked")
+            assert(FAKE_KEY_PRESS or not self.protected or self:IsVisible(), "a hidden secure button was clicked")
             local keyDown = self:GetAttribute("useOnKeyDown")
             if keyDown == nil then keyDown = ACTION_KEY_DOWN end
             if (down == true) ~= (keyDown == true) then return end
@@ -1787,7 +1832,7 @@ do
         and intro.tips[6].text == "- " .. ns.strings.nl.INTRO_TIP_RP
         and intro.tips[2].text == "- " .. ns.strings.nl.INTRO_TIP_PROFESSIONS and intro.tips[3].text == "- " .. ns.strings.nl.INTRO_TIP_GUILDBANK)
     check("the intro lists every tab in tab order, with its icon, name and what it does",
-        #intro.rows == 17 and intro.rows[1].icon.texture == ns.modules.home.icon
+        #intro.rows == 18 and intro.rows[1].icon.texture == ns.modules.home.icon
         and intro.rows[1].text.text == "|cffffd100" .. ns.ModuleTitle(ns.modules.home) .. "|r  " .. ns.ModuleNotes(ns.modules.home)
         and intro.rows[2].text.text:find(ns.ModuleTitle(ns.modules.roster), 1, true) ~= nil
         and intro.rows[3].text.text:find(ns.strings.nl.GC_TITLE, 1, true) ~= nil, intro.rows[1] and intro.rows[1].text.text)
@@ -1886,16 +1931,16 @@ local rsChip, etterChip, kaputtChip = chipByID.ryddesekk, chipByID.etter, chipBy
 local matChip, kbChip, evChip, roChip = chipByID.materialer, chipByID.keybinds, chipByID.events, chipByID.roster
 check("the module asked for (/kast) is the one that opens", rsPanel ~= nil and rsPanel:IsVisible() and rsChip.selected and isGold(rsChip.borderColor))
 check("one chip per module that has content, top to bottom in order",
-    #chipOrder == 17 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
+    #chipOrder == 18 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
     and chipOrder[5] == roChip and chipOrder[6] == chipByID.guildchat and chipOrder[7] == chipByID.guildbank and chipOrder[8] == chipByID.bank
     and chipOrder[9] == chipByID.forslag and chipOrder[10] == chipByID.dungeons and chipOrder[11] == chipByID.quest and chipOrder[12] == chipByID.tactics
-    and chipOrder[13] == chipByID.professions and chipOrder[14] == chipByID.achievements and chipOrder[15] == chipByID.home
-    and chipOrder[16] == etterChip and chipOrder[17] == kaputtChip and chipByID.boom == nil, #chipOrder)
+    and chipOrder[13] == chipByID.raidwheel and chipOrder[14] == chipByID.professions and chipOrder[15] == chipByID.achievements and chipOrder[16] == chipByID.home
+    and chipOrder[17] == etterChip and chipOrder[18] == kaputtChip and chipByID.boom == nil, #chipOrder)
 do
     local ok = true
     -- The default order (the guild leader's choice), test modules last.
-    -- Materials lies under Professions and Guild Bank under Bank: each shows only
-    -- while one of its two is open.
+    -- Materials lies under Professions, Guild Bank under Bank and the Raid wheel
+    -- under Tactics: each shows only while one of its two is open.
     local position = { home = 1, roster = 2, guildchat = 3, dungeons = 4, tactics = 5, quest = 6, bank = 7, events = 8, achievements = 9, professions = 10,
                        ryddesekk = 11, keybinds = 12, forslag = 13, etter = 14, kaputt = 15 }
     for _, chip in ipairs(chipOrder) do
@@ -1903,7 +1948,7 @@ do
         local point, relTo, _, x, y = chip:GetPoint(1)
         -- Fifteen tabs (thirteen modules and two test ones) do not fit 48 apart above
         -- Settings (434 - 48 = 386 high), so they move to floor(386 / 15) = 25 apart and get 23 tall.
-        if chip == matChip or chip == chipByID.guildbank then
+        if chip == matChip or chip == chipByID.guildbank or chip == chipByID.raidwheel then
             if chip:IsShown() then ok = false end
         elseif not (point == "TOPLEFT" and x == 0 and y == -(index - 1) * 25 and chip:GetWidth() == 190 and chip:GetHeight() == 23
             and (index - 1) * 25 + 23 <= 434 - 40) then ok = false end
@@ -6095,15 +6140,17 @@ end)()
         and settings.orderRows[1].name.text == ns.ModuleTitle(ns.modules.home) and settings.orderRows[1].icon.texture == ns.modules.home.icon, orderNames())
     check("the top tab cannot move up, and the bottom one cannot move down",
         not settings.orderRows[1].up:IsEnabled() and settings.orderRows[1].down:IsEnabled()
-        and settings.orderRows[17].up:IsEnabled() and not settings.orderRows[17].down:IsEnabled() and settings.orderRows[18] == nil)
+        and settings.orderRows[18].up:IsEnabled() and not settings.orderRows[18].down:IsEnabled() and settings.orderRows[19] == nil)
     do
-        local bank, under, prof, mat = settings.orderRows[7], settings.orderRows[8], settings.orderRows[11], settings.orderRows[12]
+        local wheelRow = settings.orderRows[6]
+        local bank, under, prof, mat = settings.orderRows[8], settings.orderRows[9], settings.orderRows[12], settings.orderRows[13]
         check("the list is laid out as the menu: a tab that lies under another one stands right below it, a step in, without box and arrows",
             bank.id == "bank" and under.id == "guildbank" and under.child == true and under.name.text == ns.ModuleTitle(ns.modules.guildbank)
             and under.icon.texture == ns.modules.guildbank.icon and (select(4, under.icon:GetPoint(1))) == 16 and (select(4, bank.icon:GetPoint(1))) == 0
             and not under.folder:IsShown() and not under.up:IsShown() and not under.down:IsShown()
             and bank.folder:IsShown() and bank.up:IsShown() and bank.down:IsShown()
-            and prof.id == "professions" and mat.id == "materialer" and mat.child == true and not mat.up:IsShown(),
+            and prof.id == "professions" and mat.id == "materialer" and mat.child == true and not mat.up:IsShown()
+            and settings.orderRows[5].id == "tactics" and wheelRow.id == "raidwheel" and wheelRow.child == true and not wheelRow.up:IsShown(),
             tostring(under.id) .. " " .. tostring(mat.id))
     end
     check("the arrows use the game's own arrow pictures", settings.orderRows[1].up.normalTexture == "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up"
@@ -6112,10 +6159,11 @@ end)()
     rowFor("roster").down.scripts.OnClick(rowFor("roster").down)
     check("moving Members down swaps it with Guild chat in the sidebar at once",
         chipY("home") == 0 and chipY("guildchat") == -25 and chipY("roster") == -50 and chipY("dungeons") == -75 and orderNames():find("^home,guildchat,roster,dungeons,") ~= nil, orderNames())
-    check("...and the order is saved, Materials right after Professions and Guild Bank right after Bank",
-        DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 17
-        and DragonworldDB.tabOrder[7] == "bank" and DragonworldDB.tabOrder[8] == "guildbank"
-        and DragonworldDB.tabOrder[11] == "professions" and DragonworldDB.tabOrder[12] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
+    check("...and the order is saved, the Raid wheel right after Tactics, Guild Bank right after Bank and Materials right after Professions",
+        DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 18
+        and DragonworldDB.tabOrder[5] == "tactics" and DragonworldDB.tabOrder[6] == "raidwheel"
+        and DragonworldDB.tabOrder[8] == "bank" and DragonworldDB.tabOrder[9] == "guildbank"
+        and DragonworldDB.tabOrder[12] == "professions" and DragonworldDB.tabOrder[13] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
     -- Forslag is 13th of 15 now: click its up arrow for as long as it can move.
     local row = rowFor("forslag")
     while row.up:IsEnabled() do
@@ -12703,14 +12751,14 @@ end)()
             if y - row:GetHeight() < -434 then fits = false end
         end
     end
-    check("every tab-order row ends above the bottom of the body", fits and shownRows == 17, shownRows)
+    check("every tab-order row ends above the bottom of the body", fits and shownRows == 18, shownRows)
     click(settings.introButton)
     local intro = win.intro
-    local last = intro.rows[17]
+    local last = intro.rows[18]
     local _, _, _, _, lastY = last.icon:GetPoint(1)
     local lastBottom = lastY - math.max(last.icon:GetHeight(), last.text:GetHeight())
     local nextTop = -434 + 16 + intro.next:GetHeight()
-    check("intro: with 17 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[18] == nil and lastBottom > nextTop,
+    check("intro: with 18 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[19] == nil and lastBottom > nextTop,
         lastBottom .. " / " .. nextTop .. " (row height " .. tostring(intro.introRow) .. ")")
     last.hover.scripts.OnEnter(last.hover)
     check("...and a shortened row shows the whole text when hovered",
@@ -14901,7 +14949,7 @@ end)()
     local craftAt
     for i, file in ipairs(ADDON_FILES) do if file.name == "CraftSearch.lua" then craftAt = i end end
     check("craft: a module without a tab or a sidebar chip, loaded right after the recipe window, and /dw help lists /dw craft",
-        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 17
+        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 18
         and craftAt ~= nil and ADDON_FILES[craftAt - 1].name == "RecipeWindow.lua" and has("/dw craft - " .. E.CS_TITLE .. ": " .. E.CS_NOTES), chatText())
     clearChat()
 
@@ -18769,10 +18817,13 @@ end
     dw("tactics")
     local tab = DragonworldTacticsScroll and DragonworldTacticsScroll.parent
     local d = tab.detail
-    check("tactics tab: /dw tactics opens the tab on a member, its chip lit, right after Dungeons in the list of tabs",
+    -- (With the Raid wheel's chip under it, sixteen chips stand 24 apart.)
+    check("tactics tab: /dw tactics opens the tab on a member, its chip lit, right after Dungeons in the list of tabs, the Raid wheel's chip right under it",
         win:IsShown() and tab:IsVisible() and tab.parent == win.content and chipByID.tactics.selected and chipByID.tactics.label.text == "Taktikk"
         and chipByID.tactics.icon.texture == "Interface\\Icons\\INV_Misc_Map_01" and ns.modules.tactics.CreatePanel ~= nil
-        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 25)
+        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 24
+        and chipByID.raidwheel:IsShown() and not chipByID.raidwheel.selected and chipByID.raidwheel.label.text == "Raidhjul"
+        and select(5, chipByID.raidwheel:GetPoint(1)) == select(5, chipByID.tactics:GetPoint(1)) - 24 and chipByID.tactics.more.text == "-")
     check("tactics tab: with no tactics it says what the tab is for and how to start",
         tab.empty:IsShown() and tab.empty.text == N.TAC_EMPTY and not d:IsShown() and tab.hint:IsShown() and tab.hint.text == N.TAC_HINT
         and not tab.bar:IsShown() and tab.newButton.label.text == "Ny taktikk" and tab.content:GetHeight() == 1)
@@ -20299,9 +20350,9 @@ end)()
             button = DragonworldRaidWheel.pie
         end
         assert(button:IsVisible(), "clicked a button of the wheel that is not showing")
-        assert(button.clickTypes and (button.clickTypes.LeftButtonDown or button.clickTypes.LeftButtonUp), "a button of the wheel that listens for no click")
+        assert(FAKE_HEARS(button, "LeftButton", true) or FAKE_HEARS(button, "LeftButton", false), "a button of the wheel that listens for no click")
         for _, down in ipairs({ true, false }) do
-            if button.clickTypes[down and "LeftButtonDown" or "LeftButtonUp"] then
+            if FAKE_HEARS(button, "LeftButton", down) then
                 button.scripts.OnClick(button, "LeftButton", down)
                 if button.scripts.PostClick then button.scripts.PostClick(button, "LeftButton", down) end
             end
@@ -20341,7 +20392,7 @@ end)()
 
     -- The texts.
     do
-        local keys = { "TAC_WHEEL", "TAC_WHEEL_BUTTON_TIP", "TAC_WHEEL_TITLE", "TAC_WHEEL_HINT", "TAC_WHEEL_ALL", "TAC_WHEEL_INSTANCE_TIP", "TAC_WHEEL_SAVED",
+        local keys = { "TAC_WHEEL", "TAC_WHEEL_BUTTON_TIP", "TAC_WHEEL_HINT", "TAC_WHEEL_ALL", "TAC_WHEEL_INSTANCE_TIP", "TAC_WHEEL_SAVED",
             "TAC_WHEEL_NEW_FOR", "TAC_WHEEL_CALLS", "TAC_WHEEL_WHERE", "TAC_WHEEL_CHANNEL_TIP", "TAC_WHEEL_CH_GROUP", "TAC_WHEEL_CH_RW", "TAC_WHEEL_CH_YELL",
             "TAC_WHEEL_CH_SAY", "TAC_WHEEL_TO_RAID", "TAC_WHEEL_TO_RW", "TAC_WHEEL_TO_PARTY", "TAC_WHEEL_TO_INSTANCE", "TAC_WHEEL_TO_SAY", "TAC_WHEEL_TO_YELL",
             "TAC_WHEEL_GOES_TO", "TAC_WHEEL_SPEECH", "TAC_WHEEL_SPEECH_HEAD", "TAC_WHEEL_FILL_TIP", "TAC_WHEEL_SPEECH_N", "TAC_WHEEL_OWN", "TAC_WHEEL_OWN_TIP",
@@ -20350,10 +20401,12 @@ end)()
             "TAC_WHEEL_LATER", "TAC_WHEEL_COMBAT", "TAC_WHEEL_EMPTY", "TAC_WHEEL_BAR_TIP", "TAC_WHEEL_FOLD", "TAC_WHEEL_FOLD_TIP", "TAC_WHEEL_CLOSE",
             "TAC_WHEEL_CLOSE_TIP", "TAC_WHEEL_SETUP", "TAC_WHEEL_SETUP_TIP", "TAC_SPEECH_FOE", "TAC_SPEECH_US",
             "TAC_WHEEL_READ", "TAC_WHEEL_READ_TIP", "TAC_WHEEL_VOICE", "TAC_WHEEL_VOICE_LEADER", "TAC_WHEEL_VOICE_TIP", "TAC_WHEEL_SPEECH_STEPS",
-            "TAC_WHEEL_UNFOLD", "TAC_WHEEL_SIZE", "TAC_WHEEL_SIZE_TIP", "TAC_WHEEL_NO_SPEECH" }
+            "TAC_WHEEL_UNFOLD", "TAC_WHEEL_SIZE", "TAC_WHEEL_SIZE_TIP", "TAC_WHEEL_NO_SPEECH",
+            "TAC_WHEEL_KEYS", "TAC_WHEEL_KEYS_TIP", "TAC_WHEEL_KEY_IS", "TAC_WHEEL_KEY_CALL", "TAC_WHEEL_KEY_SPEECH" }
         for n = 1, 8 do
             keys[#keys + 1] = "TAC_WHEEL_EX_" .. n
             keys[#keys + 1] = "TAC_SPEECH_" .. n
+            keys[#keys + 1] = "TAC_WHEEL_AT_" .. n
         end
         local missing, wrong, loose = {}, {}, {}
         for _, language in ipairs(ns.LANGUAGES) do
@@ -20394,7 +20447,7 @@ end)()
     end
 
     check("raid wheel: nothing is built before it is used, and the file leaves no names of its own behind",
-        DragonworldRaidWheel == nil and DragonworldRaidWheelSetup == nil and T.Wheel == W and rawget(_G, "W") == nil and rawget(_G, "S") == nil
+        DragonworldRaidWheel == nil and DragonworldRaidWheelTab == nil and T.Wheel == W and rawget(_G, "W") == nil and rawget(_G, "S") == nil
         and type(T.OpenWheel) == "function" and type(T.ToggleWheel) == "function")
 
     -- The saved wheels ("sets").
@@ -20512,10 +20565,11 @@ end)()
         and f.fold.frameRefs.ring == f.ring and f.fold:GetAttribute("_onclick") == W.FOLD_SNIPPET)
     check("raid wheel: the disc is one button, whose secure snippet picks the wedge under the mouse before each click, and it hears the click on its way up only",
         W.wedging == true and f.pie.wraps.OnClick == W.PIE_SNIPPET and f.pie:GetAttribute("type") == "macro"
-        and f.pie:GetAttribute("useOnKeyDown") == false and f.pie.clickTypes.LeftButtonUp and not f.pie.clickTypes.LeftButtonDown)
+        and f.pie:GetAttribute("useOnKeyDown") == false and FAKE_HEARS(f.pie, "LeftButton", false) and not FAKE_HEARS(f.pie, "LeftButton", true)
+        and FAKE_HEARS(f.pie, "w3", false) and not FAKE_HEARS(f.pie, "w3", true))
     check("raid wheel: the speech steps through its lines with a secure snippet before each click, which hears the click on its way up only",
         W.stepping == true and f.steps.template == "SecureHandlerBaseTemplate" and f.steps.protected and f.speech.wraps.OnClick == W.STEP_SNIPPET
-        and f.speech:GetAttribute("useOnKeyDown") == false and f.speech.clickTypes.LeftButtonUp and not f.speech.clickTypes.LeftButtonDown)
+        and f.speech:GetAttribute("useOnKeyDown") == false and FAKE_HEARS(f.speech, "LeftButton", false) and not FAKE_HEARS(f.speech, "LeftButton", true))
     check("raid wheel: the mouse over the medallion runs a secure snippet too, that brings a folded wheel out",
         W.peeking == true and f.speech.wraps.OnEnter == W.PEEK_SNIPPET and f.speech.frameRefs.ring == f.ring and f.ring:GetAttribute("linger") == W.LINGER)
     check("raid wheel: the medallion lies over the disc and the knob over the medallion, and the medallion's corners are no part of it",
@@ -20774,6 +20828,89 @@ end)()
         flush()
     end
 
+    -- Keys: Bindings.xml puts each wedge and the speech in the game's Keybindings.
+    do
+        local commands, sections = {}, {}
+        for command, section in (ADDON_BINDINGS or ""):gmatch('<Binding name="([^"]+)" category="([^"]+)"') do
+            commands[#commands + 1] = command
+            sections[section] = true
+        end
+        local want, named = {}, true
+        for slot = 1, 8 do
+            want[slot] = W.KeyCommand(slot)
+            named = named and _G["BINDING_NAME_" .. want[slot]] == N.TAC_WHEEL_KEY_CALL:format(slot, N["TAC_WHEEL_AT_" .. slot])
+        end
+        want[9] = W.KeyCommand(nil)
+        check("raid wheel: Bindings.xml gives each wedge and the speech a key in the game's Keybindings, in a section Dragonworks, named in the chosen language",
+            ADDON_BINDINGS ~= nil and same(commands, want) and same(sections, { Dragonworks = true }) and named and _G["BINDING_NAME_" .. want[9]] == N.TAC_WHEEL_KEY_SPEECH
+            and want[3] == "CLICK DragonworldRaidWheelWedges:w3" and want[9] == "CLICK DragonworldRaidWheelSpeech:LeftButton"
+            and _G[want[3]:match("^CLICK ([^:]+)")] == f.pie and _G[want[9]:match("^CLICK ([^:]+)")] == f.speech, table.concat(commands, ", "))
+
+        -- The player has set F1 for the third wedge and Shift-F2 for the speech.
+        local keptBindings = BINDINGS
+        BINDINGS = { { want[3], "Dragonworks", "F1" }, { want[9], "Dragonworks", "SHIFT-F2" } }
+        local lines = W.SpeechLines(W.Current())
+        MACRO_LINES = {}
+        cursor[1], cursor[2] = 0, 0 -- (the mouse far from the wheel)
+        FAKE_KEY(want[3])
+        check("raid wheel: a wedge's key sends its line once, wherever the mouse is, and the wedge lights up",
+            ran() == "/s " .. N.TAC_WHEEL_EX_3 and f.pie:GetAttribute("clicked") == 3 and wedge(3).flash:IsShown())
+        flushNow()
+        FAKE_KEY(want[9])
+        check("raid wheel: the speech's key sends its next line, once", ran() == "/s " .. lines[1] and f.speech:GetAttribute("step") == 2 and f.speech.flash:IsShown())
+        flushNow()
+        mouseOn(3)
+        check("raid wheel: a wedge's tooltip says its key", tip(f.pie) == N.TAC_WHEEL_EX_3 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_SAY) .. " / " .. N.TAC_WHEEL_KEY_IS:format("F1"), tip(f.pie))
+        mouseOn(2)
+        check("raid wheel: ...and one without a key says none", tip(f.pie) == N.TAC_WHEEL_EX_2 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N.TAC_WHEEL_TO_SAY), tip(f.pie))
+        check("raid wheel: ...as does the speech's, as the game writes the key", tip(f.speech):sub(-#N.TAC_WHEEL_KEY_IS:format("Shift-F2") - 3) == " / " .. N.TAC_WHEEL_KEY_IS:format("Shift-F2"), tip(f.speech))
+        cursor[1], cursor[2] = 0, 0
+
+        -- A key for an empty wedge, and the mouse's other buttons on the disc.
+        W.Current().calls[6].t = ""
+        W.Apply()
+        FAKE_KEY(want[6])
+        mouseOn(5)
+        for _, down in ipairs({ true, false }) do
+            if FAKE_HEARS(f.pie, "RightButton", down) then
+                f.pie.scripts.OnClick(f.pie, "RightButton", down)
+                f.pie.scripts.PostClick(f.pie, "RightButton", down)
+            end
+        end
+        check("raid wheel: a key for an empty wedge sends nothing, nor does the mouse's right button on the disc (which it hears, for the keys)",
+            ran() == "" and f.pie:GetAttribute("clicked") == 0 and not wedge(6).flash:IsShown() and not wedge(5).flash:IsShown())
+        cursor[1], cursor[2] = 0, 0
+        W.FillExamples(W.Current())
+        W.Apply()
+
+        -- Folded, in a fight, closed.
+        click(f.fold)
+        FAKE_KEY(want[3])
+        check("raid wheel: the keys work on a folded wheel too, which stays folded", ran() == "/s " .. N.TAC_WHEEL_EX_3 and not f.ring:IsShown())
+        click(f.fold)
+        fire("PLAYER_REGEN_DISABLED")
+        inCombat = true
+        FAKE_KEY(want[3])
+        FAKE_KEY(want[9])
+        check("raid wheel: ...and during a fight", ran() == "/s " .. N.TAC_WHEEL_EX_3 .. " | /s " .. lines[2])
+        inCombat = false
+        fire("PLAYER_REGEN_ENABLED")
+        flushNow()
+        press(f.close)
+        local step = f.speech:GetAttribute("step")
+        FAKE_KEY(want[3])
+        FAKE_KEY(want[9])
+        check("raid wheel: with the wheel closed the keys do nothing: nothing is sent or lit, and the speech stays where it was",
+            not f:IsShown() and ran() == "" and f.pie:GetAttribute("clicked") == 0 and not wedge(3).flash:IsShown() and not f.speech.flash:IsShown()
+            and f.speech:GetAttribute("step") == step and f.pie:GetAttribute("onscreen") == false and f.speech:GetAttribute("onscreen") == false)
+        dw("tactics wheel")
+        FAKE_KEY(want[3])
+        check("raid wheel: ...and work again when it is back", f:IsShown() and ran() == "/s " .. N.TAC_WHEEL_EX_3 and f.pie:GetAttribute("onscreen") == true)
+        flushNow()
+        BINDINGS = keptBindings
+        W.RestartSpeech()
+    end
+
     -- Moving, closing, and coming back after a reload.
     f.bar:Fire("OnDragStart")
     check("raid wheel: it is dragged by the bar under the disc", f.moving == true and f.dragging == true)
@@ -20806,28 +20943,51 @@ end)()
     press(f.close)
     check("raid wheel: the x takes the wheel away, and that is remembered", not f:IsShown() and wheel().shown == false)
 
-    -- The setup window.
+    -- The Raid wheel tab, under Tactics in the main window.
     TAC.fresh({})
     local specials = #UISpecialFrames
     T.OpenWheel({ inst = 4, instName = "The Deadmines", boss = "Edwin VanCleef" })
-    local s = DragonworldRaidWheelSetup
+    local s = DragonworldRaidWheelTab
     local U = T.UI
-    check("raid wheel: the setup window opens with the wheel, on the wheel for the tactic's fight",
-        s ~= nil and s:IsShown() and f:IsShown() and s.parent == UIParent and s.strata == "DIALOG" and s.level == 150 and s.movable
-        and #UISpecialFrames == specials + 1 and UISpecialFrames[#UISpecialFrames] == "DragonworldRaidWheelSetup"
+    check("raid wheel: its settings are a tab of their own, under Tactics, with the wheel's name and icon",
+        ns.modules[W.MODULE_ID] == W.module and W.module.personal == true and W.module.icon == W.ICON and ns.ModuleTitle(W.module) == N.TAC_WHEEL
+        and ns.TabParent(W.MODULE_ID) == "tactics" and ns.ModuleNotes(W.module) == N.TAC_WHEEL_HINT)
+    check("raid wheel: the Tactics tab's button opens that tab with the wheel, on the wheel for the tactic's fight",
+        s ~= nil and s:IsVisible() and f:IsShown() and ns.IsModuleShown(W.MODULE_ID) and s.parent == win.content and #UISpecialFrames == specials
+        and chipByID.raidwheel.selected and chipByID.raidwheel:IsShown() and chipByID.tactics:IsShown() and chipByID.tactics.more.text == "-"
         and wheel().current == "the deadmines\tedwin vancleef" and s.instChip.label.text == "The Deadmines" and s.bossBox:GetText() == "Edwin VanCleef" and f.title.text == "Edwin VanCleef")
     check("raid wheel: its texts are in the chosen language",
-        s.heading.text == N.TAC_WHEEL_TITLE and s.hint.text == N.TAC_WHEEL_HINT and s.callsLabel.text == N.TAC_WHEEL_CALLS and s.whereLabel.text == N.TAC_WHEEL_WHERE
+        s.hint.text == N.TAC_WHEEL_HINT and s.callsLabel.text == N.TAC_WHEEL_CALLS
         and s.rows[1].box:GetText() == N.TAC_WHEEL_EX_1 and s.rows[1].chip.label.text == N.TAC_WHEEL_CH_RW and s.speechLabel.text == N.TAC_WHEEL_SPEECH_HEAD
         and s.fillTip.text == N.TAC_WHEEL_FILL_TIP and s.speechName.text == N.TAC_WHEEL_SPEECH_N:format(1, 8) and s.speechChannel.label.text == N.TAC_WHEEL_CH_GROUP
         and s.random.label.text == N.TAC_WHEEL_RANDOM and s.show.label.text == N.TAC_WHEEL_HIDE and s.examples.label.text == N.TAC_WHEEL_EXAMPLES
-        and s.delete.label.text == N.TAC_WHEEL_DELETE and s.close.label.text == N.TAC_ED_CLOSE and s.message.text == "")
+        and s.delete.label.text == N.TAC_WHEEL_DELETE and s.message.text == "")
+    check("raid wheel: beside the callouts' heading it says where their keys are set, in the game's own word for its page of keys, and more on it under the mouse",
+        s.keys.text == N.TAC_WHEEL_KEYS:format("Keybindings") and same(s.keys.color, T.UI.GREY)
+        and tip(s.keysTip) == N.TAC_WHEEL_KEYS:format("Keybindings") .. " / " .. N.TAC_WHEEL_KEYS_TIP, tip(s.keysTip))
+    SETTINGS_KEYBINDINGS_LABEL = "Tastaturbelegung"
+    s:Hide()
+    s:Show()
+    check("raid wheel: ...as a German game writes it", s.keys.text == N.TAC_WHEEL_KEYS:format("Tastaturbelegung"))
+    SETTINGS_KEYBINDINGS_LABEL = nil
     check("raid wheel: it shows the speech as it will be sent",
         s.preview:IsShown() and s.preview.text == table.concat(speechLines(N.TAC_SPEECH_1, "Edwin VanCleef", guild), "\n") and not s.own[1]:IsShown())
+    check("raid wheel: a callout too long for its field shows from its start, and the field's tooltip has the whole callout and where it goes",
+        s.rows[2].box.cursor == 0 and s.rows[8].box.cursor == 0 and s.rows[2].box:GetText() == N.TAC_WHEEL_EX_2
+        and tip(s.rows[2].box) == N.TAC_WHEEL_EX_2 .. " / " .. N.TAC_WHEEL_GOES_TO:format(N[W.TARGETS[W.Where("rw")].key]), tip(s.rows[2].box))
     do
+        -- Callouts 1 to 4 in the left column, 5 to 8 in the right one, each row level with its neighbour.
+        local function at(region) local left, top = TAC.box(region, s) return left, top end
+        local l1, t1 = at(s.rows[1].box)
+        local l4, t4 = at(s.rows[4].box)
+        local l5, t5 = at(s.rows[5].box)
+        local l8, t8 = at(s.rows[8].chip)
+        check("raid wheel: the callouts stand in two columns of four, 1 to 4 on the left and 5 to 8 on the right",
+            l1 == 32 and t1 == 98 and l4 == 32 and t4 == 98 + 3 * 26 and l5 == 332 and t5 == 98 and l8 == 476 and t8 == 98 + 3 * 26,
+            ("%s,%s %s,%s %s,%s %s,%s"):format(l1, t1, l4, t4, l5, t5, l8, t8))
         local problems, count = TAC.layoutProblems(s, 8)
-        check("raid wheel: everything in the window lies inside its 560 x 614, none over another",
-            #problems == 0 and count == 30 and s:GetWidth() == 560 and s:GetHeight() == 614, table.concat(problems, "; ") .. " (" .. count .. ")")
+        check("raid wheel: everything in the tab lies inside its 612 x 434, none over another",
+            #problems == 0 and count == 29 and s:GetWidth() == 612 and s:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     do
         local box = s.rows[1].box
@@ -20835,8 +20995,10 @@ end)()
         box:TypeText("Alle bak bossen! ")
         check("raid wheel: what is typed in a row is on the wheel at once, and the field keeps what is being typed",
             W.Current().calls[1].t == "Alle bak bossen!" and wedge(1).label.text == "Alle bak bossen!" and macroOf(1) == "/s Alle bak bossen!"
-            and box:GetText() == "Alle bak bossen! ")
+            and box:GetText() == "Alle bak bossen! " and box.cursor == #"Alle bak bossen! ")
         box:ClearFocus()
+        box:Fire("OnEditFocusLost") -- (the game runs it when the field lets go)
+        check("raid wheel: ...and shows its start again when you are done typing", box.cursor == 0)
     end
     press(s.rows[1].chip)
     check("raid wheel: a click on where a callout goes steps to the next choice: from raid warning to yell",
@@ -20861,7 +21023,7 @@ end)()
         ran() == "" and not f.speech.flash:IsShown() and tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_NO_SPEECH, tip(f.speech))
     do
         local problems, count = TAC.layoutProblems(s, 8)
-        check("raid wheel: ...which lie inside the window too", #problems == 0 and count == 35, table.concat(problems, "; ") .. " (" .. count .. ")")
+        check("raid wheel: ...which lie inside the tab too", #problems == 0 and count == 34, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     typeInto(s.own[1], "Nå tar vi {boss}!")
     typeInto(s.own[3], "For {GUILD}!")
@@ -20941,6 +21103,37 @@ end)()
     check("raid wheel: the window's button takes the wheel away, and then offers to bring it back", not f:IsShown() and wheel().shown == false and s.show.label.text == N.TAC_WHEEL_SHOW)
     press(s.show)
     check("raid wheel: ...and brings it back", f:IsShown() and s.show.label.text == N.TAC_WHEEL_HIDE)
+
+    -- The main window lies a layer over the wheel. Shown from the tab while the
+    -- window covers its middle, the wheel moves out beside the window.
+    do
+        local keptPos, keptWidth = wheel().pos, UIParent.width
+        UIParent.width = 1600
+        local function showOver(windowRect, middleX, scale)
+            press(s.show)
+            win.rect = windowRect -- left, bottom, width, height on the screen
+            f.scale = scale       -- (the wheel's scale on the screen, as the game gives it)
+            local across = W.HUB  -- the medallion, in the wheel's own units
+            f.rect = { middleX / (scale or 1) - across / 2, 400 / (scale or 1) - across / 2, across, across }
+            press(s.show)
+            return wheel().pos
+        end
+        local pos = showOver({ 400, 200, 840, 540 }, 800)
+        check("raid wheel: shown from the tab under the main window, the wheel moves beside it, to the right where there is room, and stays there",
+            f:IsShown() and same(pos, { point = "CENTER", relativePoint = "BOTTOMLEFT", x = 1240 + 8 + W.SIZE / 2, y = 400 })
+            and select(2, f:GetPoint(1)) == UIParent and select(4, f:GetPoint(1)) == 1240 + 8 + W.SIZE / 2 and select(5, f:GetPoint(1)) == 400)
+        pos = showOver({ 600, 200, 840, 540 }, 800, 1.5)
+        check("raid wheel: ...to the left when there is no room on the right, with room for the wheel at its size",
+            same(pos, { point = "CENTER", relativePoint = "BOTTOMLEFT", x = 600 - 8 - W.SIZE * 1.5 / 2, y = 400 }), pos and pos.x)
+        wheel().pos = nil
+        pos = showOver({ 100, 200, 1400, 540 }, 800)
+        check("raid wheel: ...and stays where it is when there is room on neither side", pos == nil)
+        pos = showOver({ 400, 200, 840, 540 }, 1300)
+        check("raid wheel: ...as it does when the window does not cover its middle", pos == nil)
+        win.rect, f.rect, f.scale, UIParent.width = nil, nil, nil, keptWidth
+        wheel().pos = keptPos
+        W.Place(f, "pos", "CENTER", 330, 120)
+    end
     fire("PLAYER_REGEN_DISABLED") -- (just before the game locks the secure frames)
     inCombat = true
     check("raid wheel: during a fight the window says that changes wait for the end of it", s.message.text == N.TAC_WHEEL_LATER and same(s.message.color, U.ORANGE))
@@ -20950,14 +21143,16 @@ end)()
     fire("PLAYER_REGEN_ENABLED")
     check("raid wheel: ...until the fight is over", wedge(2).label.text == "Under kampen" and s.message.text == "" and not W.pending)
     press(f.gear)
-    check("raid wheel: the gear on the wheel's bar closes the window", not s:IsShown())
+    check("raid wheel: the gear on the wheel's bar closes the main window while it shows the Raid wheel tab", not win:IsShown() and not s:IsVisible())
     press(f.gear)
-    check("raid wheel: ...and opens it", s:IsShown())
+    check("raid wheel: ...and opens it on that tab", win:IsShown() and s:IsVisible() and ns.IsModuleShown(W.MODULE_ID))
     ns.SetLanguage("en", true)
-    check("raid wheel: the window and the ready speech follow the language",
-        s.heading.text == ns.strings.en.TAC_WHEEL_TITLE
+    check("raid wheel: the tab, the ready speech and the keys' names follow the language",
+        s.hint.text == ns.strings.en.TAC_WHEEL_HINT and s.keys.text == ns.strings.en.TAC_WHEEL_KEYS:format("Keybindings")
         and f.speech.label.text == ns.strings.en.TAC_WHEEL_SPEECH .. " 1/" .. #speechLines(ns.strings.en.TAC_SPEECH_6, "", guild)
-        and speechMacro(f.speech) == macro("/s", speechLines(ns.strings.en.TAC_SPEECH_6, "", guild)))
+        and speechMacro(f.speech) == macro("/s", speechLines(ns.strings.en.TAC_SPEECH_6, "", guild))
+        and _G["BINDING_NAME_" .. W.KeyCommand(2)] == "Raid wheel: callout 2 (top right)" and _G["BINDING_NAME_" .. W.KeyCommand(nil)] == ns.strings.en.TAC_WHEEL_KEY_SPEECH,
+        _G["BINDING_NAME_" .. W.KeyCommand(2)])
     ns.SetLanguage("nb", true)
 
     -- The words fit their places in every language.
@@ -20968,6 +21163,8 @@ end)()
             return right - left
         end
         local chip, random, examples, name, speech = room(s.rows[1].chip.label, s), room(s.random.label, s), room(s.examples.label, s), room(s.speechName, s), room(f.speech.label, f)
+        local keysLeft, _, keysRight = TAC.box(s.keys, s)
+        local examplesLeft = TAC.box(s.examples, s)
         for _, language in ipairs(ns.LANGUAGES) do
             local t = ns.strings[language.code]
             local function fits(key, space, text)
@@ -20979,15 +21176,18 @@ end)()
             fits("TAC_WHEEL_OWN", name)
             fits("TAC_WHEEL_SPEECH_N", name, t.TAC_WHEEL_SPEECH_N:format(8, 8))
             fits("TAC_WHEEL_SPEECH", speech, t.TAC_WHEEL_SPEECH .. " 5/5")  -- with how far it has come
-            fits("TAC_WHEEL_SHOW", 150)
-            fits("TAC_WHEEL_HIDE", 150)
-            fits("TAC_WHEEL_DELETE", 110)
-            fits("TAC_WHEEL_ALL", 230 - 24)
-            fits("TAC_WHEEL_WHERE", s:GetWidth() - 16 - 404)                  -- from the column of choices to the edge
-            fits("TAC_WHEEL_SPEECH_HEAD", 200 - 16 - 8)                       -- up to the line on {boss} and {guild}
+            fits("TAC_WHEEL_SHOW", s.show:GetWidth() - 12)
+            fits("TAC_WHEEL_HIDE", s.show:GetWidth() - 12)
+            fits("TAC_WHEEL_DELETE", s.delete:GetWidth() - 12)
+            fits("TAC_SURE", s.delete:GetWidth() - 12)
+            fits("TAC_WHEEL_ALL", s.instChip:GetWidth() - 24)
+            fits("TAC_WHEEL_SPEECH_HEAD", 200 - 12 - 8)                       -- up to the line on {boss} and {guild}
             fits("TAC_WHEEL_FILL_TIP", s.fillTip:GetWidth())
             fits("TAC_WHEEL_HINT", s.hint:GetWidth())                          -- one line
-            fits("TAC_WHEEL_TITLE", 464 - 16)                                  -- up to Close
+            fits("TAC_WHEEL_CALLS", keysLeft - 12 - 8)                         -- up to where the keys are set
+            fits("TAC_WHEEL_KEYS", keysRight - keysLeft, t.TAC_WHEEL_KEYS:format("Keybindings"))
+            fits("TAC_WHEEL_KEYS", keysRight - keysLeft, t.TAC_WHEEL_KEYS:format("Tastaturbelegung"))
+            fits("TAC_ED_INSTANCE", 222 - 12 - 8)                              -- up to Boss
             fits("TAC_WHEEL_READ", room(s.read.label, s))
             fits("TAC_WHEEL_SIZE", room(s.size.label, s), t.TAC_WHEEL_SIZE:format(150))
             for n = 1, 8 do
@@ -21005,8 +21205,10 @@ end)()
                 end
             end
         end
-        check("raid wheel: every text of the window and the wheel fits its place in all 7 languages",
-            #tight == 0 and chip == 134 and random == 104 and name == 180 and speech == W.HUB - 16, table.concat(tight, ", ") .. " (" .. chip .. " " .. random .. " " .. name .. " " .. speech .. ")")
+        check("raid wheel: every text of the tab and the wheel fits its place in all 7 languages",
+            #tight == 0 and chip == 118 and random == 84 and examples == 122 and name == 190 and speech == W.HUB - 16
+            and keysLeft == 100 and keysRight == 464 and examplesLeft == 472,
+            table.concat(tight, ", ") .. " (" .. chip .. " " .. random .. " " .. name .. " " .. speech .. " " .. keysLeft .. "-" .. keysRight .. ")")
     end
 
     -- Every ready speech goes out whole, also with long names.
@@ -21062,10 +21264,18 @@ end)()
         for _, candidate in ipairs(tab.rows) do
             if candidate:IsShown() and candidate.label.text == "Hjulprøve" then press(candidate) end
         end
-        s:Hide()
+        W.Hide()
         press(tab.wheelButton)
-        check("raid wheel: ...which opens the wheel and its window on the wheel for the chosen tactic's fight",
-            s:IsShown() and f:IsShown() and wheel().current == "molten core\tragnaros" and s.instChip.label.text == "Molten Core" and s.bossBox:GetText() == "Ragnaros")
+        check("raid wheel: ...which opens the Raid wheel tab and shows the wheel, on the wheel for the chosen tactic's fight",
+            ns.IsModuleShown(W.MODULE_ID) and s:IsVisible() and not tab:IsVisible() and f:IsShown() and wheel().current == "molten core\tragnaros"
+            and s.instChip.label.text == "Molten Core" and s.bossBox:GetText() == "Ragnaros")
+        press(chipByID.tactics)
+        check("raid wheel: a click on Tactics goes back to the tactics, with the Raid wheel's chip still under it",
+            tab:IsVisible() and not s:IsVisible() and chipByID.raidwheel:IsShown() and chipByID.tactics.more.text == "-")
+        press(chipByID.home)
+        check("raid wheel: ...which goes away while another tab is open, leaving a plus on Tactics",
+            not chipByID.raidwheel:IsShown() and chipByID.tactics.more.text == "+")
+        ns.OpenModule("tactics")
         dw("tactics hjul")
         local hidden = not f:IsShown()
         dw("tactics ROUE")
@@ -21087,7 +21297,7 @@ end)()
         local function low(text) return "<pitch absmiddle=\"-6\">" .. text .. "</pitch>" end
         -- A chat line as the game sends it: text, sender, ..., the writer's GUID 12th.
         local function said(event, text, name, guid) fire(event, text, name, "Common", "", name, "", 0, 0, "", 7, 1234, guid) end
-        local function refresh() s:Hide(); s:Show() end
+        local function refresh() ns.OpenModule(W.MODULE_ID); s:Hide(); s:Show() end
 
         C_VoiceChat = nil
         refresh()

@@ -11,22 +11,22 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.30.1"
+DW.RELEASE = "0.31.0"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1796160778
+DW.RELEASED_AT = 1796507338
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
 -- Written by release.ps1.
-DW.RESTART_RELEASE = "0.30.0"
+DW.RESTART_RELEASE = "0.31.0"
 
 -- What is new in RELEASE: a sentence or two per language. Shown in the update
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "What you write in Chat & Log now has the colour of the chat you are in: green for guild chat, pink for whispers. The intro has a line saying that roleplay is there, and optional.", nb = "Det du skriver i Chat og logg, har nå fargen til chatten du er i: grønn i guild-chat, rosa i hvisking. Introen har fått en linje om at rollespill er med, og valgfritt.", nl = "Wat je in Chat en log typt, heeft nu de kleur van de chat waarin je zit: groen voor guildchat, roze voor fluisteren. De intro zegt nu dat roleplay erbij zit, en niet verplicht is.", de = "Was du in Chat & Protokoll schreibst, hat jetzt die Farbe des Chats, in dem du bist: grün im Gildenchat, rosa beim Flüstern. Das Intro sagt nun, dass Rollenspiel dabei und freiwillig ist.", da = "Det, du skriver i Chat og log, har nu farven fra den chat, du er i: grøn i guildchat, lyserød i whispers. Introen har fået en linje om, at rollespil er med, og frivilligt.", sv = "Det du skriver i Chatt & logg har nu färgen från chatten du är i: grön i guildchatten, rosa i viskningar. Introt har fått en rad om att rollspel finns med, och är frivilligt.", fr = "Ce que tu écris dans Chat & journal a maintenant la couleur du canal où tu es : vert pour la guilde, rose pour les chuchotements. L'intro dit que le jeu de rôle est là, et facultatif." }
+DW.RELEASE_NEWS = { en = "New Raid wheel tab under Tactics: a round wheel with your callouts and a speech before the pull, sent to chat with a click or a key, also during a fight. The callouts can be read aloud.", nb = "Ny fane Raidhjul under Taktikk: et rundt hjul med beskjedene dine og en tale før pull, sendt til chatten med et trykk eller en tast, også midt i en kamp. Beskjedene kan leses opp.", nl = "Nieuw tabblad Raidwiel onder Tactiek: een rond wiel met je callouts en een toespraak voor de pull, met een klik of toets naar de chat, ook tijdens een gevecht. Callouts kunnen voorgelezen worden.", de = "Neuer Tab Kampfrad unter Taktik: ein rundes Rad mit deinen Ansagen und einer Rede vor dem Pull, per Klick oder Taste in den Chat, auch mitten im Kampf. Die Ansagen können vorgelesen werden.", da = "Ny fane Raidhjul under Taktik: et rundt hjul med dine beskeder og en tale før pull, sendt til chatten med et klik eller en tast, også midt i en kamp. Beskederne kan læses op.", sv = "Ny flik Raidhjul under Taktik: ett runt hjul med dina utrop och ett tal före pull, skickade till chatten med ett klick eller en tangent, även mitt i en strid. Utropen kan läsas upp.", fr = "Nouvel onglet Roue de raid sous Tactiques : une roue avec tes annonces et un discours avant le pull, envoyés au chat d'un clic ou d'une touche, même en combat. Les annonces peuvent être lues." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by

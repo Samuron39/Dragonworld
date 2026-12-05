@@ -86,6 +86,13 @@ lua.lua_setglobal(L, to_luastring("ADDON_FOLDER"));
 // ADDON_TOC = the .toc's own text, for the checks of what it calls the addon
 lua.lua_pushstring(L, Uint8Array.from(readNoBom(tocPath)));
 lua.lua_setglobal(L, to_luastring("ADDON_TOC"));
+// ADDON_BINDINGS = the text of the addon's Bindings.xml, which the game reads
+// by itself (not in the .toc), or nil when it has none
+const bindingsPath = path.join(addonDir, "Bindings.xml");
+if (fs.existsSync(bindingsPath)) {
+  lua.lua_pushstring(L, Uint8Array.from(readNoBom(bindingsPath)));
+  lua.lua_setglobal(L, to_luastring("ADDON_BINDINGS"));
+}
 
 const harness = fs.readFileSync(path.join(__dirname, "harness.lua"));
 let status = lauxlib.luaL_loadbuffer(L, Uint8Array.from(harness), harness.length, to_luastring("@harness.lua"));
