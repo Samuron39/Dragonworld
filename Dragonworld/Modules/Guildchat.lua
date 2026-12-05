@@ -528,11 +528,51 @@ end
 -- PC's clock and the game's may differ a little). Each line is matched once,
 -- so a line written twice is kept twice. withId: look for a line from the
 -- stream that has not come as guild chat yet; otherwise for a line that came
--- as guild chat only. Returns the line kept, or nothing.
+-- as guild chat only. skip: a line not to match with. Returns the line kept,
+-- or nothing.
 local MATCH_SECONDS = 180
 
-local function MatchHeard(line, withId)
-    if not (InGuild() and DW.SameCharacter and line.text and line.from) then
+-- The forms a name can be compared in. The two ways give the same person's
+-- name differently: "Echoes Vin" from the stream, and as guild chat "Echoes
+-- Vin-Realm" or "Echoes-Vin" (seen in the game 2026-12-05: every line came
+-- twice when the names were compared with DW.SameCharacter). So the whole name
+-- and the part before the first "-" count, without spaces and "-".
+local function NameForms(name)
+    local forms = {}
+    if type(name) ~= "string" then
+        return forms
+    end
+    local lower = name:lower()
+    forms[(lower:gsub("[%s%-]", ""))] = true
+    local before = lower:match("^([^%-]+)%-")
+    if before then
+        forms[(before:gsub("%s", ""))] = true
+    end
+    forms[""] = nil
+    return forms
+end
+
+local function SameWriter(a, b)
+    local forms = NameForms(a)
+    for form in pairs(NameForms(b)) do
+        if forms[form] then
+            return true
+        end
+    end
+    return false
+end
+
+-- The text as it reads, for comparing: without colours, with a link as its
+-- name, and without spaces at the ends.
+local function SameText(a, b)
+    local function plain(text)
+        return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("^%s+", ""):gsub("%s+$", ""))
+    end
+    return a == b or (type(a) == "string" and type(b) == "string" and plain(a) == plain(b))
+end
+
+local function MatchHeard(line, withId, skip)
+    if not (InGuild() and line.text and line.from) then
         return nil
     end
     for index = #db.messages, 1, -1 do
@@ -543,12 +583,33 @@ local function MatchHeard(line, withId)
         else
             fits = old.e == nil
         end
-        if fits and old.text == line.text and math.abs((old.t or 0) - (line.t or 0)) <= MATCH_SECONDS
-            and DW.SameCharacter(old.from, line.from) then
+        if fits and old ~= skip and math.abs((old.t or 0) - (line.t or 0)) <= MATCH_SECONDS
+            and SameText(old.text, line.text) and SameWriter(old.from, line.from) then
             return old
         end
     end
     return nil
+end
+
+-- Lines kept twice already (by the first try of this view, before the names
+-- were compared as above): the copy that came as guild chat goes. True if any did.
+local function MergeTwins()
+    if not InGuild() then
+        return false
+    end
+    local merged = false
+    for index = #db.messages, 1, -1 do
+        local line = db.messages[index]
+        if line and line.e == nil then
+            local twin = MatchHeard(line, true, line)
+            if twin then
+                twin.heard = true
+                table.remove(db.messages, index)
+                merged = true
+            end
+        end
+    end
+    return merged
 end
 
 -- Takes lines the game has into what is kept: a new one is added, an edited
@@ -655,7 +716,8 @@ local function ReadClubChat()
             end
         end
     end
-    return messages ~= nil and TakeClubLines(messages)
+    local changed = messages ~= nil and TakeClubLines(messages)
+    return MergeTwins() or changed
 end
 
 -- What is kept of the chat changed: what is on the screen follows.

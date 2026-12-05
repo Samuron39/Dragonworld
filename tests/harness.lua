@@ -24825,6 +24825,22 @@ end)()
         fire("CHAT_MSG_GUILD", "lol", "Altine-Vale")
         check("guild history: the same text by someone else is a line of its own", #kept == 6, texts())
 
+        -- As seen in the game: guild chat gives the name with something after a
+        -- "-" that is not this realm, the stream without it; and the text with a
+        -- space at the end.
+        fire("CHAT_MSG_GUILD", "send it ", "Echoes Vin-Forever")
+        GUILD_HISTORY.lines[6] = line(100, 6, "Echoes Vin", "send it")
+        GUILD_HISTORY.have = 6
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[6].messageId)
+        check("guild history: the same line is kept once also when the two ways write the name differently", #kept == 7, texts())
+        -- Lines kept twice before this was in place are made one, the guild chat copy going.
+        kept[#kept + 1] = { t = now + 110, at = now + 110, from = "Echoes Vin-Forever", text = "mailing it" }
+        GUILD_HISTORY.lines[7] = line(110, 7, "Echoes Vin", "mailing it")
+        kept[#kept + 1] = { e = GUILD_HISTORY.lines[7].messageId.epoch, p = 7, t = now + 110, at = now + 110, from = "Echoes Vin", text = "mailing it" }
+        GUILD_HISTORY.have = 7
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line kept twice already is made one", #kept == 8 and kept[8].e ~= nil and kept[8].heard == true and kept[7].e ~= nil, texts())
+
         -- Writing in a guild is still guild chat.
         local sentToGuild = #guildChat
         gc.chatInput:TypeText("Hei guild")
@@ -24835,9 +24851,9 @@ end)()
         -- In a community the guild's stream is left alone.
         community(true)
         local focused = #GUILD_HISTORY.focused
-        GUILD_HISTORY.lines[6] = line(90, 6, "Borin Kuld", "Fra guilden")
-        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[6].messageId)
-        check("guild history: on a character that represents a community, the guild's stream is not read", #kept == 6 and #GUILD_HISTORY.focused == focused, texts())
+        GUILD_HISTORY.lines[8] = line(120, 8, "Borin Kuld", "Fra guilden")
+        fire("CLUB_MESSAGE_ADDED", 7001, 3, GUILD_HISTORY.lines[8].messageId)
+        check("guild history: on a character that represents a community, the guild's stream is not read", #kept == 8 and #GUILD_HISTORY.focused == focused, texts())
         community(false)
 
         ns.OpenModule("ryddesekk")
