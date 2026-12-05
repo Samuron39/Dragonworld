@@ -24841,6 +24841,21 @@ end)()
         fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
         check("guild history: a line kept twice already is made one", #kept == 8 and kept[8].e ~= nil and kept[8].heard == true and kept[7].e ~= nil, texts())
 
+        -- The game writes large numbers to SavedVariables with fewer digits:
+        -- after a /reload the kept identities differ a little from the game's.
+        for _, kept1 in ipairs(kept) do
+            if kept1.e then kept1.e, kept1.k = kept1.e + 3, nil end
+        end
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: after a /reload the history the game gives again is not kept a second time", #kept == 8, texts())
+        -- Lines already kept twice that way are made one.
+        local copy = {}
+        for key, value in pairs(kept[3]) do copy[key] = value end
+        copy.e, copy.k = copy.e + 4, nil
+        table.insert(kept, 4, copy)
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line of the stream kept twice already is made one", #kept == 8, texts())
+
         -- Writing in a guild is still guild chat.
         local sentToGuild = #guildChat
         gc.chatInput:TypeText("Hei guild")

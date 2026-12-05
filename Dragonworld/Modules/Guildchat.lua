@@ -80,7 +80,7 @@ local ROW_HEIGHT = 40
 -- (DragonworldDB.chat), the same in every guild and community.
 --   db.messages = { { t = time (local clock), from = "Name-Realm", text }, ... }, oldest first
 --       (a line from the game's history of the chat also has e and p, the
---        game's identity for it, and own = true when you wrote it; in a guild
+--        game's identity for it, k the same as text (LineKey), and own = true when you wrote it; in a guild
 --        heard = true when it also came as guild chat, see MatchHeard)
 --   db.whispers[key] = {
 --       name   = the name as the game last gave it (used when you reply),
@@ -518,10 +518,6 @@ local function ClubLine(info)
     return line
 end
 
-local function LineKey(line)
-    return ("%.0f:%.0f"):format(line.e, line.p)
-end
-
 -- In a guild a line can come twice: as guild chat (CHAT_MSG_GUILD), and from
 -- the guild's stream. The two have no identity in common, so the same writer
 -- with the same text a short while apart is taken to be the same line (the
@@ -571,6 +567,23 @@ local function SameText(a, b)
     return a == b or (type(a) == "string" and type(b) == "string" and plain(a) == plain(b))
 end
 
+-- A line's identity as text. It is kept with the line (k), because the game
+-- writes large numbers to SavedVariables with fewer digits than it reads them
+-- with: after a /reload a kept e can differ a little from the same line's e
+-- as the game gives it (every line of the guild's chat showed twice in the
+-- game, 2026-12-05).
+local function LineKey(line)
+    return line.k or ("%.0f:%.0f"):format(line.e, line.p)
+end
+
+-- Is this kept line the same line of the stream, by an identity that may have
+-- lost its last digits (see LineKey)? Same place in its second, less than a
+-- second apart, the same writer.
+local function SameClubLine(kept, line)
+    return kept.e ~= nil and kept.p == line.p and math.abs(kept.e - line.e) < 1e6
+        and (line.gone or SameWriter(kept.from, line.from))
+end
+
 local function MatchHeard(line, withId, skip)
     if not (InGuild() and line.text and line.from) then
         return nil
@@ -591,13 +604,29 @@ local function MatchHeard(line, withId, skip)
     return nil
 end
 
--- Lines kept twice already (by the first try of this view, before the names
--- were compared as above): the copy that came as guild chat goes. True if any did.
+-- Lines kept twice already (by the first tries of this view): a line of the
+-- stream kept twice goes once (see LineKey), and in a guild the copy that came
+-- as guild chat goes. True if any did.
 local function MergeTwins()
-    if not InGuild() then
-        return false
-    end
     local merged = false
+    for index = #db.messages, 2, -1 do
+        local line = db.messages[index]
+        if line and line.e ~= nil then
+            for other = index - 1, 1, -1 do
+                local kept = db.messages[other]
+                if SameClubLine(kept, line) then
+                    kept.heard = kept.heard or line.heard
+                    kept.k = kept.k or line.k
+                    table.remove(db.messages, index)
+                    merged = true
+                    break
+                end
+            end
+        end
+    end
+    if not InGuild() then
+        return merged
+    end
     for index = #db.messages, 1, -1 do
         local line = db.messages[index]
         if line and line.e == nil then
@@ -624,6 +653,17 @@ local function TakeClubLines(infos)
     for _, info in ipairs(infos) do
         local line = ClubLine(info)
         local old = line and known[LineKey(line)]
+        if line and not old then
+            -- Kept before a /reload, with an identity that lost its last digits.
+            for _, kept in ipairs(db.messages) do
+                if SameClubLine(kept, line) then
+                    old = kept
+                    old.e, old.k = line.e, LineKey(line)
+                    known[old.k] = old
+                    break
+                end
+            end
+        end
         if line and line.gone then
             if old then
                 old.gone, changed = true, true
@@ -637,9 +677,11 @@ local function TakeClubLines(infos)
             if twin then
                 -- Came as guild chat already: it gets the game's identity and time.
                 twin.e, twin.p, twin.t, twin.own, twin.heard = line.e, line.p, line.t, line.own, true
+                twin.k = LineKey(line)
                 known[LineKey(line)] = twin
             else
-                known[LineKey(line)] = line
+                line.k = LineKey(line)
+                known[line.k] = line
                 db.messages[#db.messages + 1] = line
             end
             changed = true
@@ -1950,6 +1992,17 @@ DW.AddDebug("guildchat", function(add)
     add("klubb-chat (guild/community): stream " .. DW.DebugText(streamId) .. " | følges: " .. DW.DebugText(watched)
         .. " | C_Club.SendMessage: " .. DW.DebugText(C_Club ~= nil and C_Club.SendMessage ~= nil)
         .. " | spurt om historikk: " .. tostring(clubChat.asks or 0))
+    -- Where the kept lines came from: the stream (and also as guild chat), or guild chat only.
+    local fromStream, heard, chatOnly = 0, 0, 0
+    for _, line in ipairs(db.messages) do
+        if line.e then
+            fromStream = fromStream + 1
+            heard = heard + (line.heard and 1 or 0)
+        else
+            chatOnly = chatOnly + 1
+        end
+    end
+    add("linjer fra stream: " .. fromStream .. " (også som guild chat: " .. heard .. ") | bare som guild chat: " .. chatOnly)
 end)
 
 -- Flashing (Alerts.lua) -----------------------------------------------------------
