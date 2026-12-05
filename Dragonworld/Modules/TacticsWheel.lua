@@ -292,6 +292,7 @@ W.SCALES = { 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5 } -- the sizes to choose from
 
 W.MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Tactics\\"
 W.ICON = "Interface\\Icons\\Ability_Warrior_BattleShout" -- on the medallion
+W.RP_HUB_ICON = "Interface\\Icons\\INV_Misc_Book_09" -- on the medallion of an RP set (the RP tab's book)
 W.WEDGE_COLOUR = { 0.30, 0.21, 0.12 } -- a wedge with a callout
 W.EMPTY_COLOUR = { 0.10, 0.08, 0.06 } -- one without
 W.LIGHT_COLOUR = { 1.00, 0.76, 0.28 } -- the wedge under the mouse (added on top)
@@ -1395,6 +1396,7 @@ function W.Apply()
     end
     W.Light(pie, nil) -- (the wedge under the mouse is lit again as it moves)
     local speech = f.speech
+    speech.icon:SetTexture(set and set.rp and W.RP_HUB_ICON or W.ICON)
     local lines = set and W.SpeechLines(set) or {}
     local where = #lines > 0 and W.Where(set.sch) or nil
     local macros = {}

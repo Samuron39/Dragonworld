@@ -26907,7 +26907,7 @@ end)()
     press(s.show)
     check("rp wheel: on the screen, its pieces send the RP lines",
         DragonworldRaidWheel:IsShown() and macroOf(1) == "/e " .. E.RPW_EX_1 and macroOf(2) == "/s " .. E.RPW_EX_2 and macroOf(5) == "/bow"
-        and macroOf(7) == "/y " .. E.RPW_EX_7, tostring(macroOf(1)))
+        and macroOf(7) == "/y " .. E.RPW_EX_7 and DragonworldRaidWheel.speech.icon.texture == W.RP_HUB_ICON, tostring(macroOf(1)))
     check("rp wheel: the introduction has your RP name in it", W.SpeechLines(set)[1] == "Greetings. I am Tess the Bold.", W.SpeechLines(set)[1])
     set.speech = 3
     local withTitle = W.SpeechLines(set)
@@ -26936,7 +26936,8 @@ end)()
     check("rp wheel: the scenes are kept apart from the fights", #sceneKeys == 2 and sceneKeys[1] == "rp:" and sceneKeys[2] == "rp:tavern"
         and not table.concat(fightKeys, ","):find("rp:", 1, true), table.concat(fightKeys, ","))
     ns.OpenModule("raidwheel")
-    check("rp wheel: the Raid wheel's tab puts a fight back on the wheel", wheel().current == W.GENERAL and not W.Current().rp
+    check("rp wheel: the Raid wheel's tab puts a fight back on the wheel, with its own medallion", wheel().current == W.GENERAL and not W.Current().rp
+        and DragonworldRaidWheel.speech.icon.texture == W.ICON
         and W.Current().calls[1].ch == "rw" and wheel().scene == "rp:tavern")
     ns.OpenModule("rpwheel")
     check("rp wheel: ...and the RP wheel's the scene you had last", wheel().current == "rp:tavern" and wheel().fight == W.GENERAL)
