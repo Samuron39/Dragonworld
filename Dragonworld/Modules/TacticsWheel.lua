@@ -1076,6 +1076,16 @@ function W.KeyText(slot)
     return key
 end
 
+-- Puts a grey hint at x on the line of a heading, or further right when the
+-- heading is longer than the room before x (the RP wheel's headings are), so
+-- that the two never overlap. The hint ends at right.
+function S.Beside(hint, heading, x, y, right)
+    local left = math.max(x, 12 + (heading:GetStringWidth() or 0) + 14)
+    hint:ClearAllPoints()
+    hint:SetPoint("TOPLEFT", left, y)
+    hint:SetWidth(math.max(20, right - left))
+end
+
 -- The name of the game's own page of keys, as the game writes it.
 function W.KeysPage()
     for _, name in ipairs({ "SETTINGS_KEYBINDINGS_LABEL", "KEY_BINDINGS" }) do
@@ -1922,6 +1932,7 @@ function S.Refresh()
     f.bossMenu:SetShown(not rp)
     f.callsLabel:SetText(rp and L.RPW_CALLS or L.TAC_WHEEL_CALLS)
     f.keys:SetText(L.TAC_WHEEL_KEYS:format(W.KeysPage()))
+    S.Beside(f.keys, f.callsLabel, S.KEYS_X, S.ROW_Y + 20, S.KEYS_END)
     for slot, row in ipairs(f.rows) do
         local call = set.calls[slot]
         if not row.box:HasFocus() then
@@ -1933,6 +1944,7 @@ function S.Refresh()
 
     f.speechLabel:SetText(rp and L.RPW_SPEECH_HEAD or L.TAC_WHEEL_SPEECH_HEAD)
     f.fillTip:SetText(rp and L.RPW_FILL_TIP or L.TAC_WHEEL_FILL_TIP)
+    S.Beside(f.fillTip, f.speechLabel, 200, S.SPEECH_Y - 2, f:GetWidth() - 12)
     local speech, choices = W.SpeechOf(set), W.SpeechChoices(set)
     if speech == 0 then
         f.speechName:SetText(rp and L.RPW_OWN or L.TAC_WHEEL_OWN)

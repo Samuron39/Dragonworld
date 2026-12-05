@@ -1,6 +1,6 @@
 # Dragonworks Guild
 
-**A guild addon for World of Warcraft Forever.** Everything a guild needs in one window: what happened while you were away, who is online and what they can craft, who wants to run a dungeon, boss tactics drawn on a board, profession leveling routes, your items and materials across all your characters, guild events with sign-up, and more.
+**A guild addon for World of Warcraft Forever.** Everything a guild needs in one window: what happened while you were away, who is online and what they can craft, who wants to run a dungeon, boss tactics drawn on a board and a raid wheel for your callouts, roleplay pages and an RP wheel, profession leveling routes, your items and materials across all your characters, guild events with sign-up, and more.
 
 It works in **any guild**, and in a community. The guild tabs show your own guild, under its own name and with its emblem. The personal tabs and your whispers work on every character, also one without a guild.
 
@@ -23,7 +23,7 @@ Each feature is a tab in the addon's window.
 - **Guild Events**: events with sign-up (coming, maybe, not coming), roles, standby, weekly repeats and reminders. An event can be put in the game's calendar.
 - **Achievements**: a banner with a Gratz! button when a member reaches level 20, 30, 40, 50 or 60, reaches 300 in a profession or completes a Legacy Challenge. Goals for the whole guild, and a welcome for new members.
 - **Guild Bank**: see what is in the guild bank without standing at it.
-- **Chat & Log**: the guild chat with a reply box, your whispers kept per person, and the guild log. New chat lines can be read aloud as they come, each character with a voice of its own. For whispers you choose per person: a button that reads what they wrote, a voice you save for them, and a box that reads their whispers the moment they arrive. You choose which of the voices on your computer reads men and which reads women.
+- **Chat & Log**: the guild chat with a reply box, your whispers kept per person, and the guild log. Guild chat written while you were offline is there when you log in, each line with its time, in a guild as in a community. New chat lines can be read aloud as they come, each character with a voice of its own. For whispers you choose per person: a button that reads what they wrote, a voice you save for them, and a box that reads their whispers the moment they arrive. You choose which of the voices on your computer reads men and which reads women.
 - **RP**: roleplay in one place. Set whether you are in character and what your character does right now, open your RP page, and see everyone in the guild who has one, those in character first. Under it, the **RP wheel** is the raid wheel for roleplay: one wheel per scene (the tavern, a journey) with your lines and emotes for say, emote or yell, the game's own emotes like /bow, and an introduction with your RP name in the middle. **Voices** chooses the voice your character is read aloud with, and which voices on your computer read men and women.
 - **Announcements, Suggestions and polls**: messages from the officers to the whole guild, a suggestion box, and polls any member can start.
 
