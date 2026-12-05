@@ -567,6 +567,26 @@ local function SameText(a, b)
     return a == b or (type(a) == "string" and type(b) == "string" and plain(a) == plain(b))
 end
 
+-- The guild's stream gives the text of a line as a protected code ("|Kw84|k"),
+-- which the game shows as the text but which can't be read or compared (seen
+-- in the game 2026-12-05: every line was kept twice, once with the code and
+-- once with the text as guild chat gave it). Such a line matches a line by the
+-- same writer at most PROTECTED_SECONDS apart (they came 2-3 seconds apart),
+-- whatever its words.
+local PROTECTED_SECONDS = 15
+
+local function Protected(text)
+    return type(text) == "string" and text:find("|K", 1, true) ~= nil
+end
+
+-- Can these two texts, written seconds apart, be the same line?
+local function TextFits(a, b, seconds)
+    if Protected(a) or Protected(b) then
+        return seconds <= PROTECTED_SECONDS
+    end
+    return SameText(a, b)
+end
+
 -- A line's identity as text. It is kept with the line (k), because the game
 -- writes large numbers to SavedVariables with fewer digits than it reads them
 -- with: after a /reload a kept e can differ a little from the same line's e
@@ -595,8 +615,9 @@ end
 
 -- The second way: the same writer and words, close in time.
 local function SameWords(kept, line)
-    return kept.e ~= nil and not line.gone and math.abs(kept.e - line.e) <= SAME_LINE_SECONDS * 1e6
-        and SameText(kept.text, line.text) and SameWriter(kept.from, line.from)
+    local seconds = kept.e ~= nil and math.abs(kept.e - line.e) / 1e6
+    return seconds and not line.gone and seconds <= SAME_LINE_SECONDS
+        and TextFits(kept.text, line.text, seconds) and SameWriter(kept.from, line.from)
 end
 
 local function SameClubLine(kept, line)
@@ -607,6 +628,9 @@ local function MatchHeard(line, withId, skip)
     if not (InGuild() and line.text and line.from) then
         return nil
     end
+    -- The one closest in time, so that lines written one after another by
+    -- the same person are paired in order.
+    local best, bestSeconds
     for index = #db.messages, 1, -1 do
         local old = db.messages[index]
         local fits
@@ -615,12 +639,21 @@ local function MatchHeard(line, withId, skip)
         else
             fits = old.e == nil
         end
-        if fits and old ~= skip and math.abs((old.t or 0) - (line.t or 0)) <= MATCH_SECONDS
-            and SameText(old.text, line.text) and SameWriter(old.from, line.from) then
-            return old
+        local seconds = math.abs((old.t or 0) - (line.t or 0))
+        if fits and old ~= skip and seconds <= MATCH_SECONDS and (not best or seconds < bestSeconds)
+            and TextFits(old.text, line.text, seconds) and SameWriter(old.from, line.from) then
+            best, bestSeconds = old, seconds
         end
     end
-    return nil
+    return best
+end
+
+-- Of two copies of a line, the text worth keeping: the one that can be read.
+local function BetterText(kept, other)
+    if Protected(kept) and other and not Protected(other) then
+        return other
+    end
+    return kept
 end
 
 -- Lines kept twice already (by the first tries of this view). A line of the
@@ -668,6 +701,7 @@ local function MergeTwins(listed)
             local twin = MatchHeard(line, true, line)
             if twin then
                 twin.heard = true
+                twin.text = BetterText(twin.text, line.text)
                 table.remove(db.messages, index)
                 merged = true
             end
@@ -683,6 +717,15 @@ local function TakeClubLines(infos)
     for _, line in ipairs(db.messages) do
         if line.e and line.p then
             known[LineKey(line)] = line
+        end
+    end
+    -- A kept line that this reading has under its own identity is not up
+    -- for matching with another line.
+    for _, info in ipairs(infos) do
+        local line = ClubLine(info)
+        local kept = line and known[LineKey(line)]
+        if kept then
+            taken[kept] = true
         end
     end
     for _, info in ipairs(infos) do
@@ -708,7 +751,8 @@ local function TakeClubLines(infos)
                 old.gone, changed = true, true
             end
         elseif line and old then
-            if old.text ~= line.text then
+            -- (A text that came as guild chat is kept over the stream's code.)
+            if old.text ~= line.text and not (Protected(line.text) and not Protected(old.text)) then
                 old.text, changed = line.text, true
             end
         elseif line then
@@ -718,6 +762,7 @@ local function TakeClubLines(infos)
                 twin.e, twin.p, twin.t, twin.own, twin.heard = line.e, line.p, line.t, line.own, true
                 twin.k = LineKey(line)
                 known[LineKey(line)] = twin
+                taken[twin] = true
             else
                 line.k = LineKey(line)
                 known[line.k] = line
@@ -842,7 +887,8 @@ local function OnClubEvent(event, clubId, streamId, messageId)
             ClubChatChanged()
             -- (In a guild the line is read aloud when it comes as guild chat.)
             local line = event == "CLUB_MESSAGE_ADDED" and DW.IsCommunity() and ClubLine(info)
-            if line and not line.gone and not line.own then
+            -- (A protected code can't be read aloud.)
+            if line and not line.gone and not line.own and not Protected(line.text) then
                 Narrate("chat", line.from, Plain(info.author.guid), line.text)
             end
         end
@@ -1937,6 +1983,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
             local twin = MatchHeard(message, true)
             if twin then
                 twin.heard = true -- the game's stream had it first: it is kept already
+                twin.text = BetterText(twin.text, message.text)
             else
                 AddMessage(message)
             end

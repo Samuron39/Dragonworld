@@ -24875,6 +24875,37 @@ end)()
         check("guild history: a line kept twice under two identities is made one, the history's staying",
             #kept == count and kept[#kept].p == 10, texts())
 
+        -- As in the game: the stream gives the text as a protected code, which
+        -- can't be compared; guild chat gives the words, a few seconds apart.
+        count = #kept
+        fire("CHAT_MSG_GUILD", "first of two", "Psychc Psyching")
+        CLOCK_SHIFT = CLOCK_SHIFT + 5
+        fire("CHAT_MSG_GUILD", "second of two", "Psychc Psyching")
+        CLOCK_SHIFT = CLOCK_SHIFT - 5
+        local p1 = line(2, 30, "Psychc Psyching", "|Kw84|k")
+        p1.messageId.epoch = (time() + 2) * 1e6
+        local p2 = line(7, 31, "Psychc Psyching", "|Kw85|k")
+        p2.messageId.epoch = (time() + 7) * 1e6
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = p1
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = p2
+        GUILD_HISTORY.have = #GUILD_HISTORY.lines
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        local words = {}
+        for _, m in ipairs(kept) do if m.from == "Psychc Psyching" then words[#words + 1] = m.text .. "/" .. tostring(m.p) end end
+        check("guild history: a line whose text the stream gives as a protected code is kept once, with the words guild chat gave, in order",
+            #kept == count + 2 and table.concat(words, ",") == "first of two/30,second of two/31", table.concat(words, ",") .. " / " .. texts())
+        -- Kept twice already that way: made one, with the words.
+        kept[#kept + 1] = { t = time() + 300, at = time() + 300, from = "Aerock Ii", text = "and a ritch twin brother helps :D" }
+        local p3 = line(302, 32, "Aerock Ii", "|Kw86|k")
+        p3.messageId.epoch = (time() + 302) * 1e6
+        kept[#kept + 1] = { e = p3.messageId.epoch, p = 32, t = time() + 302, at = time() + 302, from = "Aerock Ii", text = "|Kw86|k" }
+        GUILD_HISTORY.lines[#GUILD_HISTORY.lines + 1] = p3
+        GUILD_HISTORY.have = #GUILD_HISTORY.lines
+        fire("CLUB_MESSAGE_HISTORY_RECEIVED", 7001, 3, {}, {})
+        check("guild history: a line kept twice with a protected code is made one, and the words stay",
+            #kept == count + 3 and kept[#kept].text == "and a ritch twin brother helps :D" and kept[#kept].e ~= nil, texts())
+        count = #kept
+
         -- Writing in a guild is still guild chat.
         local sentToGuild = #guildChat
         gc.chatInput:TypeText("Hei guild")
