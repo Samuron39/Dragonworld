@@ -576,12 +576,31 @@ local function LineKey(line)
     return line.k or ("%.0f:%.0f"):format(line.e, line.p)
 end
 
--- Is this kept line the same line of the stream, by an identity that may have
--- lost its last digits (see LineKey)? Same place in its second, less than a
--- second apart, the same writer.
-local function SameClubLine(kept, line)
+-- Is this kept line the same line of the stream, though the identities
+-- differ? Either the kept one lost its last digits (see LineKey): the same
+-- place in its second, less than a second apart, the same writer. Or the game
+-- gave the line under two identities (seen in the game 2026-12-05, guild chat:
+-- every line written while the player was online was kept twice, also after
+-- the fix above; most likely one identity came with CLUB_MESSAGE_ADDED and
+-- another with the history): the same writer and text, at most
+-- SAME_LINE_SECONDS apart. (A line written twice that fast by the same person
+-- is then kept once.)
+local SAME_LINE_SECONDS = 60
+
+-- The first way: the identity lost its last digits.
+local function SameIdentity(kept, line)
     return kept.e ~= nil and kept.p == line.p and math.abs(kept.e - line.e) < 1e6
         and (line.gone or SameWriter(kept.from, line.from))
+end
+
+-- The second way: the same writer and words, close in time.
+local function SameWords(kept, line)
+    return kept.e ~= nil and not line.gone and math.abs(kept.e - line.e) <= SAME_LINE_SECONDS * 1e6
+        and SameText(kept.text, line.text) and SameWriter(kept.from, line.from)
+end
+
+local function SameClubLine(kept, line)
+    return SameIdentity(kept, line) or SameWords(kept, line)
 end
 
 local function MatchHeard(line, withId, skip)
@@ -604,20 +623,36 @@ local function MatchHeard(line, withId, skip)
     return nil
 end
 
--- Lines kept twice already (by the first tries of this view): a line of the
--- stream kept twice goes once (see LineKey), and in a guild the copy that came
--- as guild chat goes. True if any did.
-local function MergeTwins()
+-- Lines kept twice already (by the first tries of this view). A line of the
+-- stream kept twice goes once: always when its identity lost digits
+-- (SameIdentity); when the same words came under two identities (SameWords),
+-- only if the game's history has one of them and not the other (listed: the
+-- identities it has now), and then the one it does not have goes. Two lines
+-- the history has both were written twice. In a guild, also the copy that
+-- came as guild chat goes. True if any did.
+local function MergeTwins(listed)
     local merged = false
     for index = #db.messages, 2, -1 do
         local line = db.messages[index]
         if line and line.e ~= nil then
             for other = index - 1, 1, -1 do
                 local kept = db.messages[other]
-                if SameClubLine(kept, line) then
-                    kept.heard = kept.heard or line.heard
-                    kept.k = kept.k or line.k
-                    table.remove(db.messages, index)
+                local drop
+                if SameIdentity(kept, line) then
+                    drop = index
+                elseif listed and SameWords(kept, line) then
+                    local keptListed, lineListed = listed[LineKey(kept)], listed[LineKey(line)]
+                    if keptListed and not lineListed then
+                        drop = index
+                    elseif lineListed and not keptListed then
+                        drop = other
+                    end
+                end
+                if drop then
+                    local gone, stays = db.messages[drop], drop == index and kept or line
+                    stays.heard = stays.heard or gone.heard
+                    stays.k = stays.k or gone.k
+                    table.remove(db.messages, drop)
                     merged = true
                     break
                 end
@@ -644,7 +679,7 @@ end
 -- Takes lines the game has into what is kept: a new one is added, an edited
 -- one gets its new text, a deleted one goes. True if anything changed.
 local function TakeClubLines(infos)
-    local known, changed = {}, false
+    local known, changed, taken = {}, false, {}
     for _, line in ipairs(db.messages) do
         if line.e and line.p then
             known[LineKey(line)] = line
@@ -654,15 +689,19 @@ local function TakeClubLines(infos)
         local line = ClubLine(info)
         local old = line and known[LineKey(line)]
         if line and not old then
-            -- Kept before a /reload, with an identity that lost its last digits.
+            -- Kept under another identity (see SameClubLine). Each kept line
+            -- is matched once per reading.
             for _, kept in ipairs(db.messages) do
-                if SameClubLine(kept, line) then
+                if not taken[kept] and SameClubLine(kept, line) then
                     old = kept
-                    old.e, old.k = line.e, LineKey(line)
+                    old.e, old.p, old.t, old.k = line.e, line.p, line.t, LineKey(line)
                     known[old.k] = old
                     break
                 end
             end
+        end
+        if old then
+            taken[old] = true
         end
         if line and line.gone then
             if old then
@@ -682,6 +721,7 @@ local function TakeClubLines(infos)
             else
                 line.k = LineKey(line)
                 known[line.k] = line
+                taken[line] = true
                 db.messages[#db.messages + 1] = line
             end
             changed = true
@@ -759,7 +799,17 @@ local function ReadClubChat()
         end
     end
     local changed = messages ~= nil and TakeClubLines(messages)
-    return MergeTwins() or changed
+    local listed
+    if messages then
+        listed = {}
+        for _, info in ipairs(messages) do
+            local line = ClubLine(info)
+            if line then
+                listed[LineKey(line)] = true
+            end
+        end
+    end
+    return MergeTwins(listed) or changed
 end
 
 -- What is kept of the chat changed: what is on the screen follows.
@@ -2003,6 +2053,15 @@ DW.AddDebug("guildchat", function(add)
         end
     end
     add("linjer fra stream: " .. fromStream .. " (også som guild chat: " .. heard .. ") | bare som guild chat: " .. chatOnly)
+    -- The newest kept lines, to see why a line is kept twice: when, the game's
+    -- identity (epoch seconds and position), whether it also came as guild
+    -- chat, and the writer as each way gave it.
+    for index = math.max(1, #db.messages - 5), #db.messages do
+        local line = db.messages[index]
+        add(("  %s | id %s | heard %s | %s: %s"):format(date("%H:%M:%S", line.t or 0),
+            line.e and ("%.3f/%s"):format(line.e / 1e6, tostring(line.p)) or "-", tostring(line.heard == true),
+            tostring(line.from), (tostring(line.text):gsub("|", "/"):sub(1, 20))))
+    end
 end)
 
 -- Flashing (Alerts.lua) -----------------------------------------------------------
