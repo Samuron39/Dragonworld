@@ -295,7 +295,7 @@ end
 
 -- The order before the player has chosen (chosen by the guild leader).
 local DEFAULT_TAB_ORDER = {
-    "home", "roster", "guildchat", "dungeons", "tactics", "quest", "bank", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag",
+    "home", "roster", "guildchat", "dungeons", "tactics", "quest", "rp", "rpwheel", "rpvoices", "bank", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag",
 }
 
 -- The modules that have a tab, in the chosen order (or the default order).

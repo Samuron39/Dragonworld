@@ -35,6 +35,7 @@ Modules\TacticsBoard.lua
 Modules\Tactics.lua
 Modules\TacticsViewer.lua
 Modules\TacticsWheel.lua
+Modules\RP.lua
 Modules\ProfessionData.lua
 Modules\Professions.lua
 Modules\Achievements.lua
