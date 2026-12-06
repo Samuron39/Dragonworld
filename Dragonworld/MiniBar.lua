@@ -26,11 +26,16 @@
 --   * the cross: closes the bar
 -- The button with a line at the top of the main window (left of its close
 -- button) puts the window away and shows the bar instead ("minimise").
+-- So does the "Mini bar" button in the header, beside the wheels. The
+-- first-time setup asks whether to show it, and a player who had the addon
+-- before the bar came is asked once, in a small window after login.
 -- "/dw bar" shows or hides it too. It can be dragged anywhere; the gear's
 -- list can put it back at the top.
 --
 -- Saved (DragonworldDB.miniBar, the account's; it holds nothing about the guild):
 --   shown    true while the bar is out (it comes back after /reload and login)
+--   asked    true once the player has chosen (setup, the window that offers
+--            it, or by using the bar): the offer is not made again
 --   place    { point, relativePoint, x, y } where it was dragged to, or nil
 --   hide     { [part] = true } for the parts the player has turned off
 --   scale    the bar's size, 0.7 to 1.6 (nil = 1); Ctrl + mouse wheel over the bar too
@@ -1266,6 +1271,10 @@ function DW.ShowMiniBar(on)
     local saved = Saved()
     if saved then
         saved.shown = on and true or nil
+        saved.asked = true
+    end
+    if DW.HideMiniBarOffer then
+        DW.HideMiniBarOffer()
     end
     if on and not DW.HasAccess() then
         return false
@@ -1287,6 +1296,9 @@ function DW.ShowMiniBar(on)
     if not on then
         DW.HideGameXPBar(false)
     end
+    if DW.RefreshWheelShortcuts then
+        DW.RefreshWheelShortcuts() -- the header's button is lit while the bar is out
+    end
     return on and true or false
 end
 
@@ -1304,6 +1316,100 @@ function DW.MinimiseToBar()
     if DW.IsMainWindowShown() then
         DW.ToggleMainWindow()
     end
+end
+
+-- The offer -------------------------------------------------------------------------
+
+-- A small window, once, for a player who had the addon before the bar came:
+-- what the bar is, and Yes / No thanks. Not during a fight, and not while the
+-- first-time setup is still waiting (it asks there).
+local OFFER_DELAY = 20 -- seconds after login
+local offer
+
+local function CreateOffer()
+    local f = CreateFrame("Frame", "DragonworldMiniBarOffer", UIParent, "BackdropTemplate")
+    f:SetSize(380, 170)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -140)
+    f:SetFrameStrata("DIALOG")
+    f:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        edgeSize = 16,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
+    f:SetBackdropBorderColor(0.90, 0.72, 0.30, 1)
+    f:EnableMouse(true)
+    f.logo = f:CreateTexture(nil, "ARTWORK")
+    f.logo:SetSize(40, 40)
+    f.logo:SetPoint("TOPLEFT", 14, -14)
+    f.logo:SetTexture(DW.ICON)
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.title:SetPoint("TOPLEFT", f.logo, "TOPRIGHT", 10, -2)
+    f.title:SetPoint("RIGHT", -14, 0)
+    f.title:SetJustifyH("LEFT")
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.text:SetPoint("TOPLEFT", f.logo, "BOTTOMLEFT", 0, -8)
+    f.text:SetPoint("RIGHT", -14, 0)
+    f.text:SetJustifyH("LEFT")
+    f.yes = DW.CreateButton(f, 160, 28, "gold")
+    f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 14)
+    f.yes:SetScript("OnClick", function()
+        DW.ShowMiniBar(true)
+    end)
+    f.no = DW.CreateChip(f, 160, 28)
+    f.no.label:SetJustifyH("CENTER")
+    f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 14)
+    f.no:SetScript("OnClick", function()
+        local saved = Saved()
+        if saved then
+            saved.asked = true
+        end
+        f:Hide()
+        DW.Print(L.MB_OFFER_LATER)
+    end)
+    f:Hide()
+    return f
+end
+
+function DW.HideMiniBarOffer()
+    if offer then
+        offer:Hide()
+    end
+end
+
+-- Shows the offer if it is due. True when it showed.
+function DW.OfferMiniBar()
+    local saved = Saved()
+    if not saved or saved.asked or saved.shown or not DW.HasAccess() then
+        return false
+    end
+    if not (DW.IsSetupDone and DW.IsSetupDone()) or (InCombatLockdown and InCombatLockdown()) then
+        return false
+    end
+    if not offer then
+        offer = CreateOffer()
+    end
+    offer.title:SetText(L.MB_OFFER_TITLE)
+    offer.text:SetText(L.MB_OFFER_TEXT)
+    offer.yes.label:SetText(L.MB_OFFER_YES)
+    offer.no.label:SetText(L.MB_OFFER_NO)
+    offer:Show()
+    return true
+end
+
+local offerPlanned = false
+local function PlanOffer()
+    if offerPlanned or not (C_Timer and C_Timer.After) then
+        return
+    end
+    offerPlanned = true
+    C_Timer.After(OFFER_DELAY, function()
+        if not DW.OfferMiniBar() then
+            -- In a fight now: try once more a little later.
+            C_Timer.After(OFFER_DELAY, DW.OfferMiniBar)
+        end
+    end)
 end
 
 -- Game events ------------------------------------------------------------------------
@@ -1334,9 +1440,8 @@ DW.OnAccessChanged(function(access)
     local saved = Saved()
     if access and saved and saved.shown then
         DW.ShowMiniBar(true)
-        if saved then
-            saved.shown = true
-        end
+    elseif access then
+        PlanOffer()
     elseif not access and bar then
         bar:Hide()
         DW.HideGameXPBar(false)

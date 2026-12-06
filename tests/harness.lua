@@ -27195,14 +27195,18 @@ end)()
     ns.OpenModule("ryddesekk")
     W.Hide()
     local raid, rp = win.wheelChips[1], win.wheelChips[2]
-    check("wheel shortcuts: two buttons in the header, at the right end under the status buttons, with the wheels' names and icons",
+    local mini = win.wheelChips[3]
+    check("wheel shortcuts: two buttons in the header, at the right end under the status buttons, with the wheels' names and icons, and the mini bar's at the very end",
         raid:IsShown() and rp:IsShown() and raid.label.text == N.TAC_WHEEL and rp.label.text == N.RPW_TITLE
         and raid.icon.texture == W.ICON and rp.icon.texture == W.RP_ICON and not raid.selected and not rp.selected
-        and select(4, rp:GetPoint(1)) == -46 and select(5, rp:GetPoint(1)) == -59
-        and select(4, raid:GetPoint(1)) == -46 - rp:GetWidth() - 6,
+        and mini:IsShown() and mini.label.text == N.MB_HEAD
+        and select(4, mini:GetPoint(1)) == -46 and select(5, rp:GetPoint(1)) == -59
+        and select(4, rp:GetPoint(1)) == -46 - mini:GetWidth() - 6
+        and select(4, raid:GetPoint(1)) == -46 - mini:GetWidth() - rp:GetWidth() - 12,
         tostring(select(4, raid:GetPoint(1))))
     check("wheel shortcuts: the pinned announcement ends where they begin",
-        win.pinned:GetWidth() == 414 - raid:GetWidth() - rp:GetWidth() - 12 and select(4, win.pinned:GetPoint(1)) == -46 - raid:GetWidth() - rp:GetWidth() - 12)
+        win.pinned:GetWidth() == 414 - raid:GetWidth() - rp:GetWidth() - mini:GetWidth() - 18
+        and select(4, win.pinned:GetPoint(1)) == -46 - raid:GetWidth() - rp:GetWidth() - mini:GetWidth() - 18)
     check("wheel shortcuts: the tooltip says what a click and a right-click do", tip(raid) == N.TAC_WHEEL .. " / " .. N.HEAD_WHEEL_TIP, tip(raid))
     local f = DragonworldRaidWheel
     press(raid)
@@ -27501,6 +27505,40 @@ end
     check("mini bar: /dw bar brings it back", bar:IsShown() and DragonworldDB.miniBar.shown == true)
     dw("bar")
     check("mini bar: ...and takes it away", not bar:IsShown())
+
+    -- The header's button, the offer and the setup.
+    ns.OpenModule("home")
+    local headButton = win.wheelChips[3]
+    check("mini bar: the header has a Mini bar button beside the wheels, with a tooltip", headButton:IsShown()
+        and tip(headButton) == N.MB_HEAD .. " / " .. N.MB_HEAD_TIP, tip(headButton))
+    press(headButton)
+    check("mini bar: ...which puts the window away and shows the bar", not win:IsShown() and bar:IsShown())
+    ns.OpenModule("home")
+    check("mini bar: ...and is lit while the bar is out", headButton.selected)
+    press(bar.close)
+    DragonworldDB.miniBar.asked = nil
+    check("mini bar: the offer shows for a player who has not chosen", ns.OfferMiniBar() and DragonworldMiniBarOffer:IsShown()
+        and DragonworldMiniBarOffer.title.text == N.MB_OFFER_TITLE)
+    press(DragonworldMiniBarOffer.no)
+    check("mini bar: No thanks closes it, says where to find the bar, and it is not offered again",
+        not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true and not bar:IsShown() and not ns.OfferMiniBar())
+    DragonworldDB.miniBar.asked = nil
+    ns.OfferMiniBar()
+    press(DragonworldMiniBarOffer.yes)
+    check("mini bar: Yes shows the bar", bar:IsShown() and not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true)
+    press(bar.close)
+    ns.ShowIntro()
+    local intro = win.intro
+    if intro and intro:IsShown() and intro.next then press(intro.next) end
+    local setup = win.setup
+    check("mini bar: the setup has a box for the mini bar", setup ~= nil and setup.miniBar ~= nil and setup.miniBar.label.text == N.MB_SETUP)
+    if setup and setup:IsShown() then
+        setup.miniBar:SetChecked(true)
+        press(setup.done)
+        check("mini bar: ...ticked, the bar shows when the setup is done", bar:IsShown())
+        press(bar.close)
+    end
+    win:Hide()
 
     -- Put things back.
     DragonworldDB.modules.events.events = keptEvents
