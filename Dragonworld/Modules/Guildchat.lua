@@ -1178,6 +1178,7 @@ local function GetRow(index)
         return row
     end
     row = DW.CreateChip(panel.whisperContent, LIST_WIDTH, ROW_HEIGHT - 4)
+    DW.SetChipLook(row, "row")
     row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
     row.label:ClearAllPoints()
     row.label:SetPoint("TOPLEFT", 8, -5)
@@ -1646,12 +1647,19 @@ local function CreatePanel(parent)
         end)
         f.views[name] = chip
     end
+    DW.MakeTabs({ f.views.chat, f.views.whisper, f.views.log })
 
     -- Chat: the message of the day, the messages, and the field that sends to the guild chat.
     f.motd = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.motd:SetPoint("TOPLEFT", 16, -46)
     f.motd:SetPoint("RIGHT", -16, 0)
     f.motd:SetJustifyH("LEFT")
+
+    -- Each view's content stands in framed panels (DW.CreateInset), so the
+    -- page reads as a few clear areas and not as loose buttons and text.
+    f.chatPanel = DW.CreateInset(f)
+    f.chatPanel:SetPoint("TOPLEFT", 8, -60)
+    f.chatPanel:SetPoint("BOTTOMRIGHT", -8, 40)
 
     f.chat = CreateMessageFrame(f, MAX_MESSAGES + 20)
     f.chat:SetPoint("TOPLEFT", 14, -66)
@@ -1687,6 +1695,16 @@ local function CreatePanel(parent)
     -- the two buttons stand under it, so they never cover the name (a first
     -- and a last name, and "Battle.net" after it, do not fit beside them).
     local rightX = 14 + LIST_WIDTH + 30
+    -- The list of conversations in one panel, the conversation in another,
+    -- with a line under its header (the name and the buttons).
+    f.whisperListPanel = DW.CreateInset(f)
+    f.whisperListPanel:SetPoint("TOPLEFT", 8, -40)
+    f.whisperListPanel:SetPoint("BOTTOMLEFT", 8, 8)
+    f.whisperListPanel:SetWidth(LIST_WIDTH + 12)
+    f.whisperPanel = DW.CreateInset(f)
+    f.whisperPanel:SetPoint("TOPLEFT", rightX - 10, -40)
+    f.whisperPanel:SetPoint("BOTTOMRIGHT", -8, 8)
+    f.whisperPanel:AddLine(86)
     f.whisperName = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.whisperName:SetPoint("TOPLEFT", rightX, -50)
     f.whisperName:SetPoint("RIGHT", -14, 0)
@@ -1778,7 +1796,7 @@ local function CreatePanel(parent)
     searchHolder:SetSize(LIST_WIDTH, 24)
     searchHolder:SetBackdrop(DW.PANEL_BACKDROP)
     searchHolder:SetBackdropColor(0, 0, 0, 0.6)
-    searchHolder:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
+    searchHolder:SetBackdropBorderColor(0.27, 0.27, 0.30, 1)
     f.whisperSearch = CreateFrame("EditBox", nil, searchHolder)
     f.whisperSearch:SetFontObject(ChatFontNormal or "ChatFontNormal")
     f.whisperSearch:SetPoint("TOPLEFT", 8, -4)
@@ -1820,6 +1838,7 @@ local function CreatePanel(parent)
         Tip(chip, sort == "used" and "GC_SORT_USED" or "GC_SORT_NEW", "GC_SORT_TIP")
         f.whisperSort[sort] = chip
     end
+    DW.MakeSegments({ f.whisperSort.new, f.whisperSort.used })
     -- The next and the previous seven.
     f.whisperPrev = Small(28)
     f.whisperPrev:SetPoint("BOTTOMLEFT", 14, 14)
@@ -1847,7 +1866,7 @@ local function CreatePanel(parent)
     f.whisperNone:SetJustifyH("LEFT")
 
     f.whisperChat = CreateMessageFrame(f, MAX_WHISPERS + 20)
-    f.whisperChat:SetPoint("TOPLEFT", rightX, -126)
+    f.whisperChat:SetPoint("TOPLEFT", rightX, -132)
     f.whisperChat:SetPoint("BOTTOMRIGHT", -14, 46)
 
     f.whisperInput = CreateInput(f, function(text)
@@ -1859,6 +1878,9 @@ local function CreatePanel(parent)
     f.whisperInput.button:SetPoint("BOTTOMRIGHT", -14, 12)
 
     -- Log: the lines, and a button that asks the game for them again.
+    f.logPanel = DW.CreateInset(f)
+    f.logPanel:SetPoint("TOPLEFT", 8, -44)
+    f.logPanel:SetPoint("BOTTOMRIGHT", -8, 8)
     f.log = CreateMessageFrame(f, 500)
     f.log:SetPoint("TOPLEFT", 14, -48)
     f.log:SetPoint("BOTTOMRIGHT", -14, 14)
@@ -1950,11 +1972,11 @@ local function CreatePanel(parent)
     end
 
     f.parts = {
-        chat = { f.motd, f.chat, f.chatInput, f.chatInput.button, f.speak.chat, f.voices.chat },
-        whisper = { scroll, f.whisperName, f.whisperChat, f.whisperDelete, f.whisperPopout, f.whisperInput, f.whisperInput.button,
+        chat = { f.chatPanel, f.motd, f.chat, f.chatInput, f.chatInput.button, f.speak.chat, f.voices.chat },
+        whisper = { f.whisperListPanel, f.whisperPanel, scroll, f.whisperName, f.whisperChat, f.whisperDelete, f.whisperPopout, f.whisperInput, f.whisperInput.button,
             f.whisperRead, f.whisperVoice, f.whisperAuto, f.whisperAuto.label, f.voices.whisper,
             searchHolder, f.whisperSort.new, f.whisperSort.used, f.whisperPrev, f.whisperNext, f.whisperPageText, f.whisperNone },
-        log = { f.log, f.refresh },
+        log = { f.logPanel, f.log, f.refresh },
     }
 
     f:SetScript("OnShow", RefreshPanel)

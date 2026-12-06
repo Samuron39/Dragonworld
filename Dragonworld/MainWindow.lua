@@ -34,7 +34,11 @@ local PAD = 14
 local HEADER_HEIGHT = 84
 local LOGO_SIZE = 88
 local SIDEBAR_WIDTH = 190
-local CHIP_HEIGHT, CHIP_GAP = 40, 8
+local CHIP_HEIGHT = 40
+-- The tabs in the menu on the left: flat rows, with a thin line between the
+-- groups of tabs (TAB_GROUP).
+local NAV_HEIGHT, NAV_GAP = 30, 2
+local NAV_LINE_SPACE = 11 -- the room a line between two groups takes
 local LANGUAGE_CHIP_WIDTH = 80 -- seven languages side by side under Settings
 
 -- The decorative font the game uses in quest titles. If it does not exist,
@@ -65,35 +69,210 @@ local compactDock      -- the game window the compact view was opened from
 
 -- Chips -----------------------------------------------------------------------
 
+-- A flat box with a thin line around it: chips, buttons and the panels the
+-- modules draw inside their tabs all use it, so the window reads as one calm
+-- surface instead of many heavy frames.
 local CHIP_BACKDROP = {
     bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeSize = 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
 }
 
 -- The same frame is used by modules that make their own small boxes (e.g. the date picker).
 DW.PANEL_BACKDROP = CHIP_BACKDROP
 
+local GOLD = { 1.00, 0.82, 0.00 }
+
+-- A chip has a look: what it is for decides how it is drawn, so that the
+-- tabs in the menu, a row of tabs, a row of filters and a button that does
+-- something do not all look the same.
+--   (none)    a button: a dark box with a thin grey line
+--   "nav"     a tab in the menu on the left: no box, a gold bar when open
+--   "tab"     one of a row of tabs at the top of a page: a soft box, and
+--             gold text with a gold line under it when chosen (DW.MakeTabs)
+--   "segment" one of a row of filters, joined into one box (DW.MakeSegments)
+--   "row"     a line in a list: no box, a gold bar when chosen
+local function Bar(chip)
+    if not chip.bar then
+        chip.bar = chip:CreateTexture(nil, "OVERLAY")
+        chip.bar:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        if chip.look == "tab" then
+            chip.bar:SetPoint("BOTTOMLEFT", 0, 0)
+            chip.bar:SetPoint("BOTTOMRIGHT", 0, 0)
+            chip.bar:SetHeight(2)
+        else
+            chip.bar:SetPoint("TOPLEFT", 0, 0)
+            chip.bar:SetPoint("BOTTOMLEFT", 0, 0)
+            chip.bar:SetWidth(3)
+        end
+    end
+    return chip.bar
+end
+
+local function PaintFlat(chip)
+    -- nav, tab and row: no box of their own, only a tint under the mouse.
+    local look = chip.look
+    if chip.dimmed then
+        chip:SetBackdropColor(0, 0, 0, 0)
+        chip.label:SetTextColor(0.40, 0.40, 0.40)
+    elseif chip.selected then
+        if look == "tab" then
+            chip:SetBackdropColor(0.20, 0.15, 0.04, 0.60)
+            chip.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        else
+            chip:SetBackdropColor(0.20, 0.15, 0.04, 0.90)
+            chip.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        end
+    elseif chip.hovered then
+        chip:SetBackdropColor(1, 1, 1, look == "tab" and 0.14 or 0.06)
+        chip.label:SetTextColor(1.00, 1.00, 1.00)
+    elseif look == "tab" then
+        -- A tab not chosen still looks like something to click: a soft box
+        -- and clear text, so it is not lost beside the chosen one.
+        chip:SetBackdropColor(1, 1, 1, 0.07)
+        chip.label:SetTextColor(0.88, 0.88, 0.88)
+    else
+        chip:SetBackdropColor(0, 0, 0, look == "row" and 0.25 or 0)
+        chip.label:SetTextColor(0.85, 0.85, 0.85)
+    end
+    chip:SetBackdropBorderColor(0, 0, 0, 0)
+    Bar(chip):SetShown(chip.selected and not chip.dimmed)
+    if chip.baseLine then
+        chip.baseLine:SetShown(not (chip.selected and not chip.dimmed))
+    end
+end
+
 local function PaintChip(chip)
+    if chip.look == "nav" or chip.look == "tab" or chip.look == "row" then
+        return PaintFlat(chip)
+    end
     if chip.dimmed then
         -- Cannot be selected (e.g. a day that has already passed).
         chip:SetBackdropColor(0.06, 0.06, 0.07, 0.60)
-        chip:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+        chip:SetBackdropBorderColor(0.20, 0.20, 0.22, 1)
         chip.label:SetTextColor(0.40, 0.40, 0.40)
     elseif chip.selected then
-        chip:SetBackdropColor(0.30, 0.22, 0.05, 0.95)
-        chip:SetBackdropBorderColor(1.00, 0.82, 0.00, 1)
-        chip.label:SetTextColor(1.00, 0.82, 0.00)
+        chip:SetBackdropColor(0.24, 0.18, 0.04, 0.95)
+        if chip.look == "segment" then
+            chip:SetBackdropBorderColor(0.45, 0.37, 0.12, 1)
+        else
+            chip:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
+        end
+        chip.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     elseif chip.hovered then
-        chip:SetBackdropColor(0.20, 0.20, 0.24, 0.95)
-        chip:SetBackdropBorderColor(0.80, 0.80, 0.80, 1)
+        chip:SetBackdropColor(0.17, 0.17, 0.20, 0.95)
+        chip:SetBackdropBorderColor(0.55, 0.55, 0.58, 1)
         chip.label:SetTextColor(1.00, 1.00, 1.00)
     else
-        chip:SetBackdropColor(0.10, 0.10, 0.12, 0.90)
-        chip:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
-        chip.label:SetTextColor(0.90, 0.90, 0.90)
+        chip:SetBackdropColor(0.09, 0.09, 0.11, 0.90)
+        chip:SetBackdropBorderColor(0.27, 0.27, 0.30, 1)
+        chip.label:SetTextColor(0.88, 0.88, 0.88)
     end
+end
+
+-- Gives a chip one of the looks above.
+function DW.SetChipLook(chip, look)
+    chip.look = look
+    if chip.bar then
+        chip.bar:Hide()
+        chip.bar = nil
+    end
+    PaintChip(chip)
+end
+
+-- A row of tabs at the top of a page (chips, left to right): each a soft
+-- box, the chosen one gold with a gold line under it, and a thin line under
+-- the rest of the row that ties the tabs together.
+function DW.MakeTabs(chips)
+    for index, chip in ipairs(chips) do
+        if not chip.baseLine then
+            chip.baseLine = chip:CreateTexture(nil, "BORDER")
+            chip.baseLine:SetColorTexture(1, 1, 1, 0.12)
+            chip.baseLine:SetHeight(1)
+            chip.baseLine:SetPoint("BOTTOMLEFT", 0, 0)
+            -- Over the gap to the next tab too, so the line is not broken.
+            chip.baseLine:SetPoint("BOTTOMRIGHT", index < #chips and 8 or 0, 0)
+        end
+        DW.SetChipLook(chip, "tab")
+    end
+end
+
+-- A row of filters (chips, left to right) joined into one box: each one
+-- right against the one before it, the chosen one filled with gold.
+function DW.MakeSegments(chips)
+    for index, chip in ipairs(chips) do
+        if index > 1 then
+            chip:ClearAllPoints()
+            chip:SetPoint("LEFT", chips[index - 1], "RIGHT", -1, 0)
+        end
+        DW.SetChipLook(chip, "segment")
+    end
+end
+
+-- A framed panel for a module to put a list or a text in: a slightly
+-- lighter surface with a thin line around it. It is drawn on the parent
+-- itself, under everything else on it (the BACKGROUND layer), so it never
+-- covers the parent's own texts or its children. Place it with SetPoint
+-- like a texture; Show, Hide and SetShown take the lines along.
+function DW.CreateInset(parent)
+    local inset = parent:CreateTexture(nil, "BACKGROUND")
+    inset:SetColorTexture(0.07, 0.07, 0.09, 0.80)
+    local edges = {}
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local edge = parent:CreateTexture(nil, "BORDER")
+        edge:SetColorTexture(1, 1, 1, 0.10)
+        if side == "TOP" or side == "BOTTOM" then
+            edge:SetPoint(side .. "LEFT", inset, side .. "LEFT", 0, 0)
+            edge:SetPoint(side .. "RIGHT", inset, side .. "RIGHT", 0, 0)
+            edge:SetHeight(1)
+        else
+            edge:SetPoint("TOP" .. side, inset, "TOP" .. side, 0, 0)
+            edge:SetPoint("BOTTOM" .. side, inset, "BOTTOM" .. side, 0, 0)
+            edge:SetWidth(1)
+        end
+        edges[#edges + 1] = edge
+    end
+    local show, hide = inset.Show, inset.Hide
+    function inset:Show()
+        show(self)
+        for _, edge in ipairs(edges) do
+            edge:Show()
+        end
+    end
+    function inset:Hide()
+        hide(self)
+        for _, edge in ipairs(edges) do
+            edge:Hide()
+        end
+    end
+    function inset:SetShown(shown)
+        if shown then
+            self:Show()
+        else
+            self:Hide()
+        end
+    end
+    -- A thin line across the panel, y below its top: under a header.
+    function inset:AddLine(y)
+        local line = parent:CreateTexture(nil, "BORDER")
+        line:SetColorTexture(1, 1, 1, 0.08)
+        line:SetPoint("TOPLEFT", self, "TOPLEFT", 1, -y)
+        line:SetPoint("TOPRIGHT", self, "TOPRIGHT", -1, -y)
+        line:SetHeight(1)
+        edges[#edges + 1] = line
+        return line
+    end
+    return inset
+end
+
+-- A framed panel around a scrolling list (and its scroll bar on the right),
+-- drawn on the list's parent. For a list that is always shown with its page.
+function DW.FrameList(scroll, barWidth)
+    local inset = DW.CreateInset(scroll:GetParent())
+    inset:SetPoint("TOPLEFT", scroll, "TOPLEFT", -4, 4)
+    inset:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", barWidth or 24, -4)
+    return inset
 end
 
 -- A chip is a rounded button with text, and optionally an icon on the left.
@@ -294,8 +473,22 @@ end
 -- saved in DragonworldDB.tabOrder (shared by all characters on the account).
 
 -- The order before the player has chosen (chosen by the guild leader).
+-- In three groups, the same as in TAB_GROUP: the guild, playing together,
+-- and your own things.
 local DEFAULT_TAB_ORDER = {
-    "home", "roster", "guildchat", "dungeons", "tactics", "quest", "rp", "rpwheel", "rpvoices", "bank", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag",
+    "home", "roster", "guildchat", "events", "forslag",
+    "dungeons", "tactics", "quest", "pvp", "rp", "rpwheel", "rpvoices",
+    "bank", "guildbank", "professions", "materialer", "achievements", "ryddesekk", "keybinds",
+}
+
+-- The group each tab belongs to in the menu. A thin line goes above the
+-- first tab of each new group; tabs that lie under another one go with it,
+-- and the folder (Extras) with the last group. A tab not listed here (a new
+-- one) belongs to the group of the tab before it.
+local TAB_GROUP = {
+    home = 1, roster = 1, guildchat = 1, events = 1, forslag = 1, kunngjoringer = 1,
+    dungeons = 2, quest = 2, pvp = 2, rp = 2,
+    bank = 3, professions = 3, achievements = 3, ryddesekk = 3, keybinds = 3, craft = 3,
 }
 
 -- The modules that have a tab, in the chosen order (or the default order).
@@ -367,6 +560,7 @@ local FOLDER_DEFAULT = { ryddesekk = true, keybinds = true }
 local FOLDER_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 local FOLDER_INDENT = 14
 local folderChip -- made with the window
+local navLines = {} -- the thin lines between the groups of tabs in the menu
 
 -- A tab may also lie under another tab (the module's "under": Materials lies
 -- under Professions, Guild Bank under Bank, Tactics and the Raid wheel under Dungeons). Its chip is shown only while that tab or the tab
@@ -532,19 +726,53 @@ local function LayoutChips()
     for _, chip in ipairs(moduleChips) do
         chip:SetShown(visible[chip] == true)
     end
-    local room = BODY_HEIGHT - CHIP_HEIGHT - CHIP_GAP
-    local step = math.min(CHIP_HEIGHT + CHIP_GAP, math.floor(room / math.max(1, #shown)))
-    local height = math.min(CHIP_HEIGHT, step - 2)
+    -- A line above the first tab of each group that has not had one yet
+    -- (so a player's own order never gets more than two lines).
+    local lineBefore, seen, lines = {}, {}, 0
+    local group
     for index, chip in ipairs(shown) do
+        if (depth[chip] or 0) == 0 then
+            group = chip == folder and 3 or TAB_GROUP[chip.id] or group or 1
+            if index > 1 and not seen[group] then
+                lineBefore[chip] = true
+                lines = lines + 1
+            end
+            seen[group] = true
+        end
+    end
+    local room = BODY_HEIGHT - NAV_HEIGHT - NAV_LINE_SPACE - lines * NAV_LINE_SPACE
+    local step = math.min(NAV_HEIGHT + NAV_GAP, math.floor(room / math.max(1, #shown)))
+    local height = math.min(NAV_HEIGHT, step - 1)
+    local y, used = 0, 0
+    for index, chip in ipairs(shown) do
+        if lineBefore[chip] then
+            used = used + 1
+            local line = navLines[used]
+            if not line then
+                line = chip:GetParent():CreateTexture(nil, "ARTWORK")
+                line:SetColorTexture(1, 1, 1, 0.10)
+                line:SetHeight(1)
+                navLines[used] = line
+            end
+            line:ClearAllPoints()
+            line:SetPoint("TOPLEFT", 8, -(y + math.floor(NAV_LINE_SPACE / 2)))
+            line:SetWidth(SIDEBAR_WIDTH - 16)
+            line:Show()
+            y = y + NAV_LINE_SPACE
+        end
         local indent = (depth[chip] or 0) * FOLDER_INDENT
         chip:ClearAllPoints()
-        chip:SetPoint("TOPLEFT", indent, -(index - 1) * step)
+        chip:SetPoint("TOPLEFT", indent, -y)
         chip:SetSize(SIDEBAR_WIDTH - indent, height)
-        -- The icon was sized for the full height: keep it inside the border.
+        y = y + step
+        -- The icon was sized for the full height: keep it inside the row.
         if chip.icon then
-            local size = math.max(8, math.min(CHIP_HEIGHT - 14, height - 10))
+            local size = math.max(8, math.min(NAV_HEIGHT - 10, height - 10))
             chip.icon:SetSize(size, size)
         end
+    end
+    for index = used + 1, #navLines do
+        navLines[index]:Hide()
     end
 end
 
@@ -949,6 +1177,45 @@ local function CreateSettingsPanel(parent)
         region:SetPoint("TOPLEFT", x, regionY)
     end
 
+    -- The window's size: smaller, the percentage, larger, and how else to do it.
+    panel.sizeLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    Below(panel.sizeLabel, 16, y)
+    local function SizeButton(text, step)
+        local chip = DW.CreateChip(left, 24, 22)
+        chip.label:SetJustifyH("CENTER")
+        chip.label:ClearAllPoints()
+        chip.label:SetPoint("CENTER")
+        chip.label:SetText(text)
+        chip:SetScript("OnClick", function()
+            DW.ScaleMainWindow(step)
+        end)
+        return chip
+    end
+    panel.smaller = SizeButton("-", -0.05)
+    Below(panel.smaller, 16, y - 20)
+    panel.sizeValue = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.sizeValue:SetPoint("LEFT", panel.smaller, "RIGHT", 4, 0)
+    panel.sizeValue:SetWidth(48)
+    panel.sizeValue:SetJustifyH("CENTER")
+    panel.larger = SizeButton("+", 0.05)
+    panel.larger:SetPoint("LEFT", panel.sizeValue, "RIGHT", 4, 0)
+    panel.sizeReset = DW.CreateChip(left, 90, 22)
+    panel.sizeReset.label:SetJustifyH("CENTER")
+    panel.sizeReset:SetPoint("LEFT", panel.larger, "RIGHT", 10, 0)
+    panel.sizeReset:SetScript("OnClick", function()
+        DW.SetMainWindowScale(1)
+    end)
+    -- Two lines at most; the column clips what is wider (it starts at 16).
+    panel.sizeHint = left:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    panel.sizeHint:SetWidth(SETTINGS_LEFT_WIDTH - 16 - 6)
+    panel.sizeHint:SetJustifyH("LEFT")
+    panel.sizeHint:SetWordWrap(true)
+    if panel.sizeHint.SetMaxLines then
+        panel.sizeHint:SetMaxLines(2)
+    end
+    Below(panel.sizeHint, 16, y - 46)
+    y = y - 46 - 26 - 14
+
     -- The action bar button.
     panel.actionLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     Below(panel.actionLabel, 16, y)
@@ -1051,6 +1318,11 @@ local function CreateSettingsPanel(parent)
             item.region:SetPoint("TOPLEFT", item.x, item.y - extra)
         end
         self.versionStatusY = versionStatusTop - extra
+
+        self.sizeLabel:SetText(L.MW_SIZE_LABEL)
+        self.sizeReset.label:SetText(L.MW_SIZE_RESET)
+        self.sizeHint:SetText(L.MW_SIZE_HINT)
+        self.sizeValue:SetText(("%d%%"):format(math.floor((DW.MainWindowScale and DW.MainWindowScale() or 1) * 100 + 0.5)))
 
         self.actionLabel:SetText(L.AB_LABEL)
         self.actionHint:SetText(L.AB_HINT)
@@ -1279,6 +1551,10 @@ local function IsSetupDone()
     return type(DragonworldDB) == "table" and (tonumber(DragonworldDB.setupVersion) or 0) >= SETUP_VERSION
 end
 
+function DW.IsSetupDone()
+    return IsSetupDone()
+end
+
 local function FinishSetup()
     if type(DragonworldDB) == "table" then
         DragonworldDB.setupDone = true -- older versions of the addon look for this
@@ -1432,9 +1708,18 @@ local function CreateSetupPrompt(parent)
     prompt.actionText:SetWidth(400)
     prompt.actionText:SetJustifyH("LEFT")
 
+    -- The mini bar (MiniBar.lua): shown when the setup is done, if ticked.
+    prompt.miniBar = CreateCheck(prompt, LEFT + 8, y - 48 - 56, nil)
+    prompt.miniBar.label:SetWidth(420)
+
     prompt.done = DW.CreateButton(prompt, 200, 34, "gold")
     prompt.done:SetPoint("BOTTOM", 0, 24)
-    prompt.done:SetScript("OnClick", FinishSetup)
+    prompt.done:SetScript("OnClick", function()
+        if DW.ShowMiniBar then
+            DW.ShowMiniBar(prompt.miniBar:GetChecked() and true or false)
+        end
+        FinishSetup()
+    end)
 
     function prompt:Refresh()
         self.title:SetText(L.SETUP_TITLE)
@@ -1442,6 +1727,10 @@ local function CreateSetupPrompt(parent)
         self.blink:Refresh()
         self.blinkHint:SetText(L.BLINK_HINT)
         self.actionText:SetText(L.AB_SETUP)
+        self.miniBar.label:SetText(L.MB_SETUP)
+        -- Ticked to begin with; shown again later, as it is now.
+        local asked = type(DragonworldDB) == "table" and type(DragonworldDB.miniBar) == "table" and DragonworldDB.miniBar.asked
+        self.miniBar:SetChecked(not asked or (DW.IsMiniBarShown ~= nil and DW.IsMiniBarShown()))
         self.done.label:SetText(L.SETUP_DONE)
     end
 
@@ -1569,6 +1858,106 @@ end
 
 DW.OnStatusChanged(RefreshStatusPills)
 
+-- The wheels under the status buttons -----------------------------------------------
+
+-- Two small buttons at the right end of the line under the status buttons:
+-- the Raid wheel and the RP wheel (Modules\TacticsWheel.lua). A click shows
+-- or hides that wheel, a right-click opens its tab, where it is set up. The
+-- one whose wheel is on the screen is gold. The pinned announcement gives
+-- them room: it ends to their left. They are for those who may use the
+-- wheels' tabs, and not in the compact view, nor while the reload notice
+-- lies over the header.
+local WHEEL_HEIGHT, WHEEL_GAP, WHEEL_ICON = 20, 6, 14
+local WHEEL_SHORTCUTS = {
+    { module = "raidwheel", rp = false },
+    { module = "rpwheel", rp = true },
+    { miniBar = true }, -- the mini bar (MiniBar.lua): on or off, the window stays
+}
+local STRIP_WIDTH = 414
+
+local function CreateWheelShortcuts(f)
+    f.wheelChips = {}
+    for index, info in ipairs(WHEEL_SHORTCUTS) do
+        local chip = DW.CreateChip(f, 90, WHEEL_HEIGHT, DW.ICON)
+        chip.icon:SetSize(WHEEL_ICON, WHEEL_ICON)
+        chip.icon:ClearAllPoints()
+        chip.icon:SetPoint("LEFT", 5, 0)
+        chip.label:ClearAllPoints()
+        chip.label:SetPoint("LEFT", chip.icon, "RIGHT", 5, 0)
+        chip.label:SetPoint("RIGHT", -6, 0)
+        chip.label:SetFontObject(GameFontHighlightSmall or "GameFontHighlightSmall")
+        chip.info = info
+        chip:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        chip:SetScript("OnClick", function(self, button)
+            GameTooltip:Hide()
+            if self.info.miniBar then
+                -- Turns the bar on or off; the window stays.
+                if DW.ToggleMiniBar then
+                    DW.ToggleMiniBar()
+                end
+            elseif button == "RightButton" then
+                if DW.OpenModule then
+                    DW.OpenModule(self.info.module)
+                end
+            elseif DW.ToggleWheelKind then
+                DW.ToggleWheelKind(self.info.rp)
+            end
+        end)
+        chip:HookScript("OnEnter", function(self)
+            local module = self.info.module and DW.modules[self.info.module]
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(self.info.miniBar and L.MB_HEAD or (module and L[module.titleKey]) or "")
+            GameTooltip:AddLine(self.info.miniBar and L.MB_HEAD_TIP or L.HEAD_WHEEL_TIP, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        chip:HookScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        chip:Hide()
+        f.wheelChips[index] = chip
+    end
+end
+
+-- Names, sizes and places them, and shows those that apply. Gives the room
+-- they take from the right end of the line (0 when none is shown).
+local function RefreshWheelShortcuts()
+    if not window or not window.wheelChips then
+        return 0
+    end
+    local notice = window.reloadNotice
+    local show = not compact and not (notice and notice:IsShown())
+    local right = 0
+    for index = #window.wheelChips, 1, -1 do
+        local chip = window.wheelChips[index]
+        local module = chip.info.module and DW.modules[chip.info.module]
+        if show and chip.info.miniBar and DW.MinimiseToBar then
+            chip.icon:SetTexture(DW.ICON)
+            chip.label:SetText(L.MB_HEAD)
+            local width = math.ceil((chip.label:GetStringWidth() or 0) + WHEEL_ICON + 21)
+            chip:SetWidth(math.max(60, math.min(width, 150)))
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPRIGHT", -46 - right, -59)
+            chip:SetSelected(DW.IsMiniBarShown and DW.IsMiniBarShown())
+            chip:Show()
+            right = right + chip:GetWidth() + WHEEL_GAP
+        elseif show and module and DW.CanUseModule(module) then
+            chip.icon:SetTexture(module.icon or DW.ICON)
+            chip.label:SetText(L[module.titleKey])
+            local width = math.ceil((chip.label:GetStringWidth() or 0) + WHEEL_ICON + 21)
+            chip:SetWidth(math.max(60, math.min(width, 150)))
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPRIGHT", -46 - right, -59)
+            chip:SetSelected(DW.WheelShowing and DW.WheelShowing(chip.info.rp))
+            chip:Show()
+            right = right + chip:GetWidth() + WHEEL_GAP
+        else
+            chip:Hide()
+        end
+    end
+    return right
+end
+DW.RefreshWheelShortcuts = RefreshWheelShortcuts
+
 -- The pinned announcement under the status buttons ----------------------------------
 
 -- One line under the status buttons, on every tab: the newest pinned
@@ -1597,6 +1986,11 @@ local function RefreshPinnedStrip()
         return
     end
     local strip = window.pinned
+    -- It ends where the wheels' buttons begin.
+    local used = RefreshWheelShortcuts()
+    strip:ClearAllPoints()
+    strip:SetPoint("TOPRIGHT", -46 - used, -60)
+    strip:SetWidth(STRIP_WIDTH - used)
     strip.id, strip.write = nil, nil
     -- Not in the compact view: it has no header to show it in.
     if compact or not DW.IsMember() or not DW.PinnedAnnouncements then
@@ -1637,7 +2031,7 @@ end
 
 local function CreatePinnedStrip(f)
     local strip = CreateFrame("Button", nil, f)
-    strip:SetSize(414, 18)
+    strip:SetSize(STRIP_WIDTH, 18)
     strip:SetPoint("TOPRIGHT", -46, -60)
     strip.label = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     strip.label:SetAllPoints()
@@ -2276,6 +2670,7 @@ function Look.RefreshNotice()
         notice:Hide()
     end
     Look.PlaceReload()
+    RefreshPinnedStrip() -- the wheels' buttons give way to the notice
 end
 
 function Look.Refresh()
@@ -2360,6 +2755,153 @@ local function PlaceFull(f)
     else
         f:SetPoint("CENTER")
     end
+end
+
+-- The window's size --------------------------------------------------------------
+--
+-- The whole window (full and compact) can be made larger or smaller: with
+-- - and + under Settings, Ctrl + mouse wheel over the window, or by dragging
+-- its bottom right corner. It is one number for the account, as the window's
+-- place is (DragonworldDB.windowScale, nil = 100%; nothing about the guild).
+-- SetScale scales the window's offsets too, so its place is given again in
+-- the new scale and it stays where it was on the screen.
+
+local MIN_SCALE, MAX_SCALE, SCALE_STEP = 0.6, 1.5, 0.05
+
+local function WindowScale()
+    local scale = type(DragonworldDB) == "table" and tonumber(DragonworldDB.windowScale) or 1
+    return math.max(MIN_SCALE, math.min(MAX_SCALE, scale))
+end
+DW.MainWindowScale = WindowScale
+
+local function SaveWindowScale(scale)
+    if type(DragonworldDB) == "table" then
+        DragonworldDB.windowScale = math.abs(scale - 1) > 0.001 and scale or nil
+    end
+end
+
+-- Remembers where the full window is now (the compact view docks again
+-- the next time it opens, so its place is not kept).
+local function SaveFullPlace(f)
+    if compact or type(DragonworldDB) ~= "table" then
+        return
+    end
+    local point, _, relativePoint, x, y = f:GetPoint(1)
+    if point and type(x) == "number" and type(y) == "number" then
+        DragonworldDB.window = { point = point, relativePoint = relativePoint, x = x, y = y }
+    end
+end
+
+-- Shows the size under Settings, when that page has been made.
+local function ShowScaleSetting()
+    local panel = panels[SETTINGS]
+    if panel and panel.sizeValue then
+        panel.sizeValue:SetText(("%d%%"):format(math.floor(WindowScale() * 100 + 0.5)))
+    end
+end
+
+-- Sets the size (rounded to whole percents and kept within the limits).
+function DW.SetMainWindowScale(scale)
+    if type(scale) ~= "number" then
+        return
+    end
+    local after = math.floor(scale * 100 + 0.5) / 100
+    after = math.max(MIN_SCALE, math.min(MAX_SCALE, after))
+    local before = WindowScale()
+    SaveWindowScale(after)
+    if window and math.abs(after - before) > 0.001 then
+        local f = window
+        local point, relativeTo, relativePoint, x, y = f:GetPoint(1)
+        f:SetScale(after)
+        if point and type(x) == "number" and type(y) == "number" then
+            f:ClearAllPoints()
+            f:SetPoint(point, relativeTo or UIParent, relativePoint or point, x * before / after, y * before / after)
+            if type(DragonworldDB) == "table" and DragonworldDB.window then
+                SaveFullPlace(f)
+            end
+        end
+    end
+    ShowScaleSetting()
+end
+
+-- Larger (step > 0) or smaller, from the size it has now.
+function DW.ScaleMainWindow(step)
+    DW.SetMainWindowScale(WindowScale() + step)
+end
+
+-- The handle at the bottom right: dragged out the window grows, dragged in
+-- it shrinks. The top left corner stays where it is while it is dragged.
+local function CreateScaleGrip(f)
+    local grip = CreateFrame("Button", nil, f)
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip:SetFrameLevel(f:GetFrameLevel() + 20)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L.MW_SIZE_LABEL, 1, 0.82, 0)
+        GameTooltip:AddLine(L.MW_SIZE_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    local drag -- while dragging: where it started, in screen pixels
+    local function Follow()
+        if not drag then
+            return
+        end
+        local x, y = GetCursorPosition()
+        local width, height = x - drag.left, drag.top - y
+        if width <= 0 or height <= 0 then
+            return
+        end
+        -- The mean of how far the corner has gone across and down.
+        local ratio = (width / drag.width + height / drag.height) / 2
+        local scale = math.max(MIN_SCALE, math.min(MAX_SCALE, drag.scale * ratio))
+        scale = math.floor(scale * 100 + 0.5) / 100
+        if math.abs(scale - f:GetScale()) < 0.001 then
+            return
+        end
+        f:SetScale(scale)
+        local own = f:GetEffectiveScale()
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", drag.left / own, drag.top / own)
+        SaveWindowScale(scale)
+        ShowScaleSetting()
+    end
+    grip:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" then
+            return
+        end
+        local own = f:GetEffectiveScale()
+        local left, top = f:GetLeft(), f:GetTop()
+        local x, y = GetCursorPosition()
+        if not (left and top and own and own > 0) then
+            return
+        end
+        left, top = left * own, top * own
+        if x - left <= 0 or top - y <= 0 then
+            return
+        end
+        drag = { left = left, top = top, width = x - left, height = top - y, scale = f:GetScale() }
+        self:SetScript("OnUpdate", Follow)
+    end)
+    grip:SetScript("OnMouseUp", function(self)
+        self:SetScript("OnUpdate", nil)
+        if drag then
+            drag = nil
+            SaveFullPlace(f)
+        end
+    end)
+    grip:SetScript("OnHide", function(self)
+        self:SetScript("OnUpdate", nil)
+        drag = nil
+    end)
+    return grip
 end
 
 -- Called when the compact view opens, shows another pane, closes or becomes
@@ -2458,6 +3000,7 @@ local function SetCompact(on)
     f.subtitle:SetShown(not on)
     f.headerLine:SetShown(not on)
     f.settingsChip:SetShown(not on)
+    f.minimise:SetShown(not on)
     f.compactBar:SetShown(on)
 
     -- The pane keeps its size; only what is around it changes.
@@ -2578,6 +3121,44 @@ end
 
 -- The window ------------------------------------------------------------------
 
+-- Minimise -----------------------------------------------------------------------
+
+-- A small button left of the close button, with a line in it: the window goes
+-- away and the mini bar (MiniBar.lua) comes instead. Not in the compact view,
+-- whose title bar has the button for the full window there.
+function Look.CreateMinimise(f)
+    local button = CreateFrame("Button", nil, f, "BackdropTemplate")
+    button:SetSize(20, 20)
+    button:SetPoint("TOPRIGHT", -32, -8)
+    button:SetBackdrop(CHIP_BACKDROP)
+    button:SetBackdropColor(0, 0, 0, 0)
+    button:SetBackdropBorderColor(0, 0, 0, 0)
+    button.line = button:CreateTexture(nil, "ARTWORK")
+    button.line:SetColorTexture(0.90, 0.72, 0.30, 1)
+    button.line:SetSize(10, 2)
+    button.line:SetPoint("BOTTOM", 0, 5)
+    button:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        if DW.MinimiseToBar then
+            DW.MinimiseToBar()
+        end
+    end)
+    button:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(1, 1, 1, 0.12)
+        self.line:SetColorTexture(1, 1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(L.MB_MINIMISE)
+        GameTooltip:AddLine(L.MB_MINIMISE_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0, 0, 0, 0)
+        self.line:SetColorTexture(0.90, 0.72, 0.30, 1)
+        GameTooltip:Hide()
+    end)
+    f.minimise = button
+end
+
 local function CreateWindow()
     -- (A test version of the list under "Switch" kept notes here.)
     if type(DragonworldDB) == "table" then
@@ -2598,7 +3179,8 @@ local function CreateWindow()
     f:SetBackdropBorderColor(0.90, 0.72, 0.30, 1) -- gold tone on the border
     f:Hide()
 
-    -- Remember where the window was moved to.
+    -- The size chosen, then the place the window was moved to (in that size).
+    f:SetScale(WindowScale())
     PlaceFull(f)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
@@ -2611,14 +3193,17 @@ local function CreateWindow()
         self:StopMovingOrSizing()
         -- The compact view docks again the next time it opens: only the full
         -- window's place is remembered.
-        if compact then
-            return
-        end
-        local point, _, relativePoint, x, y = self:GetPoint(1)
-        if point and type(DragonworldDB) == "table" then
-            DragonworldDB.window = { point = point, relativePoint = relativePoint, x = x, y = y }
+        SaveFullPlace(self)
+    end)
+    -- Ctrl + mouse wheel: larger or smaller. Lists that scroll take the
+    -- wheel themselves, so this works over the rest of the window.
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta)
+        if type(IsControlKeyDown) == "function" and IsControlKeyDown() then
+            DW.ScaleMainWindow(delta > 0 and SCALE_STEP or -SCALE_STEP)
         end
     end)
+    f.scaleGrip = CreateScaleGrip(f)
     -- A closed window is always laid out as the full one, so whatever opens
     -- it next (or sizes itself after it) finds it that way. OnHide also runs
     -- when the whole interface is hidden for a moment (Alt+Z, a cinematic):
@@ -2668,11 +3253,19 @@ local function CreateWindow()
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
+    -- The template's own click goes through the game's HideUIPanel, which
+    -- does nothing during a fight. Hide the window directly, as Escape does.
+    close:SetScript("OnClick", function()
+        f:Hide()
+    end)
+    f.closeButton = close
+    Look.CreateMinimise(f)
 
     -- The status buttons at the top right, in line with the guild name.
     CreateStatusPills(f)
-    -- Under them, the pinned announcement.
+    -- Under them, the pinned announcement, and at its right end the wheels.
     CreatePinnedStrip(f)
+    CreateWheelShortcuts(f)
     -- In their place, for a character whose guild waits for a /reload: the notice.
     Look.CreateNotice(f)
 
@@ -2690,14 +3283,16 @@ local function CreateWindow()
 
     for _, module in ipairs(DW.moduleOrder) do
         if module.CreatePanel then
-            local chip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, module.icon or DW.ICON)
+            local chip = DW.CreateChip(f.body, SIDEBAR_WIDTH, NAV_HEIGHT, module.icon or DW.ICON)
+            DW.SetChipLook(chip, "nav")
             chip.id = module.id
             chip:SetScript("OnClick", Look.ClickTab)
             moduleChips[#moduleChips + 1] = chip
         end
     end
     -- The folder: one chip for the tabs the player keeps in it.
-    f.folderChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, FOLDER_ICON)
+    f.folderChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, NAV_HEIGHT, FOLDER_ICON)
+    DW.SetChipLook(f.folderChip, "nav")
     folderChip = f.folderChip
     f.folderChip.state = f.folderChip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.folderChip.state:SetPoint("RIGHT", -12, 0)
@@ -2718,8 +3313,15 @@ local function CreateWindow()
     LayoutChips() -- in the order the player has chosen
 
     -- Settings sits at the bottom of the same edge.
-    f.settingsChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, SETTINGS_ICON)
+    f.settingsChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, NAV_HEIGHT, SETTINGS_ICON)
+    DW.SetChipLook(f.settingsChip, "nav")
     f.settingsChip:SetPoint("BOTTOMLEFT", 0, 0)
+    f.settingsChip.icon:SetSize(NAV_HEIGHT - 10, NAV_HEIGHT - 10)
+    local settingsLine = f.body:CreateTexture(nil, "ARTWORK")
+    settingsLine:SetColorTexture(1, 1, 1, 0.10)
+    settingsLine:SetHeight(1)
+    settingsLine:SetPoint("BOTTOMLEFT", 8, NAV_HEIGHT + 5)
+    settingsLine:SetWidth(SIDEBAR_WIDTH - 16)
     f.settingsChip:SetScript("OnClick", function()
         Select(SETTINGS)
     end)
@@ -2729,7 +3331,7 @@ local function CreateWindow()
     f.content:SetSize(CONTENT_WIDTH, BODY_HEIGHT)
     f.content:SetBackdrop(CHIP_BACKDROP)
     f.content:SetBackdropColor(0.00, 0.00, 0.00, 0.45)
-    f.content:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
+    f.content:SetBackdropBorderColor(0.22, 0.22, 0.25, 1)
 
     return f
 end

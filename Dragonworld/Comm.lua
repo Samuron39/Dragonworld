@@ -316,6 +316,107 @@ function DW.OnGuildMessage(prefix, handler)
     handlers[prefix] = handler
 end
 
+-- Who uses the addon -----------------------------------------------------------
+--
+-- Every member the addon hears a guild message from has the addon. The time
+-- it was last heard is kept per member (DragonworldDB.addonUsers, one of the
+-- place's keys in Core.lua, so each guild has its own list), keyed by
+-- DW.IdentityKey. Roster shows how many of the active members use it, and
+-- "Who can craft it?" says so when it finds nothing: the more members use
+-- the addon, the more it knows.
+
+local USER_FRESH_DAYS = 60 -- a member not heard from in this long no longer counts
+
+local function NoteUser(sender)
+    if type(DragonworldDB) ~= "table" then
+        return
+    end
+    local key = DW.IdentityKey(sender)
+    if key == "" then
+        return
+    end
+    if type(DragonworldDB.addonUsers) ~= "table" then
+        DragonworldDB.addonUsers = {}
+    end
+    DragonworldDB.addonUsers[key] = DW.ServerNow()
+end
+
+-- Has this member (an entry of DW.ReadGuildRoster) been heard from with the
+-- addon lately? You yourself always have it.
+function DW.UsesAddon(member)
+    if type(member) ~= "table" then
+        return false
+    end
+    local mine = DW.MyGUID()
+    if mine and member.guid == mine then
+        return true
+    end
+    local users = type(DragonworldDB) == "table" and DragonworldDB.addonUsers
+    local heard = type(users) == "table" and users[DW.IdentityKey(member.key or member.name)]
+    return type(heard) == "number" and DW.ServerNow() - heard < USER_FRESH_DAYS * 86400
+end
+
+-- How many of the active members (online within 30 days, as in Roster) use
+-- the addon: users, active. Nil when the member list is not known yet.
+function DW.AddonUsage()
+    if not DW.IsMember() then
+        return nil
+    end
+    local users, active = 0, 0
+    for _, member in ipairs(DW.ReadGuildRoster()) do
+        if member.online or (member.days or 0) < 30 then
+            active = active + 1
+            if DW.UsesAddon(member) then
+                users = users + 1
+            end
+        end
+    end
+    if active == 0 then
+        return nil
+    end
+    return users, active
+end
+
+-- The invitation to the addon, with the link to its CurseForge page.
+function DW.AddonInviteText()
+    return L.INV_CHAT:format(DW.DisplayName(), DW.CURSEFORGE_URL)
+end
+
+local INVITE_PAUSE = 15 * 60 -- the button rests this long after use, so it cannot spam the chat
+local invitedAt
+
+-- Seconds until the invitation may be posted again, or 0.
+function DW.InviteWait()
+    if not invitedAt then
+        return 0
+    end
+    return math.max(0, math.ceil(invitedAt + INVITE_PAUSE - GetTime()))
+end
+
+-- Posts the invitation in guild chat. A community's chat cannot be written
+-- to by an addon, so there the text is put in the chat line instead, for the
+-- player to send in the community's channel. Returns true when it went out
+-- (or was put in the chat line).
+function DW.PostAddonInvite()
+    if not DW.IsMember() or DW.InviteWait() > 0 then
+        return false
+    end
+    local text = DW.AddonInviteText()
+    if DW.IsCommunity() then
+        local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
+        if type(open) ~= "function" or not pcall(open, text) then
+            DW.Print(text)
+            return false
+        end
+        DW.Print(L.INV_IN_CHAT_LINE)
+    elseif not DW.SendChat(text, "GUILD") then
+        DW.Print(L.GC_BLOCKED)
+        return false
+    end
+    invitedAt = GetTime()
+    return true
+end
+
 local frame = CreateFrame("Frame")
 
 -- Does a message on a chat channel come from the channel of the community in
@@ -387,15 +488,18 @@ frame:SetScript("OnEvent", function(self, event, prefix, text, channel, sender, 
         -- heard. When the member list cannot tell yet (right after login),
         -- the message waits for it (Admin.lua).
         if DW.IsMemberKey(sender) == true then
+            NoteUser(sender)
             Deliver(handler, text, sender)
         else
             DW.WhenMemberKnown(sender, function(member)
                 if member == true and DW.IsCommunity() then
+                    NoteUser(sender)
                     Deliver(handler, text, sender)
                 end
             end)
         end
     else
+        NoteUser(sender)
         Deliver(handler, text, sender)
     end
 end)

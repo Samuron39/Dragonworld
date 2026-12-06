@@ -1570,6 +1570,7 @@ local function CreatePanel(parent)
     local scroll = CreateFrame("ScrollFrame", "DragonworldProfessionsScroll", f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, -110)
     scroll:SetPoint("BOTTOMRIGHT", -30, 26)
+    DW.FrameList(scroll) -- in a framed panel (MainWindow.lua)
 
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(parent:GetWidth() - 10 - 30, 1)

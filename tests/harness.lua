@@ -575,8 +575,9 @@ local chatLock = false                                   -- the game's "no chat 
 -- guild checks see exactly what they saw before. The addon sends these
 -- inside pcall, so a broken call is noted in GROUP_WIRE_ERRORS as well as
 -- raised. Every attempt's answer is counted in GROUP_SEND_RESULTS.
-GROUP_PREFIXES = { DragonworldTac = true }
+GROUP_PREFIXES = { DragonworldTac = true, DragonworldVerG = true }
 GROUP_WIRE = {}
+VER_GROUP_WIRE = {}
 GROUP_WIRE_ERRORS = {}
 GROUP_SEND_RESULTS = {}
 function GROUP_SEND(prefix, message, chatType)
@@ -595,7 +596,9 @@ function GROUP_SEND(prefix, message, chatType)
         need(chatType == "INSTANCE_CHAT" or not GROUP.instance, "in an instance group the message must go to INSTANCE_CHAT")
     end
     GROUP_SEND_RESULTS[result] = (GROUP_SEND_RESULTS[result] or 0) + 1
-    if result == 0 then GROUP_WIRE[#GROUP_WIRE + 1] = { prefix = prefix, message = message, chatType = chatType } end
+    -- The version check's group messages (Update.lua) are kept apart, so the Tactics checks see only their own.
+    local into = prefix == "DragonworldVerG" and VER_GROUP_WIRE or GROUP_WIRE
+    if result == 0 then into[#into + 1] = { prefix = prefix, message = message, chatType = chatType } end
     return result
 end
 C_ChatInfo = {
@@ -1832,7 +1835,7 @@ do
         and intro.tips[6].text == "- " .. ns.strings.nl.INTRO_TIP_RP
         and intro.tips[2].text == "- " .. ns.strings.nl.INTRO_TIP_PROFESSIONS and intro.tips[3].text == "- " .. ns.strings.nl.INTRO_TIP_GUILDBANK)
     check("the intro lists every tab in tab order, with its icon, name and what it does",
-        #intro.rows == 21 and intro.rows[1].icon.texture == ns.modules.home.icon
+        #intro.rows == 22 and intro.rows[1].icon.texture == ns.modules.home.icon
         and intro.rows[1].text.text == "|cffffd100" .. ns.ModuleTitle(ns.modules.home) .. "|r  " .. ns.ModuleNotes(ns.modules.home)
         and intro.rows[2].text.text:find(ns.ModuleTitle(ns.modules.roster), 1, true) ~= nil
         and intro.rows[3].text.text:find(ns.strings.nl.GC_TITLE, 1, true) ~= nil, intro.rows[1] and intro.rows[1].text.text)
@@ -1929,32 +1932,37 @@ for _, child in ipairs(win.body.children) do
 end
 local rsChip, etterChip, kaputtChip = chipByID.ryddesekk, chipByID.etter, chipByID.kaputt
 local matChip, kbChip, evChip, roChip = chipByID.materialer, chipByID.keybinds, chipByID.events, chipByID.roster
-check("the module asked for (/kast) is the one that opens", rsPanel ~= nil and rsPanel:IsVisible() and rsChip.selected and isGold(rsChip.borderColor))
+check("the module asked for (/kast) is the one that opens", rsPanel ~= nil and rsPanel:IsVisible() and rsChip.selected and isGold(rsChip.label.color) and rsChip.bar:IsShown())
 check("one chip per module that has content, top to bottom in order",
-    #chipOrder == 21 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
+    #chipOrder == 22 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
     and chipOrder[5] == roChip and chipOrder[6] == chipByID.guildchat and chipOrder[7] == chipByID.guildbank and chipOrder[8] == chipByID.bank
-    and chipOrder[9] == chipByID.forslag and chipOrder[10] == chipByID.dungeons and chipOrder[11] == chipByID.quest and chipOrder[12] == chipByID.tactics
-    and chipOrder[13] == chipByID.raidwheel and chipOrder[14] == chipByID.rpwheel and chipOrder[15] == chipByID.rp and chipOrder[16] == chipByID.rpvoices
-    and chipOrder[17] == chipByID.professions and chipOrder[18] == chipByID.achievements and chipOrder[19] == chipByID.home
-    and chipOrder[20] == etterChip and chipOrder[21] == kaputtChip and chipByID.boom == nil, #chipOrder)
+    and chipOrder[9] == chipByID.forslag and chipOrder[10] == chipByID.dungeons and chipOrder[11] == chipByID.quest and chipOrder[12] == chipByID.pvp
+    and chipOrder[13] == chipByID.tactics
+    and chipOrder[14] == chipByID.raidwheel and chipOrder[15] == chipByID.rpwheel and chipOrder[16] == chipByID.rp and chipOrder[17] == chipByID.rpvoices
+    and chipOrder[18] == chipByID.professions and chipOrder[19] == chipByID.achievements and chipOrder[20] == chipByID.home
+    and chipOrder[21] == etterChip and chipOrder[22] == kaputtChip and chipByID.boom == nil, #chipOrder)
 do
     local ok = true
     -- The default order (the guild leader's choice), test modules last.
     -- Materials lies under Professions, Guild Bank under Bank, Tactics and the
     -- Raid wheel under Dungeons, and the RP wheel and Voices under RP: each
     -- shows only while one of them is open.
-    local position = { home = 1, roster = 2, guildchat = 3, dungeons = 4, quest = 5, rp = 6, bank = 7, events = 8, achievements = 9, professions = 10,
-                       ryddesekk = 11, keybinds = 12, forslag = 13, etter = 14, kaputt = 15 }
+    -- In three groups (the guild, playing together, your own things), with a
+    -- thin line before Dungeons and before Bank.
+    local position = { home = 1, roster = 2, guildchat = 3, events = 4, forslag = 5, dungeons = 6, quest = 7, pvp = 8, rp = 9, bank = 10,
+                       professions = 11, achievements = 12, ryddesekk = 13, keybinds = 14, etter = 15, kaputt = 16 }
     local hidden = { materialer = true, guildbank = true, raidwheel = true, tactics = true, rpwheel = true, rpvoices = true }
     for _, chip in ipairs(chipOrder) do
         local index = position[chip.id] or 99
         local point, relTo, _, x, y = chip:GetPoint(1)
-        -- Fifteen tabs (thirteen modules and two test ones) do not fit 48 apart above
-        -- Settings (434 - 48 = 386 high), so they move to floor(386 / 15) = 25 apart and get 23 tall.
+        -- Sixteen tabs (fourteen modules and two test ones) and two lines (11 each)
+        -- do not fit 32 apart above Settings and its line (434 - 30 - 11 - 22 = 371 high),
+        -- so they move to floor(371 / 16) = 23 apart and get 22 tall.
+        local lines = index >= 10 and 2 or index >= 6 and 1 or 0
         if hidden[chip.id] then
             if chip:IsShown() then ok = false end
-        elseif not (point == "TOPLEFT" and x == 0 and y == -(index - 1) * 25 and chip:GetWidth() == 190 and chip:GetHeight() == 23
-            and (index - 1) * 25 + 23 <= 434 - 40) then ok = false end
+        elseif not (point == "TOPLEFT" and x == 0 and y == -((index - 1) * 23 + lines * 11) and chip:GetWidth() == 190 and chip:GetHeight() == 22
+            and (index - 1) * 23 + lines * 11 + 22 <= 434 - 41) then ok = false end
     end
     local sPoint, _, _, sx, sy = win.settingsChip:GetPoint(1)
     check("chips are stacked down the left side, Settings at the bottom", ok and sPoint == "BOTTOMLEFT" and sx == 0 and sy == 0)
@@ -2006,7 +2014,8 @@ for _, child in ipairs(win.content.children) do
     if child.languageChips then settings = child end
 end
 check("Settings opens in the content area and replaces the module", settings ~= nil and settings:IsVisible() and not rsPanel:IsVisible())
-check("Settings chip is highlighted, module chip is not", win.settingsChip.selected and not rsChip.selected and isGold(win.settingsChip.borderColor) and not isGold(rsChip.borderColor))
+check("Settings chip is highlighted, module chip is not", win.settingsChip.selected and not rsChip.selected and isGold(win.settingsChip.label.color) and win.settingsChip.bar:IsShown()
+    and not isGold(rsChip.label.color) and not rsChip.bar:IsShown())
 check("Settings is Dutch and shows Dutch as the current language",
     settings.languageLabel.text == "Taal" and settings.minimapLabel.text == "Knop bij de minimap tonen"
     and settings.languageChips[3].selected and not settings.languageChips[1].selected and not settings.languageChips[2].selected)
@@ -2046,9 +2055,9 @@ check("ticking shows it again", mm:IsShown() and DragonworldDB.minimap.hide == n
 
 -- Chips switch between modules.
 etterChip.scripts.OnEnter(etterChip)
-check("hovering a chip lights it up", etterChip.hovered and colour(etterChip.borderColor, 0.80, 0.80, 0.80))
+check("hovering a chip lights it up", etterChip.hovered and colour(etterChip.label.color, 1, 1, 1))
 etterChip.scripts.OnLeave(etterChip)
-check("leaving a chip dims it again", not etterChip.hovered and colour(etterChip.borderColor, 0.45, 0.45, 0.45))
+check("leaving a chip dims it again", not etterChip.hovered and colour(etterChip.label.color, 0.85, 0.85, 0.85))
 etterChip.scripts.OnClick(etterChip)
 check("clicking a chip shows that module and hides the previous page",
     etterPanel ~= nil and etterPanel:IsVisible() and etterPanel.timesShown == 1 and not settings:IsVisible() and etterChip.selected and not win.settingsChip.selected)
@@ -6137,25 +6146,26 @@ end)()
     end
     -- (The tabs with a box and arrows. Guild Bank and Materials lie under Bank and
     -- Professions: each has a line right below that tab's, without them.)
-    local DEFAULT_ORDER = "home,roster,guildchat,dungeons,quest,rp,bank,events,achievements,professions,ryddesekk,keybinds,forslag,etter,kaputt"
+    local DEFAULT_ORDER = "home,roster,guildchat,events,forslag,dungeons,quest,pvp,rp,bank,professions,achievements,ryddesekk,keybinds,etter,kaputt"
     check("Settings lists the tabs in the default order (the guild leader's), in the chosen language",
         settings.orderLabel.text == ns.strings.nb.TAB_ORDER and settings.orderLabel.text:find("pilene", 1, true) ~= nil and orderNames() == DEFAULT_ORDER
         and settings.orderRows[1].name.text == ns.ModuleTitle(ns.modules.home) and settings.orderRows[1].icon.texture == ns.modules.home.icon, orderNames())
     check("the top tab cannot move up, and the bottom one cannot move down",
         not settings.orderRows[1].up:IsEnabled() and settings.orderRows[1].down:IsEnabled()
-        and settings.orderRows[21].up:IsEnabled() and not settings.orderRows[21].down:IsEnabled() and settings.orderRows[22] == nil)
+        and settings.orderRows[22].up:IsEnabled() and not settings.orderRows[22].down:IsEnabled() and settings.orderRows[23] == nil)
     do
-        local wheelRow = settings.orderRows[6]
-        local bank, under, prof, mat = settings.orderRows[11], settings.orderRows[12], settings.orderRows[15], settings.orderRows[16]
+        local wheelRow = settings.orderRows[8]
+        local bank, under, prof, mat = settings.orderRows[14], settings.orderRows[15], settings.orderRows[16], settings.orderRows[17]
         check("the list is laid out as the menu: a tab that lies under another one stands right below it, a step in, without box and arrows",
             bank.id == "bank" and under.id == "guildbank" and under.child == true and under.name.text == ns.ModuleTitle(ns.modules.guildbank)
             and under.icon.texture == ns.modules.guildbank.icon and (select(4, under.icon:GetPoint(1))) == 16 and (select(4, bank.icon:GetPoint(1))) == 0
             and not under.folder:IsShown() and not under.up:IsShown() and not under.down:IsShown()
             and bank.folder:IsShown() and bank.up:IsShown() and bank.down:IsShown()
             and prof.id == "professions" and mat.id == "materialer" and mat.child == true and not mat.up:IsShown()
-            and settings.orderRows[5].id == "tactics" and settings.orderRows[5].child == true and wheelRow.id == "raidwheel" and wheelRow.child == true and not wheelRow.up:IsShown()
-            and settings.orderRows[8].id == "rp" and settings.orderRows[8].up:IsShown() and settings.orderRows[9].id == "rpwheel" and settings.orderRows[9].child == true
-            and settings.orderRows[10].id == "rpvoices" and settings.orderRows[10].child == true,
+            and settings.orderRows[7].id == "tactics" and settings.orderRows[7].child == true and wheelRow.id == "raidwheel" and wheelRow.child == true and not wheelRow.up:IsShown()
+            and settings.orderRows[10].id == "pvp" and settings.orderRows[10].up:IsShown()
+            and settings.orderRows[11].id == "rp" and settings.orderRows[11].up:IsShown() and settings.orderRows[12].id == "rpwheel" and settings.orderRows[12].child == true
+            and settings.orderRows[13].id == "rpvoices" and settings.orderRows[13].child == true,
             tostring(under.id) .. " " .. tostring(mat.id))
     end
     check("the arrows use the game's own arrow pictures", settings.orderRows[1].up.normalTexture == "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up"
@@ -6163,14 +6173,14 @@ end)()
 
     rowFor("roster").down.scripts.OnClick(rowFor("roster").down)
     check("moving Members down swaps it with Guild chat in the sidebar at once",
-        chipY("home") == 0 and chipY("guildchat") == -25 and chipY("roster") == -50 and chipY("dungeons") == -75 and orderNames():find("^home,guildchat,roster,dungeons,") ~= nil, orderNames())
+        chipY("home") == 0 and chipY("guildchat") == -23 and chipY("roster") == -46 and chipY("events") == -69 and orderNames():find("^home,guildchat,roster,events,") ~= nil, orderNames())
     check("...and the order is saved, the Raid wheel right after Tactics, Guild Bank right after Bank and Materials right after Professions",
-        DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 21
-        and DragonworldDB.tabOrder[5] == "tactics" and DragonworldDB.tabOrder[6] == "raidwheel"
-        and DragonworldDB.tabOrder[8] == "rp" and DragonworldDB.tabOrder[9] == "rpwheel" and DragonworldDB.tabOrder[10] == "rpvoices"
-        and DragonworldDB.tabOrder[11] == "bank" and DragonworldDB.tabOrder[12] == "guildbank"
-        and DragonworldDB.tabOrder[15] == "professions" and DragonworldDB.tabOrder[16] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
-    -- Forslag is 13th of 15 now: click its up arrow for as long as it can move.
+        DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 22
+        and DragonworldDB.tabOrder[7] == "tactics" and DragonworldDB.tabOrder[8] == "raidwheel" and DragonworldDB.tabOrder[10] == "pvp"
+        and DragonworldDB.tabOrder[11] == "rp" and DragonworldDB.tabOrder[12] == "rpwheel" and DragonworldDB.tabOrder[13] == "rpvoices"
+        and DragonworldDB.tabOrder[14] == "bank" and DragonworldDB.tabOrder[15] == "guildbank"
+        and DragonworldDB.tabOrder[16] == "professions" and DragonworldDB.tabOrder[17] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
+    -- Forslag is 5th of 15 now: click its up arrow for as long as it can move.
     local row = rowFor("forslag")
     while row.up:IsEnabled() do
         row.up.scripts.OnClick(row.up)
@@ -6182,13 +6192,13 @@ end)()
     DragonworldDB.tabOrder = { "guildbank", "nothing-here", 42, "guildbank", "forslag" }
     ns.MoveModule("forslag", 1)
     check("a saved order with unknown or repeated names still works; tabs missing from it get their default place, others come last",
-        orderNames() == "home,roster,guildchat,dungeons,quest,rp,bank,events,achievements,professions,ryddesekk,keybinds,etter,forslag,kaputt"
-        and chipY("home") == 0 and chipY("roster") == -25 and chipY("kaputt") == -14 * 25, orderNames())
+        orderNames() == "home,roster,guildchat,events,bank,professions,achievements,ryddesekk,keybinds,dungeons,forslag,quest,pvp,rp,etter,kaputt"
+        and chipY("home") == 0 and chipY("roster") == -23 and chipY("kaputt") == -(15 * 23 + 2 * 11), orderNames())
     DragonworldDB.tabOrder = { "guildbank", "home", "roster", "guildchat", "dungeons", "quest", "events" }
     ns.MoveModule("etter", 1)
     check("an order saved before Bank existed: Bank takes the place the player had given Guild Bank, which now lies under it",
-        orderNames():find("^bank,home,roster,guildchat,dungeons,quest,rp,events,") ~= nil
-        and table.concat(DragonworldDB.tabOrder, ","):find("^bank,guildbank,home,roster,") ~= nil, orderNames())
+        orderNames():find("^bank,professions,achievements,ryddesekk,keybinds,home,roster,guildchat,dungeons,quest,pvp,rp,events,") ~= nil
+        and table.concat(DragonworldDB.tabOrder, ","):find("^bank,guildbank,professions,materialer,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "forslag", "roster", "dungeons", "guildbank", "events", "professions", "materialer", "ryddesekk", "keybinds" }
     ns.MoveModule("etter", 1)
     check("a tab that is new since the order was saved lands right under the one before it by default (Guild chat under Members)",
@@ -6200,12 +6210,12 @@ end)()
 
     DragonworldDB.tabOrder = nil
     check("a tab that lies under another one cannot be moved by itself", ns.MoveModule("materialer", -1) == false and DragonworldDB.tabOrder == nil)
-    ns.MoveModule("ryddesekk", -1)
+    ns.MoveModule("achievements", -1)
     check("...it goes with its tab: Professions moved down takes Materials along",
-        orderNames():find(",achievements,ryddesekk,professions,keybinds,", 1, true) ~= nil
-        and table.concat(DragonworldDB.tabOrder, ","):find(",ryddesekk,professions,materialer,keybinds,", 1, true) ~= nil, table.concat(DragonworldDB.tabOrder, ","))
-    ns.MoveModule("ryddesekk", 1)
-    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -25, orderNames())
+        orderNames():find(",bank,achievements,professions,ryddesekk,", 1, true) ~= nil
+        and table.concat(DragonworldDB.tabOrder, ","):find(",guildbank,achievements,professions,materialer,ryddesekk,", 1, true) ~= nil, table.concat(DragonworldDB.tabOrder, ","))
+    ns.MoveModule("achievements", 1)
+    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -23, orderNames())
 
     -- Forslag ---------------------------------------------------------------------
     local SUG_PREFIX = "DragonworldSug"
@@ -9722,7 +9732,7 @@ rsChip.scripts.OnClick(rsChip)
             return np == "TOPLEFT" and nx == 224 and ny == -50 and np2 == "RIGHT" and nx2 == -14
                 and dp == "TOPRIGHT" and dx == -14 and dy == -72 and dy <= ny - 20
                 and pp == "RIGHT" and prel == gc.whisperDelete and prelPoint == "LEFT"
-                and cp == "TOPLEFT" and cx == 224 and cy == -126 and cy <= dy - gc.whisperDelete:GetHeight() -- under the read-aloud row at -98
+                and cp == "TOPLEFT" and cx == 224 and cy == -132 and cy <= dy - gc.whisperDelete:GetHeight() -- under the read-aloud row at -98
         end)())
     gc.whisperPopout:Fire("OnEnter")
     check("...which explains itself", GameTooltip.lines[2] == ns.strings.nb.GC_POPOUT_TIP)
@@ -10092,6 +10102,60 @@ end)()
     end
     check("the CurseForge copy's texts name the CurseForge app in every language, never the updater or a link, and the whisper fits in one chat message",
         #curseBad == 0, table.concat(curseBad, ", "))
+
+    -- The group: the same "V" message under DragonworldVerG to the party or
+    -- raid, so a player alone with the addon in their guild still finds out.
+    local savedMembers, savedRaid = GROUP.members, GROUP.raid
+    local function verGroupSent()
+        local out = {}
+        for _, m in ipairs(VER_GROUP_WIRE) do out[#out + 1] = m.chatType .. " " .. m.message end
+        VER_GROUP_WIRE = {}
+        return out
+    end
+    local function groupReceive(text, sender) fire("CHAT_MSG_ADDON", "DragonworldVerG", text, "PARTY", sender or "Zed-Otherrealm") end
+    GROUP.members, GROUP.raid = {}, false
+    fire("GROUP_ROSTER_UPDATE")
+    flush()
+    VER_GROUP_WIRE = {}
+    GROUP.members = { { name = "Zed", guid = "Player-9-Zed", class = "MAGE" } }
+    fire("GROUP_ROSTER_UPDATE")
+    check("joining a group: the version is not said to it at once", #VER_GROUP_WIRE == 0 and prefixes.DragonworldVerG == true)
+    flush()
+    check("...but a few seconds later, once, to the party", all(verGroupSent()) == "PARTY " .. mine, all(VER_GROUP_WIRE))
+    fire("GROUP_ROSTER_UPDATE")
+    flush()
+    check("...and not again while still in the same group", #VER_GROUP_WIRE == 0 and #sentNow(VER) == 0)
+
+    groupReceive("V	0.1.0	0.1.0")
+    flush()
+    check("someone in the group with an older version gets ours, a little later", all(verGroupSent()) == "PARTY " .. mine)
+
+    local major, minor = ns.RELEASE:match("^(%d+)%.(%d+)")
+    local ahead = major .. "." .. (tonumber(minor) + 1) .. ".0"
+    ns.CURSEFORGE = true
+    DragonworldDB.update = { running = ns.RELEASE }
+    clearChat()
+    groupReceive("V	" .. ahead .. "	" .. ahead)
+    check("a newer version from someone in the group: the CurseForge copy says so in chat",
+        has(ns.strings.nb.UP_CHAT_CF:format(ahead, ns.RELEASE)) and DragonworldDB.update.newest == ahead and ns.IsOutdated(), chatText())
+    check("...and a guild member still asks the guild what is new in it", all(sentNow(VER)) == "Q\t" .. ahead .. "\tnb", all(sentNow(VER)))
+    notice.ok.scripts.OnClick(notice.ok)
+    clearChat()
+    groupReceive("V	" .. ahead .. "	" .. ahead, "Ylva-Otherrealm")
+    check("...once per session, not for each one who says it", chatText() == "", chatText())
+
+    local far = major .. "." .. (tonumber(minor) + 50) .. ".0"
+    for _, fake in ipairs({ "V	" .. far .. "	", "V	" .. (tonumber(major) + 1) .. ".0.0	", "X	" .. ahead, "V	banana" }) do
+        groupReceive(fake)
+    end
+    flush()
+    check("a version from the group that is far ahead of ours is not believed (anyone can be in a group)",
+        DragonworldDB.update.newest == ahead and chatText() == "" and #VER_GROUP_WIRE == 0, chatText())
+    ns.CURSEFORGE = false
+    GROUP.members, GROUP.raid = savedMembers, savedRaid
+    fire("GROUP_ROSTER_UPDATE")
+    flush()
+    VER_GROUP_WIRE = {}
 
     DragonworldDB.update = {}
     check("nothing else went out", #sentNow(VER) == 0)
@@ -10700,7 +10764,7 @@ end)()
     ns.OpenModule("roster")
     local fullPills, fullChips, fullStrip = shownOf(win.statusPills), shownOf(chipByID), win.pinned:IsShown()
     check("(the full window: 840 x 540 with the header, the status buttons and the tabs, and not compact)",
-        win:GetWidth() == 840 and win:GetHeight() == 540 and fullPills == 3 and fullChips == 15 and win.logo:IsShown() and win.settingsChip:IsShown()
+        win:GetWidth() == 840 and win:GetHeight() == 540 and fullPills == 3 and fullChips == 16 and win.logo:IsShown() and win.settingsChip:IsShown()
         and not ns.IsCompact() and ns.CompactView() == nil and ns.ExpandWindow() == false
         and type(saved) == "table" and type(saved.point) == "string", fullChips)
 
@@ -11135,7 +11199,7 @@ end)()
         not state("lvl60_5").done and state("lvl60_5").value == 2 and state("lvl60_5").goal == 5, state("lvl60_5").value)
     check("Altine's Alchemy at 300 (shared in the roster) makes the guild's first master crafter, and counts towards the six crafts",
         state("prof_1").done ~= nil and state("prof_1").value == 1 and state("prof_craft").value == 1 and state("prof_craft").goal == 6
-        and state("size_25").value == #ROSTER and #ns.GuildAchievements() == 29) -- 15, and fourteen about roleplay
+        and state("size_25").value == #ROSTER and #ns.GuildAchievements() == 67) -- 15, fourteen about roleplay and 38 about PvP
 
     -- A guildmate reaches level 60.
     local t = SERVER_NOW
@@ -11433,7 +11497,7 @@ end)()
 
     clearChat()
     ns.PrintDebug()
-    check("/dw debug tells about milestones, sound and banner", has("[prestasjoner]") and has("guild-prestasjoner: 3 av 29") and has("utfordringer: 3 i 2 kategorier | fullført av deg: 1, 1 poeng") and has("kit 12891"), chatText())
+    check("/dw debug tells about milestones, sound and banner", has("[prestasjoner]") and has("guild-prestasjoner: 3 av 29 | pvp: 0 av 38") and has("utfordringer: 3 i 2 kategorier | fullført av deg: 1, 1 poeng") and has("kit 12891"), chatText())
     clearChat()
 
     -- A milestone seen in the roster, told between the addons. Borin's addon
@@ -12759,14 +12823,14 @@ end)()
             if y - row:GetHeight() < -434 then fits = false end
         end
     end
-    check("every tab-order row ends above the bottom of the body", fits and shownRows == 21, shownRows)
+    check("every tab-order row ends above the bottom of the body", fits and shownRows == 22, shownRows)
     click(settings.introButton)
     local intro = win.intro
-    local last = intro.rows[21]
+    local last = intro.rows[22]
     local _, _, _, _, lastY = last.icon:GetPoint(1)
     local lastBottom = lastY - math.max(last.icon:GetHeight(), last.text:GetHeight())
     local nextTop = -434 + 16 + intro.next:GetHeight()
-    check("intro: with 21 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[22] == nil and lastBottom > nextTop,
+    check("intro: with 22 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[23] == nil and lastBottom > nextTop,
         lastBottom .. " / " .. nextTop .. " (row height " .. tostring(intro.introRow) .. ")")
     last.hover.scripts.OnEnter(last.hover)
     check("...and a shortened row shows the whole text when hovered",
@@ -14957,7 +15021,7 @@ end)()
     local craftAt
     for i, file in ipairs(ADDON_FILES) do if file.name == "CraftSearch.lua" then craftAt = i end end
     check("craft: a module without a tab or a sidebar chip, loaded right after the recipe window, and /dw help lists /dw craft",
-        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 21
+        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 22
         and craftAt ~= nil and ADDON_FILES[craftAt - 1].name == "RecipeWindow.lua" and has("/dw craft - " .. E.CS_TITLE .. ": " .. E.CS_NOTES), chatText())
     clearChat()
 
@@ -15418,10 +15482,10 @@ end)()
         return table.concat(names, ",")
     end
     DragonworldDB.tabOrder = nil
-    check("quest: with no saved order it comes after Dungeons (Tactics lies under it)", orderNames():find("^home,roster,guildchat,dungeons,quest,rp,bank,") ~= nil, orderNames())
+    check("quest: with no saved order it comes after Dungeons (Tactics lies under it)", orderNames():find("^home,roster,guildchat,events,forslag,dungeons,quest,pvp,rp,bank,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "roster", "guildchat", "dungeons", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag" }
     check("quest: an order saved before it and Tactics existed gets it right after Dungeons",
-        orderNames():find("^home,roster,guildchat,dungeons,quest,rp,bank,") ~= nil, orderNames())
+        orderNames():find("^home,roster,guildchat,dungeons,quest,pvp,rp,bank,") ~= nil, orderNames())
     DragonworldDB.tabOrder = savedOrder
     -- 16. The Settings page with 5 alert kinds and 16 tabs.
     check("quest: Settings has five blink kinds, the last one for quests, all above the action bar part",
@@ -18825,13 +18889,14 @@ end
     dw("tactics")
     local tab = DragonworldTacticsScroll and DragonworldTacticsScroll.parent
     local d = tab.detail
-    -- (With Tactics and the Raid wheel under Dungeons, seventeen chips stand floor(386 / 17) = 22 apart.)
+    -- (With Tactics and the Raid wheel under Dungeons, eighteen chips and two lines between the
+    -- groups stand floor((434 - 30 - 11 - 2 * 11) / 18) = 20 apart.)
     check("tactics tab: /dw tactics opens the tab on a member, its chip lit, under Dungeons in the list of tabs, the Raid wheel's chip right under it, both a step in",
         win:IsShown() and tab:IsVisible() and tab.parent == win.content and chipByID.tactics.selected and chipByID.tactics.label.text == "Taktikk"
         and chipByID.tactics.icon.texture == "Interface\\Icons\\INV_Misc_Map_01" and ns.modules.tactics.CreatePanel ~= nil
-        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 22
+        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 20
         and chipByID.raidwheel:IsShown() and not chipByID.raidwheel.selected and chipByID.raidwheel.label.text == "Raidhjul"
-        and select(5, chipByID.raidwheel:GetPoint(1)) == select(5, chipByID.tactics:GetPoint(1)) - 22 and chipByID.dungeons.more.text == "-"
+        and select(5, chipByID.raidwheel:GetPoint(1)) == select(5, chipByID.tactics:GetPoint(1)) - 20 and chipByID.dungeons.more.text == "-"
         and select(4, chipByID.tactics:GetPoint(1)) == select(4, chipByID.raidwheel:GetPoint(1)) and select(4, chipByID.tactics:GetPoint(1)) > 0)
     check("tactics tab: with no tactics it says what the tab is for and how to start",
         tab.empty:IsShown() and tab.empty.text == N.TAC_EMPTY and not d:IsShown() and tab.hint:IsShown() and tab.hint.text == N.TAC_HINT
@@ -20973,7 +21038,7 @@ end)()
         and s.delete.label.text == N.TAC_WHEEL_DELETE and s.message.text == "")
     check("raid wheel: beside the callouts' heading it says where their keys are set, in the game's own word for its page of keys, and more on it under the mouse",
         s.keys.text == N.TAC_WHEEL_KEYS:format("Keybindings") and same(s.keys.color, T.UI.GREY)
-        and tip(s.keysTip) == N.TAC_WHEEL_KEYS:format("Keybindings") .. " / " .. N.TAC_WHEEL_KEYS_TIP, tip(s.keysTip))
+        and tip(s.keysTip) == N.TAC_WHEEL_KEYS:format("Keybindings") .. " / " .. N.TAC_WHEEL_KEYS_TIP .. "\n\n" .. N.TAC_WHEEL_KEYS_CLICK, tip(s.keysTip))
     SETTINGS_KEYBINDINGS_LABEL = "Tastaturbelegung"
     s:Hide()
     s:Show()
@@ -20996,7 +21061,7 @@ end)()
             ("%s,%s %s,%s %s,%s %s,%s"):format(l1, t1, l4, t4, l5, t5, l8, t8))
         local problems, count = TAC.layoutProblems(s, 8)
         check("raid wheel: everything in the tab lies inside its 612 x 434, none over another",
-            #problems == 0 and count == 29 and s:GetWidth() == 612 and s:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
+            #problems == 0 and count == 31 and s:GetWidth() == 612 and s:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     do
         local box = s.rows[1].box
@@ -21032,7 +21097,7 @@ end)()
         ran() == "" and not f.speech.flash:IsShown() and tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_NO_SPEECH, tip(f.speech))
     do
         local problems, count = TAC.layoutProblems(s, 8)
-        check("raid wheel: ...which lie inside the tab too", #problems == 0 and count == 34, table.concat(problems, "; ") .. " (" .. count .. ")")
+        check("raid wheel: ...which lie inside the tab too", #problems == 0 and count == 36, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     typeInto(s.own[1], "Nå tar vi {boss}!")
     typeInto(s.own[3], "For {GUILD}!")
@@ -22551,12 +22616,12 @@ end)()
     names, count = menu()
     check("under: with Professions open, Materials stands right below it, a little to the right, and the plus is a minus",
         ns.IsModuleShown("professions") and mat:IsShown() and prof.more:IsShown() and prof.more.text == "-" and count == closedCount + 1
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil and mat:GetWidth() == 190 - 14 and prof:GetWidth() == 190, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil and mat:GetWidth() == 190 - 14 and prof:GetWidth() == 190, names)
     click(mat)
     names = menu()
     check("under: a click on it opens Materials, lit, and it stays where it is",
         ns.IsModuleShown("materialer") and mat.selected and not prof.selected and mat:IsShown()
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil, names)
     click(prof)
     check("under: ...and back to Professions the same way", ns.IsModuleShown("professions") and prof.selected and not mat.selected and mat:IsShown())
     click(chipByID.home)
@@ -22575,7 +22640,7 @@ end)()
     names, count = menu()
     check("under: ...and a third opens them again",
         ns.IsModuleShown("professions") and prof.selected and mat:IsShown() and prof.more.text == "-" and count == closedCount + 1
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil, names)
     click(mat)
     click(prof)
     check("under: coming back from the tab under it is not a second click: both still stand there",
@@ -22590,7 +22655,7 @@ end)()
     names = menu()
     check("under: with its tabs closed, the tab under it still opens from elsewhere, and shows",
         ns.IsModuleShown("materialer") and mat:IsShown() and mat.selected and prof.more.text == "-"
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil, names)
     click(chipByID.home)
     check("under: a tab with no tabs under it has no mark, and a second click on it changes nothing",
         chipByID.home.more == nil and chipByID.home.hasOwnTabs == nil and (function() click(chipByID.home) return ns.IsModuleShown("home") end)())
@@ -22644,7 +22709,7 @@ end)()
         end
         local l = lines()
         check("folder: in the list the folder has a line of its own, last as in the menu, with the tabs that lie in it under it, a step in",
-            l:sub(-51) == ",forslag,etter,kaputt,[Ekstra],ryddesekk>,keybinds>" and l:find(",bank,guildbank>,", 1, true) ~= nil
+            l:sub(-56) == ",achievements,etter,kaputt,[Ekstra],ryddesekk>,keybinds>" and l:find(",bank,guildbank>,", 1, true) ~= nil
             and l:find(",professions,materialer>,", 1, true) ~= nil, l)
         local header
         for _, row in ipairs(settings.orderRows) do if row:IsShown() and row.heading then header = row end end
@@ -22658,18 +22723,18 @@ end)()
         click(rowFor("keybinds").up)
         l = lines()
         check("folder: a tab moved up inside the folder changes places with the one above it there, in the list and in the menu",
-            l:sub(-51) == ",forslag,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", l)
-        click(rowFor("forslag").up)
+            l:sub(-56) == ",achievements,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", l)
+        click(rowFor("etter").up)
         l = lines()
         check("folder: a tab outside it steps past the one above it outside, never into the folder",
-            l:find(",achievements,forslag,professions,materialer>,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", 1, true) ~= nil, l)
+            l:find(",professions,materialer>,etter,achievements,kaputt,[Ekstra],keybinds>,ryddesekk>", 1, true) ~= nil, l)
         click(rowFor("kaputt").down)
         check("folder: ...and the last one outside it stays where it is", lines() == l, lines())
         DragonworldDB.tabOrder = saved
         ns.ToggleFolder()
         ns.ToggleFolder()
         settings:Refresh()
-        check("folder: (the order as it was)", lines():sub(-51) == ",forslag,etter,kaputt,[Ekstra],ryddesekk>,keybinds>", lines())
+        check("folder: (the order as it was)", lines():sub(-56) == ",achievements,etter,kaputt,[Ekstra],ryddesekk>,keybinds>", lines())
     end
     rowFor("home").folder:Fire("OnEnter")
     check("folder: ...and the box explains itself", GameTooltip.lines[1] == "Ekstra" and GameTooltip.lines[2] == nb.FOLDER_CHECK_TIP:format("Ekstra"),
@@ -22794,10 +22859,10 @@ end)()
     local panel = scroll and scroll.parent
     local _, _, _, bx, by = bankChip:GetPoint(1)
     local _, _, _, gx, gy = gbChip:GetPoint(1)
-    -- One chip more in the menu: sixteen stand floor(386 / 16) = 24 apart.
+    -- One chip more in the menu: seventeen and two lines stand floor((434 - 30 - 11 - 2 * 11) / 17) = 21 apart.
     check("bank: a click opens it, and Guild Bank stands right below it, a little to the right",
         ns.IsModuleShown("bank") and bankChip.selected and panel ~= nil and panel:IsVisible() and gbChip:IsShown() and not gbChip.selected
-        and bankChip.more:IsShown() and bankChip.more.text == "-" and bx == 0 and gx == 14 and gy == by - 24
+        and bankChip.more:IsShown() and bankChip.more.text == "-" and bx == 0 and gx == 14 and gy == by - 21
         and bankChip:GetWidth() == 190 and gbChip:GetWidth() == 190 - 14
         and gbChip.label.text == "Guildbank", tostring(gx) .. " " .. tostring(gy) .. " " .. tostring(by))
     click(gbChip)
@@ -25928,7 +25993,7 @@ end)()
     check("read chat: the conversation you look at has a Read aloud button, the voice it is read with and a box for reading at once",
         gc.whisperRead:IsShown() and gc.whisperRead.label.text == E.GC_SPEAK and gc.whisperVoice:IsShown()
         and gc.whisperVoice.label.text == E.GC_VOICE:format(E.GC_VOICE_AUTO) and gc.whisperAuto:IsShown() and not gc.whisperAuto:GetChecked()
-        and gc.whisperAuto.label.text == E.GC_SPEAK_AUTO and select(5, gc.whisperChat:GetPoint()) == -126 and select(5, gc.whisperRead:GetPoint()) == -98)
+        and gc.whisperAuto.label.text == E.GC_SPEAK_AUTO and select(5, gc.whisperChat:GetPoint()) == -132 and select(5, gc.whisperRead:GetPoint()) == -98)
     check("read chat: a whisper is not read by itself while the box is not ticked, and the character's ID is kept for later",
         #spoken == before and quill ~= nil and quill.guid == "Player-9-Quill" and quill.speak == nil and quill.voice == nil)
     gc.whisperRead:Fire("OnEnter")
@@ -27171,6 +27236,653 @@ end)()
     ns.SetLanguage(TAC.kept.language, true)
     drain()
     clearChat()
+end)()
+
+-- 31. Shortcuts to the wheels (TacticsWheel.lua, MainWindow.lua, ActionButton.lua):
+-- two buttons in the header, an icon in each wheel's tab for the action bar,
+-- and the way to the game's Keybindings from the wheel and from the tabs.
+;(function()
+    local T = ns.Tactics
+    local W = T.Wheel
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    local function wheel() return DragonworldDB.modules.tactics.wheel end
+    TAC.windowsStart()
+    local keptMacros = MACROS
+    MACROS = {}
+    CURSOR_MACRO = nil
+    ns.OpenModule("ryddesekk")
+    W.Hide()
+    local raid, rp = win.wheelChips[1], win.wheelChips[2]
+    local mini = win.wheelChips[3]
+    check("wheel shortcuts: two buttons in the header, at the right end under the status buttons, with the wheels' names and icons, and the mini bar's at the very end",
+        raid:IsShown() and rp:IsShown() and raid.label.text == N.TAC_WHEEL and rp.label.text == N.RPW_TITLE
+        and raid.icon.texture == W.ICON and rp.icon.texture == W.RP_ICON and not raid.selected and not rp.selected
+        and mini:IsShown() and mini.label.text == N.MB_HEAD
+        and select(4, mini:GetPoint(1)) == -46 and select(5, rp:GetPoint(1)) == -59
+        and select(4, rp:GetPoint(1)) == -46 - mini:GetWidth() - 6
+        and select(4, raid:GetPoint(1)) == -46 - mini:GetWidth() - rp:GetWidth() - 12,
+        tostring(select(4, raid:GetPoint(1))))
+    check("wheel shortcuts: the pinned announcement ends where they begin",
+        win.pinned:GetWidth() == 414 - raid:GetWidth() - rp:GetWidth() - mini:GetWidth() - 18
+        and select(4, win.pinned:GetPoint(1)) == -46 - raid:GetWidth() - rp:GetWidth() - mini:GetWidth() - 18)
+    check("wheel shortcuts: the tooltip says what a click and a right-click do", tip(raid) == N.TAC_WHEEL .. " / " .. N.HEAD_WHEEL_TIP, tip(raid))
+    local f = DragonworldRaidWheel
+    press(raid)
+    check("wheel shortcuts: a click puts the raid wheel on the screen, on a fight, and its button turns gold",
+        f:IsShown() and not W.IsRPKey(wheel().current) and raid.selected and not rp.selected)
+    press(rp)
+    check("wheel shortcuts: the RP wheel's puts a scene on it instead", f:IsShown() and W.IsRPKey(wheel().current) and rp.selected and not raid.selected)
+    press(rp)
+    check("wheel shortcuts: ...and a second click takes it away", not f:IsShown() and not rp.selected and not raid.selected)
+    raid.scripts.OnClick(raid, "RightButton")
+    check("wheel shortcuts: a right-click opens the wheel's tab", ns.IsModuleShown(W.MODULE_ID) and not f:IsShown())
+    press(rp)
+    check("wheel shortcuts: with the Raid wheel's tab open, the RP wheel's button opens the RP wheel's tab with it",
+        ns.IsModuleShown(W.RP_MODULE_ID) and f:IsShown() and W.IsRPKey(wheel().current) and rp.selected)
+    W.Hide()
+
+    -- The icon for the action bar, in each tab.
+    ns.OpenModule(W.MODULE_ID)
+    local s = DragonworldRaidWheelTab
+    check("wheel shortcuts: the Raid wheel's tab has a button for the action bar right of the speech, as in Settings: a heading, the icon to drag and what it does",
+        s.macro:IsVisible() and s.macro.icon.texture == W.ICON and s.macro:GetWidth() == 36 and select(4, s.macro:GetPoint(1)) == 452
+        and s.macroLabel.text == N.AB_LABEL and s.macroHint.text == N.TAC_WHEEL_MACRO_HINT and s.macroHint:IsVisible())
+    s.macro:Fire("OnEnter")
+    check("wheel shortcuts: ...which says so under the mouse", tip(s.macro) == N.TAC_WHEEL_MACRO .. " / " .. N.TAC_WHEEL_MACRO_TIP, tip(s.macro))
+    s.macro:Fire("OnDragStart")
+    check("wheel shortcuts: dragging it makes the macro \"DW Raid wheel\" and puts it on the cursor",
+        #MACROS == 1 and MACROS[1].name == "DW Raid wheel" and MACROS[1].body == "/dw raidwheel wheel" and MACROS[1].perCharacter == false and CURSOR_MACRO == 1)
+    s.macro:Fire("OnDragStart")
+    check("wheel shortcuts: ...once: the next drag takes the same macro", #MACROS == 1 and CURSOR_MACRO == 1)
+    dw("raidwheel wheel")
+    check("wheel shortcuts: the macro's command shows the raid wheel", f:IsShown() and not W.IsRPKey(wheel().current))
+    dw("raidwheel wheel")
+    check("wheel shortcuts: ...and takes it away", not f:IsShown())
+    ns.OpenModule(W.RP_MODULE_ID)
+    local r = DragonworldRPWheelTab
+    r.macro:Fire("OnDragStart")
+    check("wheel shortcuts: the RP wheel's tab has its own, \"DW RP wheel\", with the RP wheel's icon",
+        #MACROS == 2 and MACROS[2].name == "DW RP wheel" and MACROS[2].body == "/dw rpwheel wheel" and CURSOR_MACRO == 2 and r.macro.icon.texture == W.RP_ICON)
+    ns.OpenModule("ryddesekk")
+    dw("rpwheel hjul")
+    check("wheel shortcuts: its command shows the RP wheel, also in the words of another language", f:IsShown() and W.IsRPKey(wheel().current))
+    W.Hide()
+    dw("rpwheel")
+    check("wheel shortcuts: the command alone opens the tab", ns.IsModuleShown(W.RP_MODULE_ID) and not f:IsShown())
+
+    -- The way to the game's Keybindings.
+    local opened
+    Settings = { KEYBINDINGS_CATEGORY_ID = 12, OpenToCategory = function(id, section) opened = { id, section } end }
+    ns.OpenModule(W.MODULE_ID)
+    press(s.keysTip)
+    check("wheel shortcuts: a click on the line about the keys opens the game's Keybindings at Dragonworks", same(opened, { 12, "Dragonworks" }))
+    s.keysTip:Fire("OnEnter")
+    check("wheel shortcuts: ...and it turns gold under the mouse", same(s.keys.color, T.UI.GOLD))
+    s.keysTip:Fire("OnLeave")
+    opened = nil
+    W.Show()
+    if wheel().folded then press(f.fold) end
+    press(f.keysButton)
+    check("wheel shortcuts: so does the key on the wheel's bar, beside the gear", same(opened, { 12, "Dragonworks" }) and f.keysButton.icon.texture == W.KEYS_ICON)
+    f.keysButton:Fire("OnEnter")
+    check("wheel shortcuts: ...whose tooltip says where it goes",
+        tip(f.keysButton) == N.TAC_WHEEL_KEYS_BUTTON .. " / " .. N.TAC_WHEEL_KEYS_BUTTON_TIP:format("Keybindings"), tip(f.keysButton))
+    Settings = nil
+    check("wheel shortcuts: a game without that way says where to look instead", W.OpenKeys() == false)
+
+    -- The switch between the two wheels, beside the key.
+    ns.OpenModule("ryddesekk")
+    W.UseKind(false)
+    W.Apply()
+    check("wheel shortcuts: beside the key, a button with the RP wheel's icon while the wheel has a fight",
+        f.switch:IsVisible() and f.switch.icon.texture == W.RP_ICON and select(2, f.switch:GetPoint(1)) == f.keysButton)
+    f.switch:Fire("OnEnter")
+    check("wheel shortcuts: ...whose tooltip says where it goes",
+        tip(f.switch) == N.TAC_WHEEL_SWITCH:format(N.RPW_TITLE) .. " / " .. N.TAC_WHEEL_SWITCH_TIP, tip(f.switch))
+    press(f.switch)
+    check("wheel shortcuts: a click puts a scene on the wheel, which stays, and the button then shows the Raid wheel's icon",
+        f:IsShown() and W.IsRPKey(wheel().current) and f.switch.icon.texture == W.ICON and win.wheelChips[2].selected)
+    press(f.switch)
+    check("wheel shortcuts: ...and a second click the fight again", f:IsShown() and not W.IsRPKey(wheel().current) and f.switch.icon.texture == W.RP_ICON)
+    inCombat = true
+    check("wheel shortcuts: not during a fight", W.SwitchKind() == false and not W.IsRPKey(wheel().current))
+    inCombat = false
+    W.Hide()
+
+    -- Put things back.
+    MACROS = keptMacros
+    CURSOR_MACRO = nil
+    TAC.windowsDone()
+end)()
+
+function MBAtTop(bar)
+    local point, relativeTo, relativePoint, x, y = bar:GetPoint(1)
+    return point == "TOP" and relativeTo == UIParent and relativePoint == "TOP" and x == 0 and y == -4
+end
+-- 32. The mini bar (MiniBar.lua): the button at the top of the main window
+-- puts it away and shows a small bar with the next event, gold per hour, who
+-- is online, new whispers and the wheels; the gear chooses what it shows.
+;(function()
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    TAC.windowsStart()
+    local keptEvents = DragonworldDB.modules.events.events
+    local keptMoney, keptShift = fakeMoney, CLOCK_SHIFT
+    DragonworldDB.miniBar = nil
+    DragonworldDB.modules.events.events = {}
+    ns.OpenModule("home")
+    check("mini bar: the main window has a minimise button left of the close button",
+        win.minimise ~= nil and win.minimise:IsShown() and tip(win.minimise) == N.MB_MINIMISE .. " / " .. N.MB_MINIMISE_TIP, tip(win.minimise))
+    press(win.minimise)
+    local bar = DragonworldMiniBar
+    check("mini bar: a click puts the window away and shows the bar, at the top of the screen",
+        not win:IsShown() and bar ~= nil and bar:IsShown() and DragonworldDB.miniBar.shown == true
+        and MBAtTop(bar))
+    check("mini bar: it shows every part for a member",
+        bar.logo:IsShown() and bar.event:IsShown() and bar.gold:IsShown() and bar.online:IsShown() and bar.chat:IsShown()
+        and bar.wheels[1]:IsShown() and bar.wheels[2]:IsShown() and bar.gear:IsShown() and bar.close:IsShown())
+    check("mini bar: with no event it says so", bar.event.label.text:find(N.MB_NO_EVENT, 1, true) ~= nil, bar.event.label.text)
+
+    -- The next event, with a countdown.
+    local id = "Altine-Stormrage:" .. (NOW - 60) .. ":77"
+    DragonworldDB.modules.events.events[id] = { id = id, creator = "Altine-Stormrage", title = "Raid", when = time() + 2 * 3600 + 15 * 60,
+        updated = NOW, signups = {} }
+    ns.MiniBarTick()
+    check("mini bar: the next event, with the time left", bar.event.label.text == "Raid |cffffd1002t 15m|r", bar.event.label.text)
+    check("mini bar: the countdown reads well in minutes, hours and days",
+        ns.MiniBarCountdown(0) == N.MB_NOW and ns.MiniBarCountdown(90) == "2 min" and ns.MiniBarCountdown(3 * 86400 + 3600) == "3d 1t")
+    press(bar.event)
+    check("mini bar: a click on it opens the event", ns.IsModuleShown("events"))
+    win:Hide()
+
+    -- Gold per hour.
+    ns.ResetGoldSession()
+    fakeMoney = fakeMoney + 30 * 10000
+    CLOCK_SHIFT = CLOCK_SHIFT + 1800
+    ns.MiniBarTick()
+    local earned, seconds, perHour = ns.GoldPerHour()
+    check("mini bar: gold per hour, counted from the start of the session", earned == 300000 and seconds == 1800 and perHour == 600000)
+    check("mini bar: ...shown as gold per hour", bar.gold.label.text == N.MB_PER_HOUR:format("+" .. ns.MiniBarCoins(600000)), bar.gold.label.text)
+    check("mini bar: coins as the game writes them", ns.MiniBarCoins(123456) == "12|cffffd100g|r 34|cffc7c7cfs|r" and ns.MiniBarCoins(56) == "56|cffeda55fc|r")
+    press(bar.gold)
+    check("mini bar: a click starts counting again", (ns.GoldPerHour()) == 0)
+
+    -- Who is online.
+    local online = 0
+    for _, member in ipairs(ns.ReadGuildRoster()) do if member.online then online = online + 1 end end
+    for _ = 1, 5 do ns.MiniBarTick() end
+    check("mini bar: how many members are online", bar.online.label.text:find(tostring(online), 1, true) ~= nil, bar.online.label.text)
+    press(bar.online)
+    check("mini bar: a click opens the member list", ns.IsModuleShown("roster"))
+    win:Hide()
+
+    -- The wheels.
+    press(bar.wheels[1])
+    check("mini bar: the Raid wheel's button shows the wheel, with a gold line under it", DragonworldRaidWheel:IsShown() and bar.wheels[1].on:IsShown())
+    press(bar.wheels[1])
+    check("mini bar: ...and a second click takes it away", not DragonworldRaidWheel:IsShown() and not bar.wheels[1].on:IsShown())
+
+    -- The gear: what the bar shows.
+    press(bar.gear)
+    local menu = DragonworldMiniBarMenu
+    check("mini bar: the gear opens a list with a box for each part, all ticked", menu:IsShown() and #menu.checks == #ns.MINIBAR_PARTS
+        and menu.checks[2].text.text == N.MB_PART_GOLD and menu.checks[2]:GetChecked())
+    menu.checks[2]:SetChecked(false)
+    menu.checks[2].scripts.OnClick(menu.checks[2])
+    check("mini bar: a box taken off hides that part, and is remembered", not bar.gold:IsShown() and DragonworldDB.miniBar.hide.gold == true)
+    menu.checks[2]:SetChecked(true)
+    menu.checks[2].scripts.OnClick(menu.checks[2])
+    check("mini bar: ...and ticked again shows it", bar.gold:IsShown() and DragonworldDB.miniBar.hide.gold == nil)
+
+    -- Wide: more text in each part.
+    menu.wide:SetChecked(true)
+    press(menu.wide)
+    local raid = DragonworldDB.modules.events.events[id]
+    check("mini bar: wide shows the event's day and time and your answer, and is remembered",
+        DragonworldDB.miniBar.wide == true and bar.event.label.text == N.MB_EVENT_WIDE:format("Raid", date("%d.%m %H:%M", raid.when),
+            ns.MiniBarCountdown(raid.when - time()), N.MB_NOT_ANSWERED), bar.event.label.text)
+    check("mini bar: ...and the wheels' names beside their icons", bar.wheels[1].label:IsShown() and bar.wheels[1]:GetWidth() > 30)
+    check("mini bar: the wide bar also has your status, bag space, dungeon groups and Quest together",
+        #bar.status == 3 and bar.status[1]:IsShown() and bar.bags:IsShown() and bar.dungeons:IsShown() and bar.quest:IsShown())
+    do
+        local free, total = ns.MiniBarBagSpace()
+        check("mini bar: ...the free bag slots", type(free) == "number" and total >= free
+            and bar.bags.label.text:find(tostring(free), 1, true) ~= nil, bar.bags.label.text)
+        press(bar.status[1])
+        check("mini bar: ...a status button sets your status, and is marked", ns.GetMyStatus() == "Q" and bar.status[1].on:IsShown())
+        press(bar.status[1])
+        check("mini bar: ...and a second click takes it off", ns.GetMyStatus() == nil and not bar.status[1].on:IsShown())
+        press(bar.bags)
+        check("mini bar: ...bag space opens Tidy Bag", ns.IsModuleShown("ryddesekk"))
+        win:Hide()
+        press(bar.dungeons)
+        check("mini bar: ...dungeon groups opens Dungeons", ns.IsModuleShown("dungeons"))
+        win:Hide()
+    end
+    local labels = {}
+    for _, c in ipairs(menu.checks) do labels[#labels + 1] = c.text.text end
+    check("mini bar: the gear's list marks what is only on the wide bar",
+        #menu.checks == 11 and labels[7] == N.MB_WIDE_ONLY:format(N.MB_PART_STATUS) and labels[1] == N.MB_PART_EVENT, table.concat(labels, ", "))
+    menu.checks[9]:SetChecked(false)
+    menu.checks[9].scripts.OnClick(menu.checks[9])
+    check("mini bar: ...and each of those can be turned off", not bar.bags:IsShown() and DragonworldDB.miniBar.hide.bags == true)
+    menu.checks[9]:SetChecked(true)
+    menu.checks[9].scripts.OnClick(menu.checks[9])
+    local wideWidth = bar:GetWidth()
+    menu.wide:SetChecked(false)
+    press(menu.wide)
+    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == nil and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown()
+        and not bar.status[1]:IsShown() and not bar.bags:IsShown() and not bar.dungeons:IsShown() and not bar.quest:IsShown())
+
+    -- Size.
+    press(menu.larger)
+    press(menu.larger)
+    check("mini bar: + makes it larger, and it is remembered", bar:GetScale() == 1.2 and DragonworldDB.miniBar.scale == 1.2 and menu.size.text == "120%", menu.size.text)
+    for _ = 1, 10 do press(menu.larger) end
+    check("mini bar: ...up to 160 %", bar:GetScale() == 1.6)
+    for _ = 1, 20 do press(menu.smaller) end
+    check("mini bar: - makes it smaller, down to 70 %", bar:GetScale() == 0.7)
+    IsControlKeyDown = function() return true end
+    bar.scripts.OnMouseWheel(bar, 1)
+    check("mini bar: Ctrl + mouse wheel changes the size too", bar:GetScale() == 0.8)
+    IsControlKeyDown = nil
+    ns.ScaleMiniBar(0.2)
+    check("mini bar: back at 100 % nothing is saved", bar:GetScale() == 1 and DragonworldDB.miniBar.scale == nil)
+
+    -- The XP line.
+    check("mini bar: no XP line where the game tells no XP (or at the highest level)", not bar.xpLine:IsShown())
+    StatusTrackingBarManager = CreateFrame("Frame", "StatusTrackingBarManager", UIParent)
+    StatusTrackingBarManager:SetAlpha(1)
+    FAKE_XP, FAKE_XP_MAX, FAKE_RESTED = 1000, 4000, 1000
+    UnitXP = function() return FAKE_XP end
+    UnitXPMax = function() return FAKE_XP_MAX end
+    GetXPExhaustion = function() return FAKE_RESTED end
+    character.level = 30
+    ns.ResetGoldSession()
+    ns.MiniBarTick()
+    local line = bar.xpLine
+    check("mini bar: the game's own XP bar is made invisible while the line shows",
+        StatusTrackingBarManager:GetAlpha() == 0 and ns.IsGameXPBarHidden())
+    check("mini bar: a thin XP line under the bar, a quarter full, and the rested XP after it",
+        line:IsShown() and select(3, line:GetPoint(1)) == "BOTTOMLEFT" and math.abs(line.fill:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01
+        and math.abs(line.rested:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01)
+    FAKE_XP = 3500
+    ns.NoteMiniBarXP()
+    FAKE_XP, FAKE_XP_MAX = 500, 5000 -- a level-up: 500 left of the old level, 500 into the new
+    ns.NoteMiniBarXP()
+    CLOCK_SHIFT = CLOCK_SHIFT + 1800
+    local gained, secs, rate, toLevel = ns.XPPerHour()
+    check("mini bar: XP this session counts over a level-up, and gives XP per hour and the time to the next level",
+        gained == 3500 and secs == 1800 and rate == 7000 and math.abs(toLevel - 4500 / 7000 * 3600) < 0.01, tostring(gained) .. " " .. tostring(rate))
+    local text = tip(line)
+    check("mini bar: ...as its tooltip says", text:find(N.MB_XP_RATE .. " = 7.0k", 1, true) ~= nil and text:find(N.MB_XP_TO_LEVEL .. " = 39 min", 1, true) ~= nil, text)
+    menu.wide:SetChecked(true)
+    press(menu.wide)
+    check("mini bar: the wide bar says it in text too", bar.xp:IsShown() and bar.xp.label.text == N.MB_XP_WIDE:format("7.0k", "39 min"), bar.xp.label.text)
+    menu.wide:SetChecked(false)
+    press(menu.wide)
+    menu.xpAbove:SetChecked(true)
+    press(menu.xpAbove)
+    check("mini bar: the XP line can go over the bar", select(3, line:GetPoint(1)) == "TOPLEFT" and DragonworldDB.miniBar.xpAbove == true)
+    menu.xpAbove:SetChecked(false)
+    press(menu.xpAbove)
+    local xpCheck = menu.checks[6]
+    xpCheck:SetChecked(false)
+    xpCheck.scripts.OnClick(xpCheck)
+    check("mini bar: the XP line turned off gives the game's XP bar back", not line:IsShown() and StatusTrackingBarManager:GetAlpha() == 1)
+    xpCheck:SetChecked(true)
+    xpCheck.scripts.OnClick(xpCheck)
+    check("mini bar: ...and on again hides it again", line:IsShown() and StatusTrackingBarManager:GetAlpha() == 0)
+    press(bar.close)
+    check("mini bar: closing the bar gives it back", StatusTrackingBarManager:GetAlpha() == 1)
+    dw("bar")
+    check("mini bar: ...and the bar back hides it again", StatusTrackingBarManager:GetAlpha() == 0)
+    press(bar.gear)
+    character.level = 60
+    ns.MiniBarTick()
+    check("mini bar: at level 60 the XP line is gone, and the game's XP bar is back", not line:IsShown() and StatusTrackingBarManager:GetAlpha() == 1)
+    StatusTrackingBarManager = nil
+    UnitXP, UnitXPMax, GetXPExhaustion, character.level = nil, nil, nil, nil
+
+    -- Moved, and back to the top.
+    bar.scripts.OnDragStart(bar)
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 50, 60)
+    bar.scripts.OnDragStop(bar)
+    check("mini bar: where it is dragged to is remembered", same(DragonworldDB.miniBar.place, { point = "BOTTOMLEFT", relativePoint = "BOTTOMLEFT", x = 50, y = 60 }))
+    press(menu.reset)
+    check("mini bar: the list's button puts it back at the top", DragonworldDB.miniBar.place == nil and MBAtTop(bar))
+
+    -- The logo, the cross and /dw bar.
+    press(bar.logo)
+    check("mini bar: the logo opens the main window, and the bar stays", win:IsShown() and bar:IsShown())
+    win:Hide()
+    press(bar.close)
+    check("mini bar: the cross closes it, and that is remembered", not bar:IsShown() and DragonworldDB.miniBar.shown == nil)
+    dw("bar")
+    check("mini bar: /dw bar brings it back", bar:IsShown() and DragonworldDB.miniBar.shown == true)
+    dw("bar")
+    check("mini bar: ...and takes it away", not bar:IsShown())
+
+    -- The header's button, the offer and the setup.
+    ns.OpenModule("home")
+    local headButton = win.wheelChips[3]
+    check("mini bar: the header has a Mini bar button beside the wheels, with a tooltip", headButton:IsShown()
+        and tip(headButton) == N.MB_HEAD .. " / " .. N.MB_HEAD_TIP, tip(headButton))
+    press(headButton)
+    check("mini bar: ...which shows the bar, and the window stays", win:IsShown() and bar:IsShown())
+    check("mini bar: ...and is lit while the bar is out", headButton.selected)
+    press(headButton)
+    check("mini bar: ...and a second click hides the bar again", win:IsShown() and not bar:IsShown() and not headButton.selected)
+    DragonworldDB.miniBar.asked = nil
+    check("mini bar: the offer shows for a player who has not chosen", ns.OfferMiniBar() and DragonworldMiniBarOffer:IsShown()
+        and DragonworldMiniBarOffer.title.text == N.MB_OFFER_TITLE)
+    press(DragonworldMiniBarOffer.no)
+    check("mini bar: No thanks closes it, says where to find the bar, and it is not offered again",
+        not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true and not bar:IsShown() and not ns.OfferMiniBar())
+    DragonworldDB.miniBar.asked = nil
+    ns.OfferMiniBar()
+    press(DragonworldMiniBarOffer.yes)
+    check("mini bar: Yes shows the bar", bar:IsShown() and not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true)
+    press(bar.close)
+    ns.ShowIntro()
+    local intro = win.intro
+    if intro and intro:IsShown() and intro.next then press(intro.next) end
+    local setup = win.setup
+    check("mini bar: the setup has a box for the mini bar", setup ~= nil and setup.miniBar ~= nil and setup.miniBar.label.text == N.MB_SETUP)
+    if setup and setup:IsShown() then
+        setup.miniBar:SetChecked(true)
+        press(setup.done)
+        check("mini bar: ...ticked, the bar shows when the setup is done", bar:IsShown())
+        press(bar.close)
+    end
+    win:Hide()
+
+    -- The close button hides the window itself (the template's HideUIPanel does nothing in a fight).
+    ns.OpenModule("home")
+    check("main window: its close button has its own click", win.closeButton.scripts.OnClick ~= nil)
+    win.closeButton.scripts.OnClick(win.closeButton)
+    check("main window: ...which closes it", not win:IsShown())
+
+    -- Put things back.
+    DragonworldDB.modules.events.events = keptEvents
+    fakeMoney, CLOCK_SHIFT = keptMoney, keptShift
+    DragonworldDB.miniBar = nil
+    TAC.windowsDone()
+end)()
+
+-- ============================ PvP leaderboard =============================
+;(function()
+    local L = ns.L
+    local PV = "DragonworldPv"
+    local press = TAC.press
+    TAC.windowsStart()
+    -- The game's PvP, as Blizzard's Forever source describes it.
+    PVP_FAKE = { rank = 3, earned = 250, threshold = 1000, base = 3000, hk = 120, maxRank = 4, today = 7, score = nil, winner = 1, side = 1 }
+    local keptFactions, keptEnum = C_MajorFactions, Enum.PvPRanks
+    C_MajorFactions = {
+        GetMajorFactionProgressionInfo = function(id)
+            assert(id == 2800, "the PvP rank is faction 2800")
+            return { renownLevel = PVP_FAKE.rank, renownReputationEarned = PVP_FAKE.earned, renownLevelThreshold = PVP_FAKE.threshold, maxLevel = 14 }
+        end,
+        GetTotalReputationForRenownLevel = function(id, level) return level == PVP_FAKE.rank and PVP_FAKE.base or 0 end,
+    }
+    GetPVPLifetimeStats = function() return PVP_FAKE.hk, PVP_FAKE.maxRank end
+    GetPVPSessionStats = function() return PVP_FAKE.today, 0 end
+    UnitFactionGroup = function() return "Alliance" end
+    UnitSex = function() return 2 end
+    Enum.PvPRanks = { Rank_1 = 5 }
+    GetText = function(key, sex) if key == "PVP_RANK_9_1" then return "Knight" end end
+    C_PvP = {
+        GetScoreInfoByPlayerGuid = function(guid) return PVP_FAKE.score end,
+        GetActiveMatchWinner = function() return PVP_FAKE.winner end,
+        IsMatchActive = function() return false end,
+        IsMatchComplete = function() return true end,
+    }
+    GetBattlefieldArenaFaction = function() return PVP_FAKE.side end
+
+    local function rowOf(name)
+        for _, member in ipairs(ns.ReadGuildRoster()) do
+            if member.key == name then return member end
+        end
+    end
+    local me, altine = rowOf("Tester-Stormrage"), rowOf("Altine-Stormrage")
+
+    check("pvp: a tab of its own, in the group for playing together, right after Quest together",
+        ns.modules.pvp ~= nil and ns.modules.pvp.CreatePanel ~= nil and chipByID.pvp ~= nil and ns.TabParent("pvp") == nil)
+
+    local mine = ns.PvPOf(me)
+    check("pvp: your own rank, honor of the season (the rank's base + the points into it) and kills, from the game",
+        mine ~= nil and mine.mine and mine.rank == 3 and mine.points == 3250 and mine.hk == 120 and mine.today == 7 and mine.maxRank == 4
+        and mine.faction == "A" and mine.toNext == 1000, mine and mine.points)
+    check("pvp: the rank's title is the game's own text for the faction", ns.PvPRankTitle({ rank = 5, faction = "A", sex = 2 }) == "Knight"
+        and ns.PvPRankTitle({ rank = 6, faction = "H", sex = 2 }) == L.PVP_RANK_N:format(6) and ns.PvPRankTitle({ rank = 0 }) == L.PVP_UNRANKED)
+    PVP_FAKE.hk = 130
+    mine = ns.PvPOf(me)
+    check("pvp: the week counts from what you had the first time it looked this week", mine.wHk == 10 and mine.wPoints == 0, mine.wHk)
+
+    sentNow(PV)
+    ns.PvPPublish(true)
+    flush()
+    local sent = sentNow(PV)
+    check("pvp: your numbers go to the guild in one short message, from your own character",
+        #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\t%d+\tA\t2\t") ~= nil and #sent[1] < 255, sent[1])
+    ns.PvPPublish(false)
+    flush()
+    check("pvp: ...and not again when nothing has changed", #sentNow(PV) == 0)
+
+    -- A member sends theirs.
+    local function b36(n)
+        local digits, out = "0123456789abcdefghijklmnopqrstuvwxyz", ""
+        if n == 0 then return "0" end
+        while n > 0 do local d = n % 36; out = digits:sub(d + 1, d + 1) .. out; n = n // 36 end
+        return out
+    end
+    local function data(values)
+        local order = { "rank", "points", "hk", "today", "maxRank", "week", "wHk", "wPoints", "matches", "wins", "damage", "healing",
+            "kb", "deaths", "bestDamage", "bestHealing", "wMatches", "wWins", "wDamage", "wHealing", "wKb", "since", "toNext", "earned" }
+        local parts = {}
+        for i, field in ipairs(order) do parts[i] = b36(values[field] or 0) end
+        return table.concat(parts, ",")
+    end
+    local week = ns.PvPWeek()
+    local altineData = data({ rank = 5, points = 12000, hk = 2500, maxRank = 6, week = week, wHk = 300, wPoints = 900,
+        matches = 40, wins = 25, damage = 2500000, healing = 400000, kb = 150, deaths = 30, bestDamage = 120000, bestHealing = 20000,
+        wMatches = 6, wWins = 4, wDamage = 300000, wHealing = 50000, since = NOW - 86400 })
+    fire("CHAT_MSG_ADDON", PV, "S\tPlayer-1-Altine\t" .. NOW .. "\tH\t3\t" .. altineData, "GUILD", "Borin-Stormrage")
+    check("pvp: numbers for a member, sent by someone else, are not taken", ns.PvPOf(altine) == nil)
+    fire("CHAT_MSG_ADDON", PV, "S\tPlayer-1-Altine\t" .. NOW .. "\tH\t3\t" .. altineData, "GUILD", "Altine-Stormrage")
+    local a = ns.PvPOf(altine)
+    check("pvp: a member's own numbers are kept, battlegrounds and the week included",
+        a ~= nil and a.rank == 5 and a.points == 12000 and a.hk == 2500 and a.damage == 2500000 and a.wins == 25 and a.faction == "H"
+        and a.wHk == 300 and a.bestDamage == 120000, a and a.damage)
+    fire("CHAT_MSG_ADDON", PV, "S\tPlayer-1-Altine\t" .. (NOW - 100) .. "\tH\t3\t" .. data({ rank = 1 }), "GUILD", "Altine-Stormrage")
+    check("pvp: ...and an older message does not replace them", ns.PvPOf(altine).rank == 5)
+
+    local board = ns.PvPSorted("rank")
+    check("pvp: the board has those who have shared and yourself, best rank first", #board == 2 and board[1].member.key == "Altine-Stormrage"
+        and board[2].me == true)
+    local best = ns.PvPWeekBest()
+    check("pvp: this week's best: most kills and honor", best[1] and best[2] and best[4] and best[1].member.key == "Altine-Stormrage" and best[1].value == 300
+        and best[2].value == 900 and best[4].value == 300000, tostring(best[1] and best[1].value) .. " " .. tostring(best[2] and best[2].value) .. " " .. tostring(best[4] and best[4].value))
+
+    -- Someone asks: everyone answers with their own.
+    fire("CHAT_MSG_ADDON", PV, "R", "GUILD", "Altine-Stormrage")
+    flush()
+    sent = sentNow(PV)
+    check("pvp: R gets your numbers in reply", #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\t") ~= nil, #sent)
+
+    -- A battleground ends: the scoreboard is secret at first.
+    ns.PvPMatchStarts()
+    PVP_FAKE.score = { damageDone = SECRET, healingDone = SECRET, killingBlows = SECRET, deaths = SECRET }
+    ns.PvPMatchOver()
+    check("pvp: while the scoreboard is secret the match is not counted yet", ns.PvPMatchState.counted == false and ns.PvPOf(me).matches == 0)
+    PVP_FAKE.score = { damageDone = 85000, healingDone = 12000, killingBlows = 4, deaths = 2, honorableKills = 11, honorGained = 300 }
+    flushNow()
+    mine = ns.PvPOf(me)
+    check("pvp: ...and when it can be read, the match is added to your own: a win, damage and healing",
+        ns.PvPMatchState.counted and mine.matches == 1 and mine.wins == 1 and mine.damage == 85000 and mine.healing == 12000
+        and mine.kb == 4 and mine.deaths == 2 and mine.bestDamage == 85000 and mine.wMatches == 1 and mine.wDamage == 85000, mine.matches)
+    ns.PvPMatchOver()
+    check("pvp: ...once", ns.PvPOf(me).matches == 1)
+    PVP_FAKE.side = 0
+    ns.PvPMatchStarts()
+    ns.PvPMatchOver()
+    mine = ns.PvPOf(me)
+    check("pvp: a lost match counts, without a win, and the best stays the best", mine.matches == 2 and mine.wins == 1 and mine.damage == 170000
+        and mine.bestDamage == 85000)
+    local stored = DragonworldDB.pvpMine["Player-1-Tester"]
+    check("pvp: your own count is kept with the character, not with the guild", stored ~= nil and stored.bg.matches == 2)
+
+    -- The tab.
+    ns.OpenModule("pvp")
+    local panel = DragonworldPvPScroll and DragonworldPvPScroll.parent
+    check("pvp: the tab shows the board, the week's best and the sorting", panel ~= nil and panel:IsVisible() and panel.title.text == L.PVP_PANEL_TITLE
+        and panel.rows[1]:IsShown() and panel.rows[1].member.key == "Altine-Stormrage" and panel.rows[2].member.key == "Tester-Stormrage"
+        and panel.best[1].value.text == "300" and panel.best[4].value.text == "300.0k"
+        and panel.footer.text == L.PVP_FOOTER:format(2, #ns.ReadGuildRoster()), panel and panel.footer.text)
+    press(panel.sorts[3])
+    check("pvp: sorting by kills", panel.sorts[3].selected and panel.rows[1].member.key == "Altine-Stormrage" and panel.rows[1].cells[5].text == "2500")
+    press(panel.sorts[4])
+    check("pvp: ...and by damage, as short numbers", panel.rows[1].cells[6].text == "2.50M" and panel.rows[2].cells[6].text == "170.0k",
+        panel.rows[2].cells[6].text)
+
+    -- A click opens the member card on its PvP page.
+    press(panel.rows[1])
+    local card = DragonworldMemberCard
+    local page = card and card.pvpPage
+    check("pvp: a click on a member opens the card on the PvP page, with its own tab beside Overview",
+        card:IsShown() and page ~= nil and page:IsShown() and card.tabPvP:IsShown() and card.tabPvP.selected and card.tabOverview:IsShown()
+        and card.tabPvP.label.text == L.MC_TAB_PVP)
+    check("pvp: the page shows the rank, honor, kills and the battlegrounds counted",
+        page.rank.text == L.PVP_RANK_AND_TITLE:format(5, ns.PvPRankTitle(a)) and page.left[1].value.text == "12.0k"
+        and page.left[4].value.text == "2500" and page.right[1].value.text == "40" and page.right[2].value.text == "25  (63%)"
+        and page.right[3].value.text == "2.50M" and page.right[5].value.text == "62.5k", page.right[2].value.text)
+    press(card.tabOverview)
+    check("pvp: Overview takes you back", not page:IsShown() and card.tabOverview.selected)
+    card:Hide()
+    ns.ShowMemberCard(rowOf("Borin-Stormrage"))
+    check("pvp: a member who has shared nothing has no PvP tab", not card.tabPvP:IsShown())
+    card:Hide()
+    ns.ShowMemberCard(me, "pvp")
+    check("pvp: your own card always has it, with your numbers", card.pvpPage:IsShown() and card.pvpPage.updated.text == L.PVP_CARD_YOURS
+        and card.pvpPage.right[1].value.text == "2")
+    card:Hide()
+
+    -- The guild's PvP achievements.
+    local state = {}
+    for _, entry in ipairs(ns.GuildAchievements()) do state[entry.id] = entry end
+    check("pvp achievements: kills, wins, damage and ranks of the members who have shared",
+        state.pvp_hk_100.value == 2630 and state.pvp_win_10.value == 26 and state.pvp_dmg_1m.value == 2670000 and state.pvp_rank_5.value == 6
+        and state.pvp_best_dmg.value == 120000 and state.pvp_week_hk_500.value == 310, state.pvp_hk_100.value)
+    ns.OpenModule("achievements")
+    local ach = DragonworldAchievementsScroll.parent
+    press(ach.pvpChip)
+    check("pvp achievements: a view of their own in the Achievements tab", ach.pvpChip.selected and ach.pvpChip.label.text:find("PvP", 1, true) ~= nil
+        or ach.pvpChip.label.text:find(L.ACH_VIEW_PVP:sub(1, 3), 1, true) ~= nil, ach.pvpChip.label.text)
+    check("pvp achievements: no text lies over the list; where the numbers come from is in the tooltips", not ach.empty:IsShown())
+    local chipTip = TAC.tip(ach.pvpChip)
+    check("pvp achievements: ...the PvP view's tab tells it", chipTip:find(L.ACH_PVP_NOTE, 1, true) ~= nil, chipTip)
+    press(ach.guildChip)
+
+    -- Put things back.
+    C_MajorFactions, Enum.PvPRanks = keptFactions, keptEnum
+    GetPVPLifetimeStats, GetPVPSessionStats, UnitFactionGroup, UnitSex, GetText, C_PvP, GetBattlefieldArenaFaction = nil, nil, nil, nil, nil, nil, nil
+    DragonworldDB.modules.pvp.members = {}
+    TAC.windowsDone()
+end)()
+
+-- The main window's size: - and + under Settings, Ctrl + mouse wheel, and the corner.
+;(function()
+    local f = DragonworldFrame
+    if not f:IsShown() then ns.OpenModule("settings") end
+    press(f.settingsChip)
+    local panel = DragonworldSettingsLeft:GetParent()
+    ns.SetMainWindowScale(1)
+    local L = ns.L
+    check("window size: Settings shows it at 100 %", panel.sizeValue.text == "100%" and panel.sizeLabel.text == L.MW_SIZE_LABEL
+        and panel.sizeReset.label.text == L.MW_SIZE_RESET and f:GetScale() == 1 and DragonworldDB.windowScale == nil, panel.sizeValue.text)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "CENTER", 100, 40)
+    press(panel.larger)
+    press(panel.larger)
+    local _, _, _, x, y = f:GetPoint(1)
+    check("window size: + makes it larger, and it is remembered", f:GetScale() == 1.1 and DragonworldDB.windowScale == 1.1
+        and panel.sizeValue.text == "110%", panel.sizeValue.text)
+    check("window size: ...and it stays at the same place on the screen", math.abs(x * 1.1 - 100) < 1e-6 and math.abs(y * 1.1 - 40) < 1e-6
+        and DragonworldDB.window.point == "CENTER", tostring(x))
+    for _ = 1, 30 do press(panel.larger) end
+    check("window size: ...up to 150 %", f:GetScale() == 1.5)
+    for _ = 1, 30 do press(panel.smaller) end
+    check("window size: - makes it smaller, down to 60 %", f:GetScale() == 0.6)
+    IsControlKeyDown = function() return true end
+    f.scripts.OnMouseWheel(f, 1)
+    check("window size: Ctrl + mouse wheel over the window changes it too", f:GetScale() == 0.65 and panel.sizeValue.text == "65%")
+    IsControlKeyDown = function() return false end
+    f.scripts.OnMouseWheel(f, 1)
+    check("window size: ...but not the wheel alone", f:GetScale() == 0.65)
+    IsControlKeyDown = nil
+    press(panel.sizeReset)
+    check("window size: Normal puts it back at 100 %, and nothing is saved", f:GetScale() == 1 and DragonworldDB.windowScale == nil
+        and panel.sizeValue.text == "100%")
+    check("window size: the corner has a handle", f.scaleGrip ~= nil and f.scaleGrip:IsShown())
+    -- A new window (after /reload) gets the saved size.
+    DragonworldDB.windowScale = 1.25
+    check("window size: the saved size is read back within the limits", ns.MainWindowScale() == 1.25)
+    DragonworldDB.windowScale = 9
+    check("window size: ...and a size out of bounds is held to them", ns.MainWindowScale() == 1.5)
+    DragonworldDB.windowScale = nil
+    f:ClearAllPoints()
+    f:SetPoint("CENTER")
+    DragonworldDB.window = nil
+    f:Hide()
+end)()
+
+-- Who uses the addon, and the invitation to it (Comm.lua, Roster, Who can craft it?).
+;(function()
+    DragonworldDB.addonUsers = nil
+    check("usage: with nobody heard from, only you count, of the active members", select(1, ns.AddonUsage()) == 1 and select(2, ns.AddonUsage()) == 4,
+        tostring(ns.AddonUsage()))
+    fire("CHAT_MSG_ADDON", "DragonworldSt", "?", "GUILD", "Borin-Stormrage")
+    fire("CHAT_MSG_ADDON", "DragonworldSt", "?", "GUILD", "Dagny-Stormrage")
+    local users, active = ns.AddonUsage()
+    check("usage: a member heard over guild messages counts; one inactive for a year does not add to the active", users == 2 and active == 4,
+        tostring(users) .. "/" .. tostring(active))
+    check("usage: the list is kept in the place's data", DragonworldDB.addonUsers[ns.IdentityKey("Borin-Stormrage")] ~= nil)
+    local savedNow = SERVER_NOW
+    SERVER_NOW = SERVER_NOW + 61 * 86400
+    check("usage: a member not heard from in 60 days no longer counts", (ns.AddonUsage()) == 1)
+    SERVER_NOW = savedNow
+
+    ns.OpenModule("roster")
+    check("usage: Roster says how many of the active members use it", roPanel.usage.text == ns.L.INV_USAGE:format(2, 4)
+        and roPanel.invite.label.text == ns.L.INV_BUTTON and roPanel.invite:IsEnabled(), roPanel.usage.text)
+    for _, member in ipairs({ "Altine-Stormrage", "Eira-Stormrage" }) do
+        fire("CHAT_MSG_ADDON", "DragonworldSt", "?", "GUILD", member)
+    end
+    ns.OpenModule("home")
+    ns.OpenModule("roster")
+    check("usage: ...and cheers when every active member has it", roPanel.usage.text == ns.L.INV_ALL_USE, roPanel.usage.text)
+
+    guildChat = {}
+    roPanel.invite.scripts.OnClick(roPanel.invite)
+    local line = guildChat[1]
+    check("invite: the button posts one short line in guild chat, with the CurseForge link", #guildChat == 1 and line.chatType == "GUILD"
+        and line.text:find(ns.CURSEFORGE_URL, 1, true) ~= nil and line.text:find(ns.DisplayName(), 1, true) ~= nil, line and line.text)
+    check("invite: ...and then rests, so it cannot spam the chat", not roPanel.invite:IsEnabled() and roPanel.invite.label.text == ns.L.INV_SENT
+        and ns.PostAddonInvite() == false and #guildChat == 1)
+    clock = clock + 15 * 60 + 1
+    ns.OpenModule("home")
+    ns.OpenModule("roster")
+    check("invite: after a quarter of an hour it can be used again", roPanel.invite:IsEnabled() and roPanel.invite.label.text == ns.L.INV_BUTTON)
+    for _, language in ipairs(ns.LANGUAGES) do
+        local text = ns.strings[language.code].INV_CHAT:format("Some Guild", ns.CURSEFORGE_URL)
+        check("invite: the line fits in one chat message in " .. language.code, #text <= 255, #text)
+    end
+    guildChat = {}
+    DragonworldDB.addonUsers = nil
+    ns.OpenModule("home")
 end)()
 
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))

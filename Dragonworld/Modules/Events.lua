@@ -2145,6 +2145,7 @@ local function GetEventRow(index)
     end
 
     row = DW.CreateChip(panel.guild.content, LIST_WIDTH, EVENT_ROW_HEIGHT - 4)
+    DW.SetChipLook(row, "row")
     row:SetPoint("TOPLEFT", 0, -(index - 1) * EVENT_ROW_HEIGHT)
     row.label:ClearAllPoints()
     row.label:SetPoint("TOPLEFT", 10, -7)
@@ -2898,6 +2899,7 @@ local function CreatePanel(parent)
         end)
         f.tabs[name] = chip
     end
+    DW.MakeTabs({ f.tabs.guild, f.tabs.calendar })
 
     -- Our own events: the list on the left, selected event or form on the right.
     local g = CreateFrame("Frame", nil, f)
@@ -2908,6 +2910,7 @@ local function CreatePanel(parent)
     local scroll = CreateFrame("ScrollFrame", "DragonworldEventsScroll", g, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, 0)
     scroll:SetSize(LIST_WIDTH, bodyHeight - 54)
+    DW.FrameList(scroll) -- in a framed panel (MainWindow.lua)
     g.content = CreateFrame("Frame", nil, scroll)
     g.content:SetSize(LIST_WIDTH, 1)
     scroll:SetScrollChild(g.content)
@@ -3555,6 +3558,21 @@ function DW.MyEventAnswers()
         end
     end
     return list
+end
+
+-- The next event shown for the character you play, for the mini bar
+-- (MiniBar.lua): the first one still to start, or one that started less
+-- than an hour ago. { id, title, when, status } (status is your answer, or
+-- nil), or nil when there is none.
+function DW.NextGuildEvent()
+    local now = time()
+    for _, event in ipairs(VisibleEvents()) do
+        if event.when > now - HOUR then
+            local signup = MySignupFor(event)
+            return { id = event.id, title = event.title, when = event.when, status = signup and signup.status or nil }
+        end
+    end
+    return nil
 end
 
 local SAMPLE_WORDS = { test = true, eksempel = true, voorbeeld = true, example = true }

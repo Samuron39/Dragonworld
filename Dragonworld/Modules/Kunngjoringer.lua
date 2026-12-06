@@ -1223,6 +1223,7 @@ local function GetRow(index)
         return row
     end
     row = DW.CreateChip(overlay.content, LIST_WIDTH, ROW_HEIGHT - 4)
+    DW.SetChipLook(row, "row")
     row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
     row.label:ClearAllPoints()
     row.label:SetPoint("TOPLEFT", 10, -6)

@@ -30,6 +30,7 @@ Modules\Bank.lua
 Modules\Forslag.lua
 Modules\Dungeons.lua
 Modules\QuestTogether.lua
+Modules\PvP.lua
 Modules\TacticsCore.lua
 Modules\TacticsBoard.lua
 Modules\Tactics.lua
@@ -43,4 +44,5 @@ Modules\Home.lua
 MemberCard.lua
 RecipeWindow.lua
 CraftSearch.lua
+MiniBar.lua
 Modules\Kunngjoringer.lua

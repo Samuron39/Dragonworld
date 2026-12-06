@@ -11,6 +11,10 @@
 -- mouse over it, the tooltip shows a list of what is new, and the blinking
 -- stops. It works on the game's own action bars and on Bartender4, Dominos and ElvUI.
 --
+-- The raid wheel and the RP wheel have an icon of their own like it, in their
+-- tabs, for a macro that shows or hides that wheel ("DW Raid wheel", "DW RP
+-- wheel"; TacticsWheel.lua). Those are plain macros, with no logo or glow.
+--
 -- The macro is shared by all the characters on the account. The addon never
 -- deletes it; the player can delete it themselves in the macro window (/macro).
 
@@ -37,11 +41,18 @@ DW.SQUARE_GLOW = { texture = GLOW_TEXTURE, coords = GLOW_COORDS, scale = GLOW_SC
 
 -- The macro ---------------------------------------------------------------------
 
-local function MacroIndex()
+-- What a macro is: its names (the first is the one it is made under), its
+-- body and its icon. The addon's own (MAIN_MACRO) opens the main window; the
+-- wheels have one each (DW.CreateMacroSource, TacticsWheel.lua), which get
+-- neither the logo nor the glow.
+local MAIN_MACRO = { names = MACRO_NAMES, body = MACRO_BODY, icon = MACRO_ICON }
+
+local function MacroIndex(spec)
+    spec = spec or MAIN_MACRO
     if not GetMacroIndexByName then
         return nil
     end
-    for _, name in ipairs(MACRO_NAMES) do
+    for _, name in ipairs(spec.names) do
         local index = GetMacroIndexByName(name)
         if type(index) == "number" and not DW.IsSecret(index) and index > 0 then
             return index
@@ -50,20 +61,22 @@ local function MacroIndex()
     return nil
 end
 
-local function MacroIcon()
-    local id = GetFileIDFromPath and GetFileIDFromPath(MACRO_ICON)
+local function MacroIcon(spec)
+    local path = (spec or MAIN_MACRO).icon
+    local id = GetFileIDFromPath and GetFileIDFromPath(path)
     if type(id) == "number" and not DW.IsSecret(id) and id > 0 then
         return id
     end
-    return "INV_Misc_Head_Dragon_01"
+    return path:match("([^\\]+)$") or path
 end
 
 -- Creates the macro if it is missing. Gives the macro's number, or nil and why.
-local function EnsureMacro()
+local function EnsureMacro(spec)
+    spec = spec or MAIN_MACRO
     if InCombatLockdown and InCombatLockdown() then
         return nil, L.AB_COMBAT
     end
-    local index = MacroIndex()
+    local index = MacroIndex(spec)
     if index then
         return index
     end
@@ -74,16 +87,17 @@ local function EnsureMacro()
     if type(accountMacros) == "number" and accountMacros >= (MAX_ACCOUNT_MACROS or 120) then
         return nil, L.AB_FULL
     end
-    local ok, result = pcall(CreateMacro, MACRO_NAME, MacroIcon(), MACRO_BODY, false)
+    local ok, result = pcall(CreateMacro, spec.names[1], MacroIcon(spec), spec.body, false)
     if ok and type(result) == "number" and result > 0 then
         return result
     end
-    return MacroIndex(), L.AB_FAILED
+    return MacroIndex(spec), L.AB_FAILED
 end
 
--- Puts the button on the cursor, ready to be dropped on the action bar.
-function DW.PickupActionButton()
-    local index, problem = EnsureMacro()
+-- Puts a macro on the cursor, ready to be dropped on the action bar: the
+-- addon's own, or the one spec describes.
+function DW.PickupMacro(spec)
+    local index, problem = EnsureMacro(spec)
     if not index then
         DW.Print(problem or L.AB_FAILED)
         return false
@@ -94,8 +108,15 @@ function DW.PickupActionButton()
     return true
 end
 
--- The icon the player drags from (Settings and first setup).
-function DW.CreateActionButtonSource(parent, size)
+-- Puts the button on the cursor, ready to be dropped on the action bar.
+function DW.PickupActionButton()
+    return DW.PickupMacro(MAIN_MACRO)
+end
+
+-- An icon the player drags onto the action bar (or clicks, which puts it on
+-- the cursor too). icon is the texture shown; spec the macro, nil for the
+-- addon's own; title and tip what the tooltip says.
+function DW.CreateMacroSource(parent, size, icon, spec, title, tip)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(size, size)
     b:RegisterForClicks("LeftButtonUp")
@@ -103,29 +124,36 @@ function DW.CreateActionButtonSource(parent, size)
 
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints(b)
-    b.icon:SetTexture(DW.ACTION_ICON)
+    b.icon:SetTexture(icon)
 
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 
     -- Both a click and a drag put it on the cursor.
     b:SetScript("OnDragStart", function()
         GameTooltip:Hide()
-        DW.PickupActionButton()
+        DW.PickupMacro(spec)
     end)
     b:SetScript("OnClick", function()
         GameTooltip:Hide()
-        DW.PickupActionButton()
+        DW.PickupMacro(spec)
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(DW.TITLE)
-        GameTooltip:AddLine(L.AB_TIP, 1, 1, 1, true)
+        GameTooltip:AddLine(type(title) == "function" and title() or title)
+        GameTooltip:AddLine(type(tip) == "function" and tip() or tip, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
     return b
+end
+
+-- The icon the player drags from (Settings and first setup).
+function DW.CreateActionButtonSource(parent, size)
+    return DW.CreateMacroSource(parent, size, DW.ACTION_ICON, nil, DW.TITLE, function()
+        return L.AB_TIP
+    end)
 end
 
 -- The buttons on the action bar ------------------------------------------------------

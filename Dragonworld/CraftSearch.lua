@@ -959,12 +959,19 @@ Refresh = function()
     else
         overlay.info:SetText(L.CS_INFO:format(recipes, members))
     end
+    -- Found nothing: more members with the addon means more answers. Said
+    -- once, under the message, only while some active members lack it.
+    local more = ""
+    local users, active = DW.AddonUsage()
+    if users and users < active then
+        more = "\n\n" .. L.CS_MORE_USERS:format(users, active)
+    end
     if recipes == 0 then
-        overlay.empty:SetText(L.CS_NOTHING_SHARED)
+        overlay.empty:SetText(L.CS_NOTHING_SHARED .. more)
     elseif why == "short" then
         overlay.empty:SetText(L.CS_HINT)
     else
-        overlay.empty:SetText(L.CS_NO_MATCH:format(Clean(searchText)))
+        overlay.empty:SetText(L.CS_NO_MATCH:format(Clean(searchText)) .. more)
     end
     overlay.empty:SetShown(count == 0)
 end
@@ -994,6 +1001,11 @@ local function CreateOverlay()
 
     local closeX = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeX:SetPoint("TOPRIGHT", -2, -2)
+    -- The template's own click goes through the game's HideUIPanel, which
+    -- does nothing during a fight. Hide the window directly, as Escape does.
+    closeX:SetScript("OnClick", function()
+        f:Hide()
+    end)
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.title:SetPoint("TOPLEFT", 16, -14)
