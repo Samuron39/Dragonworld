@@ -27512,10 +27512,10 @@ end
     check("mini bar: the header has a Mini bar button beside the wheels, with a tooltip", headButton:IsShown()
         and tip(headButton) == N.MB_HEAD .. " / " .. N.MB_HEAD_TIP, tip(headButton))
     press(headButton)
-    check("mini bar: ...which puts the window away and shows the bar", not win:IsShown() and bar:IsShown())
-    ns.OpenModule("home")
+    check("mini bar: ...which shows the bar, and the window stays", win:IsShown() and bar:IsShown())
     check("mini bar: ...and is lit while the bar is out", headButton.selected)
-    press(bar.close)
+    press(headButton)
+    check("mini bar: ...and a second click hides the bar again", win:IsShown() and not bar:IsShown() and not headButton.selected)
     DragonworldDB.miniBar.asked = nil
     check("mini bar: the offer shows for a player who has not chosen", ns.OfferMiniBar() and DragonworldMiniBarOffer:IsShown()
         and DragonworldMiniBarOffer.title.text == N.MB_OFFER_TITLE)

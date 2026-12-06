@@ -1827,7 +1827,7 @@ local WHEEL_HEIGHT, WHEEL_GAP, WHEEL_ICON = 20, 6, 14
 local WHEEL_SHORTCUTS = {
     { module = "raidwheel", rp = false },
     { module = "rpwheel", rp = true },
-    { miniBar = true }, -- the mini bar (MiniBar.lua): the window goes away, the bar comes
+    { miniBar = true }, -- the mini bar (MiniBar.lua): on or off, the window stays
 }
 local STRIP_WIDTH = 414
 
@@ -1847,8 +1847,9 @@ local function CreateWheelShortcuts(f)
         chip:SetScript("OnClick", function(self, button)
             GameTooltip:Hide()
             if self.info.miniBar then
-                if DW.MinimiseToBar then
-                    DW.MinimiseToBar()
+                -- Turns the bar on or off; the window stays.
+                if DW.ToggleMiniBar then
+                    DW.ToggleMiniBar()
                 end
             elseif button == "RightButton" then
                 if DW.OpenModule then
