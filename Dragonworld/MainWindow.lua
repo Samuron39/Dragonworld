@@ -89,8 +89,8 @@ local GOLD = { 1.00, 0.82, 0.00 }
 -- something do not all look the same.
 --   (none)    a button: a dark box with a thin grey line
 --   "nav"     a tab in the menu on the left: no box, a gold bar when open
---   "tab"     one of a row of tabs at the top of a page: text with a gold
---             line under it when chosen (DW.MakeTabs)
+--   "tab"     one of a row of tabs at the top of a page: a soft box, and
+--             gold text with a gold line under it when chosen (DW.MakeTabs)
 --   "segment" one of a row of filters, joined into one box (DW.MakeSegments)
 --   "row"     a line in a list: no box, a gold bar when chosen
 local function Bar(chip)
@@ -118,18 +118,23 @@ local function PaintFlat(chip)
         chip.label:SetTextColor(0.40, 0.40, 0.40)
     elseif chip.selected then
         if look == "tab" then
-            chip:SetBackdropColor(0, 0, 0, 0)
-            chip.label:SetTextColor(1.00, 1.00, 1.00)
+            chip:SetBackdropColor(0.20, 0.15, 0.04, 0.60)
+            chip.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         else
             chip:SetBackdropColor(0.20, 0.15, 0.04, 0.90)
             chip.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         end
     elseif chip.hovered then
-        chip:SetBackdropColor(1, 1, 1, look == "tab" and 0 or 0.06)
+        chip:SetBackdropColor(1, 1, 1, look == "tab" and 0.14 or 0.06)
         chip.label:SetTextColor(1.00, 1.00, 1.00)
+    elseif look == "tab" then
+        -- A tab not chosen still looks like something to click: a soft box
+        -- and clear text, so it is not lost beside the chosen one.
+        chip:SetBackdropColor(1, 1, 1, 0.07)
+        chip.label:SetTextColor(0.88, 0.88, 0.88)
     else
         chip:SetBackdropColor(0, 0, 0, look == "row" and 0.25 or 0)
-        chip.label:SetTextColor(look == "tab" and 0.62 or 0.85, look == "tab" and 0.62 or 0.85, look == "tab" and 0.62 or 0.85)
+        chip.label:SetTextColor(0.85, 0.85, 0.85)
     end
     chip:SetBackdropBorderColor(0, 0, 0, 0)
     Bar(chip):SetShown(chip.selected and not chip.dimmed)
@@ -176,9 +181,9 @@ function DW.SetChipLook(chip, look)
     PaintChip(chip)
 end
 
--- A row of tabs at the top of a page (chips, left to right): text only, the
--- chosen one white with a gold line under it, and a thin line under the
--- rest of the row that ties the tabs together.
+-- A row of tabs at the top of a page (chips, left to right): each a soft
+-- box, the chosen one gold with a gold line under it, and a thin line under
+-- the rest of the row that ties the tabs together.
 function DW.MakeTabs(chips)
     for index, chip in ipairs(chips) do
         if not chip.baseLine then
