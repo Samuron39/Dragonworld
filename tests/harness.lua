@@ -20979,7 +20979,7 @@ end)()
         and s.delete.label.text == N.TAC_WHEEL_DELETE and s.message.text == "")
     check("raid wheel: beside the callouts' heading it says where their keys are set, in the game's own word for its page of keys, and more on it under the mouse",
         s.keys.text == N.TAC_WHEEL_KEYS:format("Keybindings") and same(s.keys.color, T.UI.GREY)
-        and tip(s.keysTip) == N.TAC_WHEEL_KEYS:format("Keybindings") .. " / " .. N.TAC_WHEEL_KEYS_TIP, tip(s.keysTip))
+        and tip(s.keysTip) == N.TAC_WHEEL_KEYS:format("Keybindings") .. " / " .. N.TAC_WHEEL_KEYS_TIP .. "\n\n" .. N.TAC_WHEEL_KEYS_CLICK, tip(s.keysTip))
     SETTINGS_KEYBINDINGS_LABEL = "Tastaturbelegung"
     s:Hide()
     s:Show()
@@ -21002,7 +21002,7 @@ end)()
             ("%s,%s %s,%s %s,%s %s,%s"):format(l1, t1, l4, t4, l5, t5, l8, t8))
         local problems, count = TAC.layoutProblems(s, 8)
         check("raid wheel: everything in the tab lies inside its 612 x 434, none over another",
-            #problems == 0 and count == 29 and s:GetWidth() == 612 and s:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
+            #problems == 0 and count == 31 and s:GetWidth() == 612 and s:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     do
         local box = s.rows[1].box
@@ -21038,7 +21038,7 @@ end)()
         ran() == "" and not f.speech.flash:IsShown() and tip(f.speech) == N.TAC_WHEEL_SPEECH .. " / " .. N.TAC_WHEEL_NO_SPEECH, tip(f.speech))
     do
         local problems, count = TAC.layoutProblems(s, 8)
-        check("raid wheel: ...which lie inside the tab too", #problems == 0 and count == 34, table.concat(problems, "; ") .. " (" .. count .. ")")
+        check("raid wheel: ...which lie inside the tab too", #problems == 0 and count == 36, table.concat(problems, "; ") .. " (" .. count .. ")")
     end
     typeInto(s.own[1], "Nå tar vi {boss}!")
     typeInto(s.own[3], "For {GUILD}!")
@@ -27177,6 +27177,101 @@ end)()
     ns.SetLanguage(TAC.kept.language, true)
     drain()
     clearChat()
+end)()
+
+-- 31. Shortcuts to the wheels (TacticsWheel.lua, MainWindow.lua, ActionButton.lua):
+-- two buttons in the header, an icon in each wheel's tab for the action bar,
+-- and the way to the game's Keybindings from the wheel and from the tabs.
+;(function()
+    local T = ns.Tactics
+    local W = T.Wheel
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    local function wheel() return DragonworldDB.modules.tactics.wheel end
+    TAC.windowsStart()
+    local keptMacros = MACROS
+    MACROS = {}
+    CURSOR_MACRO = nil
+    ns.OpenModule("ryddesekk")
+    W.Hide()
+    local raid, rp = win.wheelChips[1], win.wheelChips[2]
+    check("wheel shortcuts: two buttons in the header, at the right end under the status buttons, with the wheels' names and icons",
+        raid:IsShown() and rp:IsShown() and raid.label.text == N.TAC_WHEEL and rp.label.text == N.RPW_TITLE
+        and raid.icon.texture == W.ICON and rp.icon.texture == W.RP_ICON and not raid.selected and not rp.selected
+        and select(4, rp:GetPoint(1)) == -46 and select(5, rp:GetPoint(1)) == -59
+        and select(4, raid:GetPoint(1)) == -46 - rp:GetWidth() - 6,
+        tostring(select(4, raid:GetPoint(1))))
+    check("wheel shortcuts: the pinned announcement ends where they begin",
+        win.pinned:GetWidth() == 414 - raid:GetWidth() - rp:GetWidth() - 12 and select(4, win.pinned:GetPoint(1)) == -46 - raid:GetWidth() - rp:GetWidth() - 12)
+    check("wheel shortcuts: the tooltip says what a click and a right-click do", tip(raid) == N.TAC_WHEEL .. " / " .. N.HEAD_WHEEL_TIP, tip(raid))
+    local f = DragonworldRaidWheel
+    press(raid)
+    check("wheel shortcuts: a click puts the raid wheel on the screen, on a fight, and its button turns gold",
+        f:IsShown() and not W.IsRPKey(wheel().current) and raid.selected and not rp.selected)
+    press(rp)
+    check("wheel shortcuts: the RP wheel's puts a scene on it instead", f:IsShown() and W.IsRPKey(wheel().current) and rp.selected and not raid.selected)
+    press(rp)
+    check("wheel shortcuts: ...and a second click takes it away", not f:IsShown() and not rp.selected and not raid.selected)
+    raid.scripts.OnClick(raid, "RightButton")
+    check("wheel shortcuts: a right-click opens the wheel's tab", ns.IsModuleShown(W.MODULE_ID) and not f:IsShown())
+    press(rp)
+    check("wheel shortcuts: with the Raid wheel's tab open, the RP wheel's button opens the RP wheel's tab with it",
+        ns.IsModuleShown(W.RP_MODULE_ID) and f:IsShown() and W.IsRPKey(wheel().current) and rp.selected)
+    W.Hide()
+
+    -- The icon for the action bar, in each tab.
+    ns.OpenModule(W.MODULE_ID)
+    local s = DragonworldRaidWheelTab
+    check("wheel shortcuts: the Raid wheel's tab has an icon to drag to the action bar, at the bottom between the size and the button",
+        s.macro:IsVisible() and s.macro.icon.texture == W.ICON and select(4, s.macro:GetPoint(1)) == 439)
+    s.macro:Fire("OnEnter")
+    check("wheel shortcuts: ...which says so under the mouse", tip(s.macro) == N.TAC_WHEEL_MACRO .. " / " .. N.TAC_WHEEL_MACRO_TIP, tip(s.macro))
+    s.macro:Fire("OnDragStart")
+    check("wheel shortcuts: dragging it makes the macro \"DW Raid wheel\" and puts it on the cursor",
+        #MACROS == 1 and MACROS[1].name == "DW Raid wheel" and MACROS[1].body == "/dw raidwheel wheel" and MACROS[1].perCharacter == false and CURSOR_MACRO == 1)
+    s.macro:Fire("OnDragStart")
+    check("wheel shortcuts: ...once: the next drag takes the same macro", #MACROS == 1 and CURSOR_MACRO == 1)
+    dw("raidwheel wheel")
+    check("wheel shortcuts: the macro's command shows the raid wheel", f:IsShown() and not W.IsRPKey(wheel().current))
+    dw("raidwheel wheel")
+    check("wheel shortcuts: ...and takes it away", not f:IsShown())
+    ns.OpenModule(W.RP_MODULE_ID)
+    local r = DragonworldRPWheelTab
+    r.macro:Fire("OnDragStart")
+    check("wheel shortcuts: the RP wheel's tab has its own, \"DW RP wheel\", with the RP wheel's icon",
+        #MACROS == 2 and MACROS[2].name == "DW RP wheel" and MACROS[2].body == "/dw rpwheel wheel" and CURSOR_MACRO == 2 and r.macro.icon.texture == W.RP_ICON)
+    ns.OpenModule("ryddesekk")
+    dw("rpwheel hjul")
+    check("wheel shortcuts: its command shows the RP wheel, also in the words of another language", f:IsShown() and W.IsRPKey(wheel().current))
+    W.Hide()
+    dw("rpwheel")
+    check("wheel shortcuts: the command alone opens the tab", ns.IsModuleShown(W.RP_MODULE_ID) and not f:IsShown())
+
+    -- The way to the game's Keybindings.
+    local opened
+    Settings = { KEYBINDINGS_CATEGORY_ID = 12, OpenToCategory = function(id, section) opened = { id, section } end }
+    ns.OpenModule(W.MODULE_ID)
+    press(s.keysTip)
+    check("wheel shortcuts: a click on the line about the keys opens the game's Keybindings at Dragonworks", same(opened, { 12, "Dragonworks" }))
+    s.keysTip:Fire("OnEnter")
+    check("wheel shortcuts: ...and it turns gold under the mouse", same(s.keys.color, T.UI.GOLD))
+    s.keysTip:Fire("OnLeave")
+    opened = nil
+    W.Show()
+    if wheel().folded then press(f.fold) end
+    press(f.keysButton)
+    check("wheel shortcuts: so does the key on the wheel's bar, beside the gear", same(opened, { 12, "Dragonworks" }) and f.keysButton.icon.texture == W.KEYS_ICON)
+    f.keysButton:Fire("OnEnter")
+    check("wheel shortcuts: ...whose tooltip says where it goes",
+        tip(f.keysButton) == N.TAC_WHEEL_KEYS_BUTTON .. " / " .. N.TAC_WHEEL_KEYS_BUTTON_TIP:format("Keybindings"), tip(f.keysButton))
+    Settings = nil
+    check("wheel shortcuts: a game without that way says where to look instead", W.OpenKeys() == false)
+    W.Hide()
+
+    -- Put things back.
+    MACROS = keptMacros
+    CURSOR_MACRO = nil
+    TAC.windowsDone()
 end)()
 
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))
