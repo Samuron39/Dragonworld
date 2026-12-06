@@ -27781,6 +27781,9 @@ end)()
     press(ach.pvpChip)
     check("pvp achievements: a view of their own in the Achievements tab", ach.pvpChip.selected and ach.pvpChip.label.text:find("PvP", 1, true) ~= nil
         or ach.pvpChip.label.text:find(L.ACH_VIEW_PVP:sub(1, 3), 1, true) ~= nil, ach.pvpChip.label.text)
+    check("pvp achievements: no text lies over the list; where the numbers come from is in the tooltips", not ach.empty:IsShown())
+    local chipTip = TAC.tip(ach.pvpChip)
+    check("pvp achievements: ...the PvP view's tab tells it", chipTip:find(L.ACH_PVP_NOTE, 1, true) ~= nil, chipTip)
     press(ach.guildChip)
 
     -- Put things back.
