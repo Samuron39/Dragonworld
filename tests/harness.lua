@@ -21642,7 +21642,7 @@ end)()
     check("places: ...and it is the addon's home guild, where the maker handles the suggestions", a.IsHomeGuild() == true)
     clearChat()
     a.Print("hei")
-    check("places: lines in chat start with the guild's name", has("|cff33ff99Dragon World:|r hei"), chatText())
+    check("places: lines in chat start with the addon's name, not the guild's", has("|cff33ff99Dragonworks:|r hei") and not has("Dragon World:"), chatText())
 
     -- 2. A character of the same account in another guild.
     clearChat()
@@ -21832,7 +21832,7 @@ end)()
         and com.PlaceKind() == "community" and com.CommunityId() == 9002 and select(2, com.CommunityId()) == "9002"
         and friends ~= nil and friends.kind == "community" and friends.clubId == "9002" and old.livePlace == friends.id
         and old.modules.events ~= events and next(old.modules.events) == nil and old.profiles == nil
-        and dragon.data ~= nil and dragon.data.modules.events == events and has("|cff33ff99Raid Friends:|r hei"), chatText())
+        and dragon.data ~= nil and dragon.data.modules.events == events and has("|cff33ff99Dragonworks:|r hei"), chatText())
     check("communities: ...its picture is the community's, and it is never the addon's home guild",
         com.CommunityAvatar() == 5 and select(2, com.CommunityAvatar()) == 1 and com.IsHomeGuild() == false)
     com.RegisterModule({ id = "guildbank", titleKey = "GB_TITLE", guildOnly = true })
