@@ -477,7 +477,7 @@ end
 -- and your own things.
 local DEFAULT_TAB_ORDER = {
     "home", "roster", "guildchat", "events", "forslag",
-    "dungeons", "tactics", "quest", "rp", "rpwheel", "rpvoices",
+    "dungeons", "tactics", "quest", "pvp", "rp", "rpwheel", "rpvoices",
     "bank", "guildbank", "professions", "materialer", "achievements", "ryddesekk", "keybinds",
 }
 
@@ -487,7 +487,7 @@ local DEFAULT_TAB_ORDER = {
 -- one) belongs to the group of the tab before it.
 local TAB_GROUP = {
     home = 1, roster = 1, guildchat = 1, events = 1, forslag = 1, kunngjoringer = 1,
-    dungeons = 2, quest = 2, rp = 2,
+    dungeons = 2, quest = 2, pvp = 2, rp = 2,
     bank = 3, professions = 3, achievements = 3, ryddesekk = 3, keybinds = 3, craft = 3,
 }
 
