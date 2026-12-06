@@ -89,6 +89,10 @@
 -- the largest family tree, and how many are in character at once. A wedding
 -- (two members who confirm each other as spouse) also gets a banner of its
 -- own: see CheckWeddings.
+-- The PvP achievements (a view of their own in the tab) are calculated from
+-- what the members' addons share about their PvP (Modules\PvP.lua,
+-- DW.PvPGuildStats): honorable kills, ranks, and the battlegrounds the addon
+-- has counted (wins, damage, healing, killing blows), also for one week.
 -- They are not sent; each addon calculates them itself. If one is completed
 -- while you are online, and it happened just now (a milestone, a new member),
 -- the banner appears. Anything already completed the first time the addon
@@ -1065,6 +1069,7 @@ local function GuildStats()
     local members = DW.ReadGuildRoster()
     local stats = { members = #members, at60 = 0, at40 = 0, masters = {}, challenges = 0 }
     stats.rp = DW.RPStats and DW.RPStats() or {}
+    stats.pvp = DW.PvPGuildStats and DW.PvPGuildStats() or {}
 
     local function AddMaster(line, name)
         if not line or Text(name) == "" then
@@ -1218,8 +1223,76 @@ AddRoleplay("rp_child_5", "ACH_G_RP_CHILD5", "ACH_G_RP_CHILDREN_D", "families", 
 AddRoleplay("rp_child_10", "ACH_G_RP_CHILD10", "ACH_G_RP_CHILDREN_D", "families", 10, "Interface\\Icons\\INV_Misc_Gift_01")
 AddRoleplay("rp_night_10", "ACH_G_RP_NIGHT10", "ACH_G_RP_NIGHT_D", "inCharacter", 10, "Interface\\Icons\\INV_Drink_03")
 
+-- PvP: what the members who have the addon have done (Modules\PvP.lua,
+-- DW.PvPGuildStats). field is the number there that counts toward the goal;
+-- the description gets the goal as a short number (12k, 1M). They are shown
+-- in a view of their own in the tab.
+local function Short(value)
+    if value >= 1000000 and value % 1000000 == 0 then
+        return ("%dM"):format(value / 1000000)
+    elseif value >= 10000 and value % 1000 == 0 then
+        return ("%dk"):format(value / 1000)
+    end
+    return ("%d"):format(value)
+end
+
+local function AddPvP(id, name, description, field, goal, icon)
+    GUILD[#GUILD + 1] = {
+        id = id, name = name, goal = goal, icon = icon, pvp = true,
+        value = function(stats) return (stats.pvp and stats.pvp[field]) or 0 end,
+        Describe = function() return L[description]:format(Short(goal)) end,
+        Progress = function(value) return L.ACH_PROGRESS_SHORT:format(Short(value), Short(goal)) end,
+    }
+end
+local PVP_KILL = "Interface\\Icons\\INV_Sword_48"
+local PVP_BANNER = "Interface\\Icons\\INV_BannerPVP_02"
+local PVP_RANK = "Interface\\Icons\\INV_Misc_Rune_07"
+local PVP_WIN = "Interface\\Icons\\INV_Misc_Trophy_03"
+local PVP_DAMAGE = "Interface\\Icons\\Ability_Warrior_Rampage"
+local PVP_HEAL = "Interface\\Icons\\Spell_Holy_FlashHeal"
+local PVP_WEEK = "Interface\\Icons\\INV_Misc_PocketWatch_01"
+AddPvP("pvp_hk_100", "ACH_G_PVP_HK100", "ACH_G_PVP_HK_D", "hk", 100, PVP_KILL)
+AddPvP("pvp_hk_1000", "ACH_G_PVP_HK1000", "ACH_G_PVP_HK_D", "hk", 1000, PVP_KILL)
+AddPvP("pvp_hk_10000", "ACH_G_PVP_HK10000", "ACH_G_PVP_HK_D", "hk", 10000, PVP_KILL)
+AddPvP("pvp_hk_50000", "ACH_G_PVP_HK50000", "ACH_G_PVP_HK_D", "hk", 50000, PVP_KILL)
+AddPvP("pvp_hk_100000", "ACH_G_PVP_HK100000", "ACH_G_PVP_HK_D", "hk", 100000, PVP_KILL)
+AddPvP("pvp_top_1000", "ACH_G_PVP_TOP1000", "ACH_G_PVP_TOP_D", "topHk", 1000, PVP_KILL)
+AddPvP("pvp_top_10000", "ACH_G_PVP_TOP10000", "ACH_G_PVP_TOP_D", "topHk", 10000, PVP_KILL)
+AddPvP("pvp_players_5", "ACH_G_PVP_PLAYERS5", "ACH_G_PVP_PLAYERS_D", "players", 5, PVP_BANNER)
+AddPvP("pvp_players_10", "ACH_G_PVP_PLAYERS10", "ACH_G_PVP_PLAYERS_D", "players", 10, PVP_BANNER)
+AddPvP("pvp_players_25", "ACH_G_PVP_PLAYERS25", "ACH_G_PVP_PLAYERS_D", "players", 25, PVP_BANNER)
+AddPvP("pvp_cent_10", "ACH_G_PVP_CENT10", "ACH_G_PVP_CENT_D", "centurions", 10, PVP_BANNER)
+AddPvP("pvp_rank_1", "ACH_G_PVP_RANK1", "ACH_G_PVP_RANK_D", "topRank", 1, PVP_RANK)
+AddPvP("pvp_rank_5", "ACH_G_PVP_RANK5", "ACH_G_PVP_RANK_D", "topRank", 5, PVP_RANK)
+AddPvP("pvp_rank_10", "ACH_G_PVP_RANK10", "ACH_G_PVP_RANK_D", "topRank", 10, PVP_RANK)
+AddPvP("pvp_rank_14", "ACH_G_PVP_RANK14", "ACH_G_PVP_RANK_D", "topRank", 14, PVP_RANK)
+AddPvP("pvp_r5_5", "ACH_G_PVP_R5_5", "ACH_G_PVP_R5_D", "ranked5", 5, PVP_RANK)
+AddPvP("pvp_r10_3", "ACH_G_PVP_R10_3", "ACH_G_PVP_R10_D", "ranked10", 3, PVP_RANK)
+AddPvP("pvp_win_1", "ACH_G_PVP_WIN1", "ACH_G_PVP_WIN_D", "wins", 1, PVP_WIN)
+AddPvP("pvp_win_10", "ACH_G_PVP_WIN10", "ACH_G_PVP_WIN_D", "wins", 10, PVP_WIN)
+AddPvP("pvp_win_50", "ACH_G_PVP_WIN50", "ACH_G_PVP_WIN_D", "wins", 50, PVP_WIN)
+AddPvP("pvp_win_100", "ACH_G_PVP_WIN100", "ACH_G_PVP_WIN_D", "wins", 100, PVP_WIN)
+AddPvP("pvp_win_500", "ACH_G_PVP_WIN500", "ACH_G_PVP_WIN_D", "wins", 500, PVP_WIN)
+AddPvP("pvp_match_25", "ACH_G_PVP_MATCH25", "ACH_G_PVP_MATCH_D", "matches", 25, PVP_BANNER)
+AddPvP("pvp_match_250", "ACH_G_PVP_MATCH250", "ACH_G_PVP_MATCH_D", "matches", 250, PVP_BANNER)
+AddPvP("pvp_match_1000", "ACH_G_PVP_MATCH1000", "ACH_G_PVP_MATCH_D", "matches", 1000, PVP_BANNER)
+AddPvP("pvp_dmg_1m", "ACH_G_PVP_DMG1", "ACH_G_PVP_DMG_D", "damage", 1000000, PVP_DAMAGE)
+AddPvP("pvp_dmg_10m", "ACH_G_PVP_DMG10", "ACH_G_PVP_DMG_D", "damage", 10000000, PVP_DAMAGE)
+AddPvP("pvp_dmg_100m", "ACH_G_PVP_DMG100", "ACH_G_PVP_DMG_D", "damage", 100000000, PVP_DAMAGE)
+AddPvP("pvp_heal_1m", "ACH_G_PVP_HEAL1", "ACH_G_PVP_HEAL_D", "healing", 1000000, PVP_HEAL)
+AddPvP("pvp_heal_10m", "ACH_G_PVP_HEAL10", "ACH_G_PVP_HEAL_D", "healing", 10000000, PVP_HEAL)
+AddPvP("pvp_heal_100m", "ACH_G_PVP_HEAL100", "ACH_G_PVP_HEAL_D", "healing", 100000000, PVP_HEAL)
+AddPvP("pvp_kb_100", "ACH_G_PVP_KB100", "ACH_G_PVP_KB_D", "kb", 100, PVP_KILL)
+AddPvP("pvp_kb_1000", "ACH_G_PVP_KB1000", "ACH_G_PVP_KB_D", "kb", 1000, PVP_KILL)
+AddPvP("pvp_best_dmg", "ACH_G_PVP_BESTDMG", "ACH_G_PVP_BESTDMG_D", "bestDamage", 100000, PVP_DAMAGE)
+AddPvP("pvp_best_heal", "ACH_G_PVP_BESTHEAL", "ACH_G_PVP_BESTHEAL_D", "bestHealing", 100000, PVP_HEAL)
+AddPvP("pvp_week_hk_500", "ACH_G_PVP_WEEKHK500", "ACH_G_PVP_WEEKHK_D", "weekHk", 500, PVP_WEEK)
+AddPvP("pvp_week_hk_2000", "ACH_G_PVP_WEEKHK2000", "ACH_G_PVP_WEEKHK_D", "weekHk", 2000, PVP_WEEK)
+AddPvP("pvp_week_win_25", "ACH_G_PVP_WEEKWIN25", "ACH_G_PVP_WEEKWIN_D", "weekWins", 25, PVP_WEEK)
+
 local liveUntil = 0 -- GetTime() until when a completed guild achievement gives a banner
 local rpLiveUntil = 0 -- the same for the ones about roleplay: they are reached when an RP page changes
+local pvpLiveUntil = 0 -- and for PvP: reached when PvP numbers come in (Modules\PvP.lua)
 
 -- Checks whether any guild achievements have been reached. What is reached the
 -- first time the addon looks counts as reached "before the addon". Otherwise
@@ -1233,7 +1306,7 @@ local function Evaluate()
         return -- the roster is not loaded yet
     end
     for _, achievement in ipairs(GUILD) do
-        local live = GetTime() <= (achievement.roleplay and rpLiveUntil or liveUntil)
+        local live = GetTime() <= (achievement.roleplay and rpLiveUntil or achievement.pvp and pvpLiveUntil or liveUntil)
         if not db.guild[achievement.id] and achievement.value(stats) >= achievement.goal then
             if not db.guildInit then
                 db.guild[achievement.id] = { before = true }
@@ -2949,9 +3022,20 @@ local function GetGuildRow(index)
     return row
 end
 
-local function GuildDoneCount()
-    local done = 0
+-- The guild achievements of one view: those about PvP (pvp true) or the rest.
+local function GuildList(pvp)
+    local list = {}
     for _, achievement in ipairs(GUILD) do
+        if (achievement.pvp == true) == (pvp == true) then
+            list[#list + 1] = achievement
+        end
+    end
+    return list
+end
+
+local function GuildDoneCount(list)
+    local done = 0
+    for _, achievement in ipairs(list or GUILD) do
         if db.guild[achievement.id] then
             done = done + 1
         end
@@ -2988,9 +3072,10 @@ local function RefreshFeed()
     panel.empty:SetShown(#list == 0)
 end
 
-local function RefreshGuild()
+local function RefreshGuild(pvp)
     local stats = GuildStats()
-    for index, achievement in ipairs(GUILD) do
+    local shown = GuildList(pvp)
+    for index, achievement in ipairs(shown) do
         local row = GetGuildRow(index)
         local done = db.guild[achievement.id]
         local value = math.min(achievement.value(stats), achievement.goal)
@@ -3008,6 +3093,9 @@ local function RefreshGuild()
             row.status:SetText(done.time and L.ACH_DONE_ON:format(date("%d.%m.%Y", done.time)) or L.ACH_DONE_BEFORE)
             row.status:SetTextColor(0.40, 1.00, 0.40)
             value = achievement.goal
+        elseif achievement.Progress then
+            row.status:SetText(achievement.Progress(value))
+            row.status:SetTextColor(1, 1, 1)
         else
             row.status:SetText(L.ACH_PROGRESS:format(value, achievement.goal))
             row.status:SetTextColor(1, 1, 1)
@@ -3020,15 +3108,17 @@ local function RefreshGuild()
         end
         row:Show()
     end
-    for index = #GUILD + 1, #guildRows do
+    for index = #shown + 1, #guildRows do
+        guildRows[index].achievement = nil
         guildRows[index]:Hide()
     end
     for _, row in ipairs(feedRows) do
         row.entry = nil
         row:Hide()
     end
-    panel.content:SetHeight(#GUILD * GUILD_ROW)
-    panel.empty:Hide()
+    panel.content:SetHeight(#shown * GUILD_ROW)
+    panel.empty:SetText(L.ACH_PVP_NOTE)
+    panel.empty:SetShown(pvp == true and GuildDoneCount(shown) == 0 and (stats.pvp.players or 0) == 0)
 end
 
 RefreshPanel = function()
@@ -3038,9 +3128,12 @@ RefreshPanel = function()
     Evaluate()
     panel.title:SetText(L.ACH_PANEL_TITLE)
     panel.feedChip.label:SetText(L.ACH_VIEW_FEED)
-    panel.guildChip.label:SetText(L.ACH_VIEW_GUILD:format(GuildDoneCount(), #GUILD))
+    local guildList, pvpList = GuildList(false), GuildList(true)
+    panel.guildChip.label:SetText(L.ACH_VIEW_GUILD:format(GuildDoneCount(guildList), #guildList))
+    panel.pvpChip.label:SetText(L.ACH_VIEW_PVP:format(GuildDoneCount(pvpList), #pvpList))
     panel.feedChip:SetSelected(view == "feed")
     panel.guildChip:SetSelected(view == "guild")
+    panel.pvpChip:SetSelected(view == "pvp")
     panel.bannerCheck:SetChecked(db.banner ~= false)
     panel.bannerCheck.label:SetText(L.ACH_SHOW_BANNER)
     panel.soundCheck:SetChecked(db.sound ~= false)
@@ -3050,8 +3143,8 @@ RefreshPanel = function()
     panel.newsCheck:SetChecked(db.newsBanner ~= false)
     panel.newsCheck.label:SetText(L.ACH_NEWS_BANNER)
     panel.sample.label:SetText(L.ACH_SAMPLE)
-    if view == "guild" then
-        RefreshGuild()
+    if view == "guild" or view == "pvp" then
+        RefreshGuild(view == "pvp")
     else
         RefreshFeed()
     end
@@ -3176,6 +3269,29 @@ if DW.OnRPChanged then
     end)
 end
 
+-- PvP numbers have come in (Modules\PvP.lua): a PvP achievement may be
+-- reached. As for roleplay, what comes in just after login is not "just now".
+local pvpQueued = false
+if DW.OnPvPChanged then
+    DW.OnPvPChanged(function()
+        if pvpQueued or not (C_Timer and C_Timer.After) then
+            return
+        end
+        pvpQueued = true
+        C_Timer.After(2, function()
+            pvpQueued = false
+            if not DW.CanUseModule(MODULE_ID) or not DW.IsMember() then
+                return
+            end
+            if GetTime() - loadedAt > 60 then
+                pvpLiveUntil = GetTime() + LIVE_WINDOW
+            end
+            Evaluate()
+            QueueRefresh()
+        end)
+    end)
+end
+
 -- An example of the banner, with your own name, so you see what it looks like.
 local function ShowSample()
     local _, name = DW.CharacterKey()
@@ -3216,7 +3332,13 @@ local function CreatePanel(parent)
         view = "guild"
         RefreshPanel()
     end)
-    DW.MakeTabs({ f.feedChip, f.guildChip })
+    f.pvpChip = DW.CreateChip(f, 150, 26)
+    f.pvpChip:SetPoint("LEFT", f.guildChip, "RIGHT", 8, 0)
+    f.pvpChip:SetScript("OnClick", function()
+        view = "pvp"
+        RefreshPanel()
+    end)
+    DW.MakeTabs({ f.feedChip, f.guildChip, f.pvpChip })
 
     local scroll = CreateFrame("ScrollFrame", "DragonworldAchievementsScroll", f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, -76)
@@ -3507,7 +3629,9 @@ DW.AddDebug("prestasjoner", function(add)
     end
     table.sort(parts)
     add("egne professions sist sett: " .. (#parts > 0 and table.concat(parts, ", ") or "ingen ennå"))
-    add(("guild-prestasjoner: %d av %d | banner: %s | lyd: %s (kit %s) | PlaySound: %s"):format(GuildDoneCount(), #GUILD,
+    local guildList, pvpList = GuildList(false), GuildList(true)
+    add(("guild-prestasjoner: %d av %d | pvp: %d av %d | banner: %s | lyd: %s (kit %s) | PlaySound: %s"):format(
+        GuildDoneCount(guildList), #guildList, GuildDoneCount(pvpList), #pvpList,
         tostring(db.banner ~= false), tostring(db.sound ~= false), tostring(FanfareKit()), tostring(type(PlaySound) == "function")))
 
     -- New members: the game's texts the system message is matched against.

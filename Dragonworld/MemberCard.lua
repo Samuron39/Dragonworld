@@ -15,6 +15,9 @@
 -- is played in roleplay, with a story that can be read aloud. Two tabs at the
 -- top right switch between the pages. Your own card always has them; another
 -- member's card has them when that member has written an RP page.
+-- A third page, PvP (Modules\PvP.lua), shows the member's PvP rank, honor,
+-- kills and the battlegrounds the addon has counted, when the member's addon
+-- has shared them.
 -- Buttons: Inspect (the game's own window, when the member is your target or in
 -- the group and nearby), Whisper and Invite. On your own card: My characters,
 -- which opens the picker for linking your characters (Alts.lua).
@@ -475,22 +478,53 @@ local function RefreshCard()
     card.whisper:SetShown(not me and member.online)
     card.invite:SetShown(not me and member.online)
 
-    -- The two pages. Without an RP page to show, the card is the overview only.
+    -- The pages: the overview, the RP page and the PvP page (Modules\PvP.lua).
+    -- A page the member has nothing on is left out; with the overview alone
+    -- there are no tabs.
     local hasRP = DW.CreateRPPage ~= nil and (me or (DW.RPOf ~= nil and DW.RPOf(member) ~= nil))
-    if not hasRP then
+    local hasPvP = DW.CreatePvPPage ~= nil and (me or (DW.PvPOf ~= nil and DW.PvPOf(member) ~= nil))
+    if (card.page == "rp" and not hasRP) or (card.page == "pvp" and not hasPvP) then
         card.page = "overview"
     end
     card.tabOverview.label:SetText(L.MC_TAB_OVERVIEW)
     card.tabRP.label:SetText(L.MC_TAB_RP)
-    card.tabOverview:SetSelected(card.page ~= "rp")
+    card.tabPvP.label:SetText(L.MC_TAB_PVP)
+    card.tabOverview:SetSelected(card.page == "overview")
     card.tabRP:SetSelected(card.page == "rp")
-    card.tabOverview:SetShown(hasRP)
+    card.tabPvP:SetSelected(card.page == "pvp")
+    local tabs = { card.tabOverview }
+    if hasRP then
+        tabs[#tabs + 1] = card.tabRP
+    end
+    if hasPvP then
+        tabs[#tabs + 1] = card.tabPvP
+    end
+    card.tabOverview:SetShown(#tabs > 1)
     card.tabRP:SetShown(hasRP)
+    card.tabPvP:SetShown(hasPvP)
+    -- From the right, left of the close button.
+    local anchor
+    for index = #tabs, 1, -1 do
+        local tab = tabs[index]
+        tab:ClearAllPoints()
+        if anchor then
+            tab:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
+        else
+            tab:SetPoint("TOPRIGHT", -34, -8)
+        end
+        anchor = tab
+    end
     if card.page == "rp" then
         card.rpPage = card.rpPage or DW.CreateRPPage(card)
         card.rpPage:Display(member, me)
     elseif card.rpPage then
         card.rpPage:Dismiss()
+    end
+    if card.page == "pvp" then
+        card.pvpPage = card.pvpPage or DW.CreatePvPPage(card)
+        card.pvpPage:Display(member, me)
+    elseif card.pvpPage then
+        card.pvpPage:Dismiss()
     end
 end
 
@@ -736,8 +770,10 @@ local function CreateCard(window)
         return tab
     end
     c.page = "overview"
+    c.tabPvP = Tab(44, "pvp")
+    c.tabPvP:SetPoint("TOPRIGHT", -34, -8)
     c.tabRP = Tab(44, "rp")
-    c.tabRP:SetPoint("TOPRIGHT", -34, -8)
+    c.tabRP:SetPoint("RIGHT", c.tabPvP, "LEFT", -4, 0)
     c.tabOverview = Tab(78, "overview")
     c.tabOverview:SetPoint("RIGHT", c.tabRP, "LEFT", -4, 0)
     closeX:SetFrameLevel(c:GetFrameLevel() + 40)
@@ -789,6 +825,9 @@ local function CreateCard(window)
         if c.rpPage then
             c.rpPage:Dismiss()
         end
+        if c.pvpPage then
+            c.pvpPage:Dismiss()
+        end
         DW.PublishProfile()
     end)
 
@@ -796,8 +835,8 @@ local function CreateCard(window)
 end
 
 -- Shows the card for a member (a row from the Roster tab, or from
--- DW.ReadGuildRoster()). With page "rp" it opens on the RP page, when the
--- member has one.
+-- DW.ReadGuildRoster()). With page "rp" it opens on the RP page, and with
+-- "pvp" on the PvP page, when the member has one.
 function DW.ShowMemberCard(member, page)
     local window = _G.DragonworldFrame
     if not window or type(member) ~= "table" then
@@ -815,7 +854,7 @@ function DW.ShowMemberCard(member, page)
     card.notes:SetText(Notes()[NoteKey(member)] or "")
     card.aboutBox:SetText(IsMe(member) and DW.GetMyAbout() or "")
     card.loadingNote = false
-    card.page = page == "rp" and "rp" or "overview"
+    card.page = (page == "rp" or page == "pvp") and page or "overview"
     card:Show()
     RefreshCard()
 end
@@ -836,6 +875,9 @@ DW.OnStatusChanged(RefreshCard)
 DW.OnLanguageChanged(RefreshCard)
 DW.OnOfficersChanged(RefreshCard)
 DW.OnAltsChanged(RefreshCard)
+if DW.OnPvPChanged then
+    DW.OnPvPChanged(RefreshCard)
+end
 DW.OnMembershipChanged(function(member)
     if not member and card then
         card:Hide()
