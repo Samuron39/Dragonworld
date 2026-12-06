@@ -26,6 +26,13 @@
 --     even if nobody with the new version is online then.
 --   * The window is not shown in the middle of combat, and at most once per
 --     session.
+--   * The same "V" message also goes to the party or raid you are in, under
+--     its own name (DragonworldVerG), when you join a group. So a player who
+--     is alone with the addon in their guild, or has no guild (often the case
+--     with the copy from CurseForge), still finds out when they group with
+--     someone who has a newer version. Strangers can be in a group, so a
+--     version from there is believed only if it is not far ahead of ours.
+--     Without a guild there is no window, only the line in chat.
 --   * What is new: every version carries a sentence or two about itself in
 --     each language (DW.RELEASE_NEWS, written by release.ps1). The one who is
 --     behind asks for it in its own language, someone with that version
@@ -56,6 +63,9 @@ local REPLY_MIN, REPLY_SPREAD = 2, 8
 local AUTO_DELAY = 20 * 60      -- this long after release it has surely been fetched in the background (GitHub can lag a few minutes, the job runs every 10th)
 local ASK_AGAIN = 120           -- seconds before asking again for news nobody answered
 local MAX_MESSAGE = 255         -- the game's limit for one message, in bytes
+local GROUP_PREFIX = "DragonworldVerG" -- the same "V" message, to the party or raid
+local GROUP_HELLO_DELAY = 3     -- seconds after joining a group
+local GROUP_MAX_AHEAD = 20      -- a version from the group more minor versions ahead than this is not believed
 
 -- Version numbers ---------------------------------------------------------------
 
@@ -604,7 +614,7 @@ end
 -- version in this session. Waits until combat is over, and with automatic
 -- update until the new version has surely been downloaded.
 local function MaybeShowPopup()
-    if not DW.IsMember() or not DW.IsOutdated() then
+    if not DW.HasAccess() or not DW.IsOutdated() then
         return
     end
     local newest = DW.NewestVersion()
@@ -635,17 +645,25 @@ local function MaybeShowPopup()
     else
         DW.Print(L.UP_CHAT:format(newest, MyVersion(), DW.DOWNLOAD_URL or ""))
     end
-    DW.ShowUpdatePopup()
+    -- Without a guild (heard from the group) the line in chat is enough.
+    if DW.IsMember() then
+        DW.ShowUpdatePopup()
+    end
 end
 
 -- Messages ------------------------------------------------------------------------
 
 local Send = DW.CreateSender(PREFIX)
+local GroupSend = DW.CreateGroupSender(GROUP_PREFIX)
+
+local function MineText()
+    return table.concat({
+        "V", MyVersion(), TocVersion(), DW.RESTART_RELEASE or MyVersion(), ("%d"):format(tonumber(DW.RELEASED_AT) or 0),
+    }, SEP)
+end
 
 local function SendMine()
-    Send(table.concat({
-        "V", MyVersion(), TocVersion(), DW.RESTART_RELEASE or MyVersion(), ("%d"):format(tonumber(DW.RELEASED_AT) or 0),
-    }, SEP))
+    Send(MineText())
 end
 
 -- What's new: asking -------------------------------------------------------------
@@ -758,6 +776,36 @@ end
 
 local lastHeard -- for debugging: "Name: version"
 
+-- Someone has a newer version than ours (fields as in the "V" message):
+-- remember it, ask what is new in it, and tell the player.
+local function HeardNewer(version, fields, sender)
+    local store = Store()
+    if store then
+        local restart = Parse(fields[4]) and fields[4] or nil
+        local releasedAt = tonumber(fields[5])
+        if releasedAt and (releasedAt <= 0 or releasedAt > Now() + 86400) then
+            releasedAt = nil
+        end
+        local newer = DW.CompareVersions(version, store.newest or MyVersion()) > 0
+        if newer then
+            store.newest = version
+            store.from = (sender:match("^([^-]+)")) or sender
+            store.restart, store.releasedAt = restart, releasedAt
+        elseif version == store.newest then
+            -- Same version from someone else: fill in what we were missing.
+            store.restart = store.restart or restart
+            store.releasedAt = store.releasedAt or releasedAt
+        end
+        if newer then
+            for _, callback in ipairs(listeners) do
+                pcall(callback, version)
+            end
+        end
+    end
+    AskForNews()
+    MaybeShowPopup()
+end
+
 DW.OnGuildMessage(PREFIX, function(text, sender)
     local fields = {}
     for field in (text .. SEP):gmatch("(.-)" .. SEP) do
@@ -799,31 +847,88 @@ DW.OnGuildMessage(PREFIX, function(text, sender)
     if compared < 0 then
         PlanReply()
     elseif compared > 0 then
-        local store = Store()
-        if store then
-            local restart = Parse(fields[4]) and fields[4] or nil
-            local releasedAt = tonumber(fields[5])
-            if releasedAt and (releasedAt <= 0 or releasedAt > Now() + 86400) then
-                releasedAt = nil
-            end
-            local newer = DW.CompareVersions(version, store.newest or MyVersion()) > 0
-            if newer then
-                store.newest = version
-                store.from = (sender:match("^([^-]+)")) or sender
-                store.restart, store.releasedAt = restart, releasedAt
-            elseif version == store.newest then
-                -- Same version from someone else: fill in what we were missing.
-                store.restart = store.restart or restart
-                store.releasedAt = store.releasedAt or releasedAt
-            end
-            if newer then
-                for _, callback in ipairs(listeners) do
-                    pcall(callback, version)
-                end
-            end
+        HeardNewer(version, fields, sender)
+    end
+end)
+
+-- The group ---------------------------------------------------------------------
+
+local groupReplyPlanned = false
+local groupHeardAtLeastMine = 0 -- when someone in the group last said a version equal to or newer than ours
+local wasInGroup = false
+
+-- Anyone can be in a group, so a version far ahead of ours (another first
+-- number, or more than GROUP_MAX_AHEAD minor versions) is not believed:
+-- it would ask the player to update to something that does not exist.
+local function Believable(version)
+    local theirs, mine = Parse(version), Parse(MyVersion())
+    if not theirs or not mine then
+        return false
+    end
+    return theirs[1] == mine[1] and (theirs[2] or 0) <= (mine[2] or 0) + GROUP_MAX_AHEAD
+end
+
+-- Someone in the group has an older version: as PlanReply, to the group.
+local function PlanGroupReply()
+    if groupReplyPlanned or not (C_Timer and C_Timer.After) then
+        return
+    end
+    groupReplyPlanned = true
+    local planned = GetTime()
+    C_Timer.After(REPLY_MIN + math.random() * REPLY_SPREAD, function()
+        groupReplyPlanned = false
+        if DW.HasAccess() and groupHeardAtLeastMine < planned then
+            GroupSend(MineText())
         end
-        AskForNews()
-        MaybeShowPopup()
+    end)
+end
+
+DW.OnGroupMessage(GROUP_PREFIX, function(text, sender)
+    local fields = {}
+    for field in (text .. SEP):gmatch("(.-)" .. SEP) do
+        fields[#fields + 1] = field
+    end
+    local version = fields[2]
+    if fields[1] ~= "V" or not Parse(version) then
+        return
+    end
+    local compared = DW.CompareVersions(version, MyVersion())
+    if compared >= 0 then
+        groupHeardAtLeastMine = GetTime()
+    end
+    if compared < 0 then
+        PlanGroupReply()
+    elseif compared > 0 and Believable(version) then
+        lastHeard = sender .. ": " .. version
+        HeardNewer(version, fields, sender)
+    end
+end)
+
+-- When we join a group (or log in in one), we say our version to it, a few
+-- seconds later. Someone with an older one then hears of ours, and we of a
+-- newer one, from their replies.
+local function CheckGroup()
+    local ok, inGroup = pcall(IsInGroup)
+    if not ok or DW.IsSecret(inGroup) then
+        return
+    end
+    if not DW.HasAccess() then
+        return -- saved data not read yet: try again when it is
+    end
+    inGroup = inGroup == true
+    if inGroup and not wasInGroup and C_Timer and C_Timer.After then
+        C_Timer.After(GROUP_HELLO_DELAY, function()
+            if DW.HasAccess() then
+                GroupSend(MineText())
+            end
+        end)
+    end
+    wasInGroup = inGroup
+end
+
+DW.OnAccessChanged(function(access)
+    if access then
+        CheckGroup()
     end
 end)
 
@@ -864,11 +969,20 @@ frame:SetScript("OnEvent", function(self, event)
             waitingForCombat = false
             MaybeShowPopup()
         end
-    elseif DW.IsMember() then
-        PlanHello()
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        CheckGroup()
+    else
+        CheckGroup()
+        if DW.IsMember() then
+            PlanHello()
+        elseif DW.HasAccess() and C_Timer and C_Timer.After then
+            -- No guild: a newer version heard in a group last time is still said in chat.
+            C_Timer.After(POPUP_DELAY, MaybeShowPopup)
+        end
     end
 end)
 pcall(frame.RegisterEvent, frame, "PLAYER_ENTERING_WORLD")
+pcall(frame.RegisterEvent, frame, "GROUP_ROSTER_UPDATE")
 pcall(frame.RegisterEvent, frame, "PLAYER_REGEN_DISABLED")
 pcall(frame.RegisterEvent, frame, "PLAYER_REGEN_ENABLED")
 

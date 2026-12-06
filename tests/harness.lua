@@ -575,8 +575,9 @@ local chatLock = false                                   -- the game's "no chat 
 -- guild checks see exactly what they saw before. The addon sends these
 -- inside pcall, so a broken call is noted in GROUP_WIRE_ERRORS as well as
 -- raised. Every attempt's answer is counted in GROUP_SEND_RESULTS.
-GROUP_PREFIXES = { DragonworldTac = true }
+GROUP_PREFIXES = { DragonworldTac = true, DragonworldVerG = true }
 GROUP_WIRE = {}
+VER_GROUP_WIRE = {}
 GROUP_WIRE_ERRORS = {}
 GROUP_SEND_RESULTS = {}
 function GROUP_SEND(prefix, message, chatType)
@@ -595,7 +596,9 @@ function GROUP_SEND(prefix, message, chatType)
         need(chatType == "INSTANCE_CHAT" or not GROUP.instance, "in an instance group the message must go to INSTANCE_CHAT")
     end
     GROUP_SEND_RESULTS[result] = (GROUP_SEND_RESULTS[result] or 0) + 1
-    if result == 0 then GROUP_WIRE[#GROUP_WIRE + 1] = { prefix = prefix, message = message, chatType = chatType } end
+    -- The version check's group messages (Update.lua) are kept apart, so the Tactics checks see only their own.
+    local into = prefix == "DragonworldVerG" and VER_GROUP_WIRE or GROUP_WIRE
+    if result == 0 then into[#into + 1] = { prefix = prefix, message = message, chatType = chatType } end
     return result
 end
 C_ChatInfo = {
@@ -10099,6 +10102,60 @@ end)()
     end
     check("the CurseForge copy's texts name the CurseForge app in every language, never the updater or a link, and the whisper fits in one chat message",
         #curseBad == 0, table.concat(curseBad, ", "))
+
+    -- The group: the same "V" message under DragonworldVerG to the party or
+    -- raid, so a player alone with the addon in their guild still finds out.
+    local savedMembers, savedRaid = GROUP.members, GROUP.raid
+    local function verGroupSent()
+        local out = {}
+        for _, m in ipairs(VER_GROUP_WIRE) do out[#out + 1] = m.chatType .. " " .. m.message end
+        VER_GROUP_WIRE = {}
+        return out
+    end
+    local function groupReceive(text, sender) fire("CHAT_MSG_ADDON", "DragonworldVerG", text, "PARTY", sender or "Zed-Otherrealm") end
+    GROUP.members, GROUP.raid = {}, false
+    fire("GROUP_ROSTER_UPDATE")
+    flush()
+    VER_GROUP_WIRE = {}
+    GROUP.members = { { name = "Zed", guid = "Player-9-Zed", class = "MAGE" } }
+    fire("GROUP_ROSTER_UPDATE")
+    check("joining a group: the version is not said to it at once", #VER_GROUP_WIRE == 0 and prefixes.DragonworldVerG == true)
+    flush()
+    check("...but a few seconds later, once, to the party", all(verGroupSent()) == "PARTY " .. mine, all(VER_GROUP_WIRE))
+    fire("GROUP_ROSTER_UPDATE")
+    flush()
+    check("...and not again while still in the same group", #VER_GROUP_WIRE == 0 and #sentNow(VER) == 0)
+
+    groupReceive("V	0.1.0	0.1.0")
+    flush()
+    check("someone in the group with an older version gets ours, a little later", all(verGroupSent()) == "PARTY " .. mine)
+
+    local major, minor = ns.RELEASE:match("^(%d+)%.(%d+)")
+    local ahead = major .. "." .. (tonumber(minor) + 1) .. ".0"
+    ns.CURSEFORGE = true
+    DragonworldDB.update = { running = ns.RELEASE }
+    clearChat()
+    groupReceive("V	" .. ahead .. "	" .. ahead)
+    check("a newer version from someone in the group: the CurseForge copy says so in chat",
+        has(ns.strings.nb.UP_CHAT_CF:format(ahead, ns.RELEASE)) and DragonworldDB.update.newest == ahead and ns.IsOutdated(), chatText())
+    check("...and a guild member still asks the guild what is new in it", all(sentNow(VER)) == "Q\t" .. ahead .. "\tnb", all(sentNow(VER)))
+    notice.ok.scripts.OnClick(notice.ok)
+    clearChat()
+    groupReceive("V	" .. ahead .. "	" .. ahead, "Ylva-Otherrealm")
+    check("...once per session, not for each one who says it", chatText() == "", chatText())
+
+    local far = major .. "." .. (tonumber(minor) + 50) .. ".0"
+    for _, fake in ipairs({ "V	" .. far .. "	", "V	" .. (tonumber(major) + 1) .. ".0.0	", "X	" .. ahead, "V	banana" }) do
+        groupReceive(fake)
+    end
+    flush()
+    check("a version from the group that is far ahead of ours is not believed (anyone can be in a group)",
+        DragonworldDB.update.newest == ahead and chatText() == "" and #VER_GROUP_WIRE == 0, chatText())
+    ns.CURSEFORGE = false
+    GROUP.members, GROUP.raid = savedMembers, savedRaid
+    fire("GROUP_ROSTER_UPDATE")
+    flush()
+    VER_GROUP_WIRE = {}
 
     DragonworldDB.update = {}
     check("nothing else went out", #sentNow(VER) == 0)
