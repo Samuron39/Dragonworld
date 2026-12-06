@@ -91,6 +91,16 @@
 --                      for the plan's fight (made with examples when it is new);
 --                      with no plan, on the set the wheel has
 --   T.ToggleWheel()    shows or hides the wheel ("/dw tactics wheel")
+--   DW.ToggleWheelKind(rp)  shows or hides the wheel with a set of that kind
+--                      (the Raid wheel's, or with rp the RP wheel's): the
+--                      buttons in the main window's header, and the macros
+--                      "/dw raidwheel wheel" and "/dw rpwheel wheel"
+--   DW.WheelShowing(rp)  whether the wheel is shown with that kind
+--
+-- Shortcuts: each tab has at the bottom an icon to drag onto the action bar
+-- (a macro that shows or hides its wheel, W.MACROS), and its line about the
+-- keys opens the game's Keybindings at the section "Dragonworks", as does
+-- the key on the wheel's bar (W.OpenKeys).
 --
 -- All text is in Locales.lua (the names that start with TAC_WHEEL_, TAC_SPEECH_ and RPW_).
 
@@ -1096,6 +1106,24 @@ function W.KeysPage()
     return "Keybindings"
 end
 
+-- Opens the game's Keybindings at the section "Dragonworks" (Bindings.xml),
+-- where the wheel's keys are set: the bar's key and the tabs' line about the
+-- keys. Forever's Settings.OpenToCategory takes the name of an element to
+-- scroll to, and a section of keys is named after its category
+-- (docs/forever-api.md). When that is not there, it says where to look.
+W.KEYS_ICON = "Interface\\Icons\\INV_Misc_Key_03"
+function W.OpenKeys()
+    local settings = _G.Settings
+    if type(settings) == "table" and type(settings.OpenToCategory) == "function" and settings.KEYBINDINGS_CATEGORY_ID then
+        local section = type(_G.Dragonworks) == "string" and _G.Dragonworks or "Dragonworks"
+        if pcall(settings.OpenToCategory, settings.KEYBINDINGS_CATEGORY_ID, section) then
+            return true
+        end
+    end
+    DW.Print(L.TAC_WHEEL_KEYS_FAILED:format(W.KeysPage()))
+    return false
+end
+
 -- The key under a tooltip of the wheel, when one is set.
 function W.AddKeyLine(slot)
     local key = W.KeyText(slot)
@@ -1355,6 +1383,7 @@ function W.RefreshBar()
     end
     local set = W.Current()
     f.title:SetText(set and W.SetName(set) or "")
+    f.switch.icon:SetTexture(W.OnRP() and W.ICON or W.RP_ICON)
     f.fold.label:SetText(f.ring:GetAttribute("folded") and "+" or "-")
 end
 
@@ -1555,10 +1584,43 @@ function W.CreateBar(f)
         S.Toggle()
     end)
     U.AddTip(f.gear, "TAC_WHEEL_SETUP", "TAC_WHEEL_SETUP_TIP", "ANCHOR_BOTTOM")
+    -- The key: straight to the game's Keybindings, where the wheel's keys are set.
+    f.keysButton = CreateFrame("Button", nil, bar)
+    f.keysButton:SetSize(18, 18)
+    f.keysButton:SetPoint("RIGHT", f.gear, "LEFT", -4, 0)
+    f.keysButton.icon = f.keysButton:CreateTexture(nil, "ARTWORK")
+    f.keysButton.icon:SetAllPoints()
+    f.keysButton.icon:SetTexture(W.KEYS_ICON)
+    f.keysButton.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    f.keysButton:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    f.keysButton:SetScript("OnClick", function()
+        U.HideTip()
+        W.OpenKeys()
+    end)
+    U.AddTip(f.keysButton, "TAC_WHEEL_KEYS_BUTTON", function()
+        return L.TAC_WHEEL_KEYS_BUTTON_TIP:format(W.KeysPage())
+    end, "ANCHOR_BOTTOM")
+
+    -- The other wheel: puts its sets on the wheel (the RP wheel's while it
+    -- has a fight, the Raid wheel's while it has a scene), with its icon.
+    f.switch = CreateFrame("Button", nil, bar)
+    f.switch:SetSize(18, 18)
+    f.switch:SetPoint("RIGHT", f.keysButton, "LEFT", -4, 0)
+    f.switch.icon = f.switch:CreateTexture(nil, "ARTWORK")
+    f.switch.icon:SetAllPoints()
+    f.switch.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    f.switch:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    f.switch:SetScript("OnClick", function()
+        U.HideTip()
+        W.SwitchKind()
+    end)
+    U.AddTip(f.switch, function()
+        return L.TAC_WHEEL_SWITCH:format(W.OtherName())
+    end, "TAC_WHEEL_SWITCH_TIP", "ANCHOR_BOTTOM")
 
     f.title = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.title:SetPoint("LEFT", 8, 0)
-    f.title:SetPoint("RIGHT", f.gear, "LEFT", -6, 0)
+    f.title:SetPoint("RIGHT", f.switch, "LEFT", -6, 0)
     f.title:SetJustifyH("LEFT")
     f.title:SetWordWrap(false)
 end
@@ -1905,6 +1967,7 @@ S.CHANNEL_X, S.CHANNEL_W = 164, 124 -- where it goes: from the column's start, a
 S.SPEECH_Y = -210
 S.OWN_Y, S.OWN_H = -258, 24        -- the lines of your own speech
 S.MESSAGE_Y = -382
+S.SIDE_X = 452                     -- the button for the action bar, right of the speech (452 to 600)
 S.BOTTOM_Y = -400
 
 function S.Refresh()
@@ -1979,6 +2042,8 @@ function S.Refresh()
     f.voice.label:SetText(L.TAC_WHEEL_VOICE:format(W.VoiceText(wheel.voice)))
     U.SetChipOn(f.voice, canRead)
     f.size.label:SetText(L.TAC_WHEEL_SIZE:format(floor(wheel.scale * 100 + 0.5)))
+    f.macroLabel:SetText(L.AB_LABEL)
+    f.macroHint:SetText(L.TAC_WHEEL_MACRO_HINT)
 
     f.examples.label:SetText(L.TAC_WHEEL_EXAMPLES)
     U.Disarm(f.delete, "TAC_WHEEL_DELETE")
@@ -1987,6 +2052,10 @@ end
 
 -- What changes with a fight, or with the wheel being shown or hidden.
 function S.RefreshState()
+    -- The wheels' buttons in the main window's header: gold for the one shown.
+    if DW.RefreshWheelShortcuts then
+        DW.RefreshWheelShortcuts()
+    end
     local f = S.frame
     if not f or not f:IsShown() then
         return
@@ -2250,19 +2319,19 @@ function S.CreateSpeech(f)
 
     -- The speech as it will be sent, or the lines of your own.
     f.preview = U.Label(f, "GameFontHighlightSmall", 12, S.OWN_Y - 2)
-    f.preview:SetWidth(f:GetWidth() - 24)
+    f.preview:SetWidth(S.SIDE_X - 24) -- 12 to 440; right of it the button for the action bar
     f.preview:SetJustifyV("TOP")
     f.preview:SetSpacing(2)
     f.own = {}
     for line = 1, W.OWN_LINES do
-        local box = U.Box(f, f:GetWidth() - 30, W.MAX_LINE, function(text)
+        local box = U.Box(f, S.SIDE_X - 30, W.MAX_LINE, function(text)
             local set = W.Current()
             if set then
                 set.own[line] = T.CleanText(text, W.MAX_LINE)
                 S.Typed()
             end
         end)
-        box:SetPoint("TOPLEFT", 18, S.OWN_Y - (line - 1) * S.OWN_H) -- 18 to the right edge; the last ends at 376
+        box:SetPoint("TOPLEFT", 18, S.OWN_Y - (line - 1) * S.OWN_H) -- 18 to 440; the last ends at 376
         box:HookScript("OnEditFocusLost", S.ShowStart)
         U.AddTip(box, function()
             return f.rp and L.RPW_OWN or L.TAC_WHEEL_OWN
@@ -2307,6 +2376,23 @@ function S.CreateRead(f)
     U.AddTip(f.size, function(self)
         return self.label:GetText()
     end, "TAC_WHEEL_SIZE_TIP", "ANCHOR_TOP")
+
+    -- The button for the action bar, as in Settings: a heading, the icon to
+    -- drag, and what it does. It is a macro that shows or hides this wheel
+    -- (ActionButton.lua, W.MACROS). Right of the speech, from 452 to 600.
+    local rp = f.rp
+    f.macroLabel = U.Label(f, "GameFontNormal", S.SIDE_X, S.OWN_Y)
+    f.macroLabel:SetWidth(f:GetWidth() - 12 - S.SIDE_X)
+    f.macro = DW.CreateMacroSource(f, 36, rp and W.RP_ICON or W.ICON, W.MACROS[rp and "rp" or "raid"], function()
+        return rp and L.RPW_MACRO or L.TAC_WHEEL_MACRO
+    end, function()
+        return rp and L.RPW_MACRO_TIP or L.TAC_WHEEL_MACRO_TIP
+    end)
+    f.macro:SetPoint("TOPLEFT", S.SIDE_X, S.OWN_Y - 38)
+    f.macroHint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.macroHint:SetPoint("TOPLEFT", f.macro, "TOPRIGHT", 8, 0)
+    f.macroHint:SetWidth(f:GetWidth() - 12 - S.SIDE_X - 44)
+    f.macroHint:SetJustifyH("LEFT")
 end
 
 -- The line for what is wrong or waiting, the button that shows the wheel,
@@ -2424,12 +2510,24 @@ function S.Create(parent, rp)
     f.keys:SetWidth(S.KEYS_END - S.KEYS_X)
     f.keys:SetWordWrap(false)
     U.Paint(f.keys, U.GREY)
-    f.keysTip = CreateFrame("Frame", nil, f)
+    -- A click on the line opens the game's Keybindings there (W.OpenKeys).
+    f.keysTip = CreateFrame("Button", nil, f)
     f.keysTip:SetAllPoints(f.keys)
-    f.keysTip:EnableMouse(true)
+    f.keysTip:SetScript("OnClick", function()
+        U.HideTip()
+        W.OpenKeys()
+    end)
+    f.keysTip:HookScript("OnEnter", function()
+        U.Paint(f.keys, U.GOLD)
+    end)
+    f.keysTip:HookScript("OnLeave", function()
+        U.Paint(f.keys, U.GREY)
+    end)
     U.AddTip(f.keysTip, function()
         return L.TAC_WHEEL_KEYS:format(W.KeysPage())
-    end, "TAC_WHEEL_KEYS_TIP", "ANCHOR_TOP")
+    end, function()
+        return L.TAC_WHEEL_KEYS_TIP .. "\n\n" .. L.TAC_WHEEL_KEYS_CLICK
+    end, "ANCHOR_TOP")
     f.rows = {}
     for slot = 1, W.SLOTS do
         f.rows[slot] = S.CreateRow(f, slot)
@@ -2800,6 +2898,85 @@ T.module.OnSlash = function(self, rest)
     end
 end
 
+-- The macros on the action bar (the icon at the bottom of each tab): each
+-- shows or hides its own wheel, through the tab's slash command.
+W.MACROS = {
+    raid = { names = { "DW Raid wheel" }, body = "/dw raidwheel wheel", icon = W.ICON },
+    rp = { names = { "DW RP wheel" }, body = "/dw rpwheel wheel", icon = W.RP_ICON },
+}
+
+-- True while the wheel is on the screen with a set of that kind (rp or not).
+function W.Showing(rp)
+    local wheel = W.DB()
+    return W.frame ~= nil and W.frame:IsShown() and wheel ~= nil and W.IsRPKey(wheel.current) == (rp and true or false)
+end
+DW.WheelShowing = W.Showing
+
+-- Shows the wheel with a set of that kind, or hides it when that is what it
+-- shows: the buttons in the main window's header, and the macros. When the
+-- other kind's tab is open, this kind's opens in its place, so that the tab
+-- and the wheel agree. False when a fight does not allow it (it says so).
+function W.ToggleKind(rp)
+    if not W.DB() then
+        return false
+    end
+    rp = rp and true or false
+    local done
+    if W.Showing(rp) then
+        done = W.Hide()
+    elseif W.InCombat() then
+        DW.Print(L.TAC_WHEEL_COMBAT)
+        done = false
+    else
+        local tab = S.frame
+        if tab and tab:IsVisible() and tab.rp ~= rp and DW.OpenModule then
+            DW.OpenModule(rp and W.RP_MODULE_ID or W.MODULE_ID)
+        end
+        W.UseKind(rp)
+        done = W.ShowBeside()
+    end
+    S.RefreshState()
+    return done
+end
+DW.ToggleWheelKind = W.ToggleKind
+
+-- True while the wheel has an RP set (a scene).
+function W.OnRP()
+    local wheel = W.DB()
+    return wheel ~= nil and W.IsRPKey(wheel.current)
+end
+
+-- The name of the other wheel than the one shown: where the switch goes.
+function W.OtherName()
+    return W.OnRP() and L.TAC_WHEEL or L.RPW_TITLE
+end
+
+-- The switch on the wheel's bar: the other kind of set on the same wheel,
+-- which stays where it is. Not in a fight, where the buttons cannot change.
+function W.SwitchKind()
+    if not W.DB() then
+        return false
+    end
+    if W.InCombat() then
+        DW.Print(L.TAC_WHEEL_SWITCH_COMBAT)
+        return false
+    end
+    return W.ToggleKind(not W.OnRP())
+end
+
+-- "/dw raidwheel wheel" and "/dw rpwheel wheel" (the macros) show or hide
+-- that wheel; the command alone opens the tab.
+function W.OnSlash(module, rest, rp)
+    local word = type(rest) == "string" and rest:match("^%s*(%S+)")
+    if word and W.WORDS[word:lower()] then
+        W.ToggleKind(rp)
+        return
+    end
+    if DW.OpenModule then
+        DW.OpenModule(module.id)
+    end
+end
+
 -- The Raid wheel tab, under Dungeons in the menu, beside Tactics. Its saved data is Tactics'
 -- (DragonworldDB.modules.tactics.wheel), for the account like the plans.
 W.module = DW.RegisterModule({
@@ -2812,6 +2989,10 @@ W.module = DW.RegisterModule({
 
     CreatePanel = function(self, parent)
         return S.Create(parent)
+    end,
+
+    OnSlash = function(self, rest)
+        W.OnSlash(self, rest, false)
     end,
 })
 
@@ -2834,6 +3015,10 @@ W.rpModule = DW.RegisterModule({
 
     CreatePanel = function(self, parent)
         return S.Create(parent, true)
+    end,
+
+    OnSlash = function(self, rest)
+        W.OnSlash(self, rest, true)
     end,
 })
 

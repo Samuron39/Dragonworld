@@ -1797,6 +1797,90 @@ end
 
 DW.OnStatusChanged(RefreshStatusPills)
 
+-- The wheels under the status buttons -----------------------------------------------
+
+-- Two small buttons at the right end of the line under the status buttons:
+-- the Raid wheel and the RP wheel (Modules\TacticsWheel.lua). A click shows
+-- or hides that wheel, a right-click opens its tab, where it is set up. The
+-- one whose wheel is on the screen is gold. The pinned announcement gives
+-- them room: it ends to their left. They are for those who may use the
+-- wheels' tabs, and not in the compact view, nor while the reload notice
+-- lies over the header.
+local WHEEL_HEIGHT, WHEEL_GAP, WHEEL_ICON = 20, 6, 14
+local WHEEL_SHORTCUTS = {
+    { module = "raidwheel", rp = false },
+    { module = "rpwheel", rp = true },
+}
+local STRIP_WIDTH = 414
+
+local function CreateWheelShortcuts(f)
+    f.wheelChips = {}
+    for index, info in ipairs(WHEEL_SHORTCUTS) do
+        local chip = DW.CreateChip(f, 90, WHEEL_HEIGHT, DW.ICON)
+        chip.icon:SetSize(WHEEL_ICON, WHEEL_ICON)
+        chip.icon:ClearAllPoints()
+        chip.icon:SetPoint("LEFT", 5, 0)
+        chip.label:ClearAllPoints()
+        chip.label:SetPoint("LEFT", chip.icon, "RIGHT", 5, 0)
+        chip.label:SetPoint("RIGHT", -6, 0)
+        chip.label:SetFontObject(GameFontHighlightSmall or "GameFontHighlightSmall")
+        chip.info = info
+        chip:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        chip:SetScript("OnClick", function(self, button)
+            GameTooltip:Hide()
+            if button == "RightButton" then
+                if DW.OpenModule then
+                    DW.OpenModule(self.info.module)
+                end
+            elseif DW.ToggleWheelKind then
+                DW.ToggleWheelKind(self.info.rp)
+            end
+        end)
+        chip:HookScript("OnEnter", function(self)
+            local module = DW.modules[self.info.module]
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(module and L[module.titleKey] or "")
+            GameTooltip:AddLine(L.HEAD_WHEEL_TIP, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        chip:HookScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        chip:Hide()
+        f.wheelChips[index] = chip
+    end
+end
+
+-- Names, sizes and places them, and shows those that apply. Gives the room
+-- they take from the right end of the line (0 when none is shown).
+local function RefreshWheelShortcuts()
+    if not window or not window.wheelChips then
+        return 0
+    end
+    local notice = window.reloadNotice
+    local show = not compact and not (notice and notice:IsShown())
+    local right = 0
+    for index = #window.wheelChips, 1, -1 do
+        local chip = window.wheelChips[index]
+        local module = DW.modules[chip.info.module]
+        if show and module and DW.CanUseModule(module) then
+            chip.icon:SetTexture(module.icon or DW.ICON)
+            chip.label:SetText(L[module.titleKey])
+            local width = math.ceil((chip.label:GetStringWidth() or 0) + WHEEL_ICON + 21)
+            chip:SetWidth(math.max(60, math.min(width, 150)))
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPRIGHT", -46 - right, -59)
+            chip:SetSelected(DW.WheelShowing and DW.WheelShowing(chip.info.rp))
+            chip:Show()
+            right = right + chip:GetWidth() + WHEEL_GAP
+        else
+            chip:Hide()
+        end
+    end
+    return right
+end
+DW.RefreshWheelShortcuts = RefreshWheelShortcuts
+
 -- The pinned announcement under the status buttons ----------------------------------
 
 -- One line under the status buttons, on every tab: the newest pinned
@@ -1825,6 +1909,11 @@ local function RefreshPinnedStrip()
         return
     end
     local strip = window.pinned
+    -- It ends where the wheels' buttons begin.
+    local used = RefreshWheelShortcuts()
+    strip:ClearAllPoints()
+    strip:SetPoint("TOPRIGHT", -46 - used, -60)
+    strip:SetWidth(STRIP_WIDTH - used)
     strip.id, strip.write = nil, nil
     -- Not in the compact view: it has no header to show it in.
     if compact or not DW.IsMember() or not DW.PinnedAnnouncements then
@@ -1865,7 +1954,7 @@ end
 
 local function CreatePinnedStrip(f)
     local strip = CreateFrame("Button", nil, f)
-    strip:SetSize(414, 18)
+    strip:SetSize(STRIP_WIDTH, 18)
     strip:SetPoint("TOPRIGHT", -46, -60)
     strip.label = strip:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     strip.label:SetAllPoints()
@@ -2504,6 +2593,7 @@ function Look.RefreshNotice()
         notice:Hide()
     end
     Look.PlaceReload()
+    RefreshPinnedStrip() -- the wheels' buttons give way to the notice
 end
 
 function Look.Refresh()
@@ -2899,8 +2989,9 @@ local function CreateWindow()
 
     -- The status buttons at the top right, in line with the guild name.
     CreateStatusPills(f)
-    -- Under them, the pinned announcement.
+    -- Under them, the pinned announcement, and at its right end the wheels.
     CreatePinnedStrip(f)
+    CreateWheelShortcuts(f)
     -- In their place, for a character whose guild waits for a /reload: the notice.
     Look.CreateNotice(f)
 
