@@ -1383,6 +1383,7 @@ function W.RefreshBar()
     end
     local set = W.Current()
     f.title:SetText(set and W.SetName(set) or "")
+    f.switch.icon:SetTexture(W.OnRP() and W.ICON or W.RP_ICON)
     f.fold.label:SetText(f.ring:GetAttribute("folded") and "+" or "-")
 end
 
@@ -1600,9 +1601,26 @@ function W.CreateBar(f)
         return L.TAC_WHEEL_KEYS_BUTTON_TIP:format(W.KeysPage())
     end, "ANCHOR_BOTTOM")
 
+    -- The other wheel: puts its sets on the wheel (the RP wheel's while it
+    -- has a fight, the Raid wheel's while it has a scene), with its icon.
+    f.switch = CreateFrame("Button", nil, bar)
+    f.switch:SetSize(18, 18)
+    f.switch:SetPoint("RIGHT", f.keysButton, "LEFT", -4, 0)
+    f.switch.icon = f.switch:CreateTexture(nil, "ARTWORK")
+    f.switch.icon:SetAllPoints()
+    f.switch.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    f.switch:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    f.switch:SetScript("OnClick", function()
+        U.HideTip()
+        W.SwitchKind()
+    end)
+    U.AddTip(f.switch, function()
+        return L.TAC_WHEEL_SWITCH:format(W.OtherName())
+    end, "TAC_WHEEL_SWITCH_TIP", "ANCHOR_BOTTOM")
+
     f.title = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.title:SetPoint("LEFT", 8, 0)
-    f.title:SetPoint("RIGHT", f.keysButton, "LEFT", -6, 0)
+    f.title:SetPoint("RIGHT", f.switch, "LEFT", -6, 0)
     f.title:SetJustifyH("LEFT")
     f.title:SetWordWrap(false)
 end
@@ -1949,6 +1967,7 @@ S.CHANNEL_X, S.CHANNEL_W = 164, 124 -- where it goes: from the column's start, a
 S.SPEECH_Y = -210
 S.OWN_Y, S.OWN_H = -258, 24        -- the lines of your own speech
 S.MESSAGE_Y = -382
+S.SIDE_X = 452                     -- the button for the action bar, right of the speech (452 to 600)
 S.BOTTOM_Y = -400
 
 function S.Refresh()
@@ -2023,6 +2042,8 @@ function S.Refresh()
     f.voice.label:SetText(L.TAC_WHEEL_VOICE:format(W.VoiceText(wheel.voice)))
     U.SetChipOn(f.voice, canRead)
     f.size.label:SetText(L.TAC_WHEEL_SIZE:format(floor(wheel.scale * 100 + 0.5)))
+    f.macroLabel:SetText(L.AB_LABEL)
+    f.macroHint:SetText(L.TAC_WHEEL_MACRO_HINT)
 
     f.examples.label:SetText(L.TAC_WHEEL_EXAMPLES)
     U.Disarm(f.delete, "TAC_WHEEL_DELETE")
@@ -2298,19 +2319,19 @@ function S.CreateSpeech(f)
 
     -- The speech as it will be sent, or the lines of your own.
     f.preview = U.Label(f, "GameFontHighlightSmall", 12, S.OWN_Y - 2)
-    f.preview:SetWidth(f:GetWidth() - 24)
+    f.preview:SetWidth(S.SIDE_X - 24) -- 12 to 440; right of it the button for the action bar
     f.preview:SetJustifyV("TOP")
     f.preview:SetSpacing(2)
     f.own = {}
     for line = 1, W.OWN_LINES do
-        local box = U.Box(f, f:GetWidth() - 30, W.MAX_LINE, function(text)
+        local box = U.Box(f, S.SIDE_X - 30, W.MAX_LINE, function(text)
             local set = W.Current()
             if set then
                 set.own[line] = T.CleanText(text, W.MAX_LINE)
                 S.Typed()
             end
         end)
-        box:SetPoint("TOPLEFT", 18, S.OWN_Y - (line - 1) * S.OWN_H) -- 18 to the right edge; the last ends at 376
+        box:SetPoint("TOPLEFT", 18, S.OWN_Y - (line - 1) * S.OWN_H) -- 18 to 440; the last ends at 376
         box:HookScript("OnEditFocusLost", S.ShowStart)
         U.AddTip(box, function()
             return f.rp and L.RPW_OWN or L.TAC_WHEEL_OWN
@@ -2356,15 +2377,22 @@ function S.CreateRead(f)
         return self.label:GetText()
     end, "TAC_WHEEL_SIZE_TIP", "ANCHOR_TOP")
 
-    -- The icon to drag onto the action bar: a macro that shows or hides
-    -- this wheel (ActionButton.lua, W.MACROS).
+    -- The button for the action bar, as in Settings: a heading, the icon to
+    -- drag, and what it does. It is a macro that shows or hides this wheel
+    -- (ActionButton.lua, W.MACROS). Right of the speech, from 452 to 600.
     local rp = f.rp
-    f.macro = DW.CreateMacroSource(f, 26, rp and W.RP_ICON or W.ICON, W.MACROS[rp and "rp" or "raid"], function()
+    f.macroLabel = U.Label(f, "GameFontNormal", S.SIDE_X, S.OWN_Y)
+    f.macroLabel:SetWidth(f:GetWidth() - 12 - S.SIDE_X)
+    f.macro = DW.CreateMacroSource(f, 36, rp and W.RP_ICON or W.ICON, W.MACROS[rp and "rp" or "raid"], function()
         return rp and L.RPW_MACRO or L.TAC_WHEEL_MACRO
     end, function()
         return rp and L.RPW_MACRO_TIP or L.TAC_WHEEL_MACRO_TIP
     end)
-    f.macro:SetPoint("TOPLEFT", 439, S.BOTTOM_Y + 1) -- 439 to 465
+    f.macro:SetPoint("TOPLEFT", S.SIDE_X, S.OWN_Y - 38)
+    f.macroHint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.macroHint:SetPoint("TOPLEFT", f.macro, "TOPRIGHT", 8, 0)
+    f.macroHint:SetWidth(f:GetWidth() - 12 - S.SIDE_X - 44)
+    f.macroHint:SetJustifyH("LEFT")
 end
 
 -- The line for what is wrong or waiting, the button that shows the wheel,
@@ -2911,6 +2939,30 @@ function W.ToggleKind(rp)
     return done
 end
 DW.ToggleWheelKind = W.ToggleKind
+
+-- True while the wheel has an RP set (a scene).
+function W.OnRP()
+    local wheel = W.DB()
+    return wheel ~= nil and W.IsRPKey(wheel.current)
+end
+
+-- The name of the other wheel than the one shown: where the switch goes.
+function W.OtherName()
+    return W.OnRP() and L.TAC_WHEEL or L.RPW_TITLE
+end
+
+-- The switch on the wheel's bar: the other kind of set on the same wheel,
+-- which stays where it is. Not in a fight, where the buttons cannot change.
+function W.SwitchKind()
+    if not W.DB() then
+        return false
+    end
+    if W.InCombat() then
+        DW.Print(L.TAC_WHEEL_SWITCH_COMBAT)
+        return false
+    end
+    return W.ToggleKind(not W.OnRP())
+end
 
 -- "/dw raidwheel wheel" and "/dw rpwheel wheel" (the macros) show or hide
 -- that wheel; the command alone opens the tab.

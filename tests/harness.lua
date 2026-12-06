@@ -27222,8 +27222,9 @@ end)()
     -- The icon for the action bar, in each tab.
     ns.OpenModule(W.MODULE_ID)
     local s = DragonworldRaidWheelTab
-    check("wheel shortcuts: the Raid wheel's tab has an icon to drag to the action bar, at the bottom between the size and the button",
-        s.macro:IsVisible() and s.macro.icon.texture == W.ICON and select(4, s.macro:GetPoint(1)) == 439)
+    check("wheel shortcuts: the Raid wheel's tab has a button for the action bar right of the speech, as in Settings: a heading, the icon to drag and what it does",
+        s.macro:IsVisible() and s.macro.icon.texture == W.ICON and s.macro:GetWidth() == 36 and select(4, s.macro:GetPoint(1)) == 452
+        and s.macroLabel.text == N.AB_LABEL and s.macroHint.text == N.TAC_WHEEL_MACRO_HINT and s.macroHint:IsVisible())
     s.macro:Fire("OnEnter")
     check("wheel shortcuts: ...which says so under the mouse", tip(s.macro) == N.TAC_WHEEL_MACRO .. " / " .. N.TAC_WHEEL_MACRO_TIP, tip(s.macro))
     s.macro:Fire("OnDragStart")
@@ -27266,6 +27267,24 @@ end)()
         tip(f.keysButton) == N.TAC_WHEEL_KEYS_BUTTON .. " / " .. N.TAC_WHEEL_KEYS_BUTTON_TIP:format("Keybindings"), tip(f.keysButton))
     Settings = nil
     check("wheel shortcuts: a game without that way says where to look instead", W.OpenKeys() == false)
+
+    -- The switch between the two wheels, beside the key.
+    ns.OpenModule("ryddesekk")
+    W.UseKind(false)
+    W.Apply()
+    check("wheel shortcuts: beside the key, a button with the RP wheel's icon while the wheel has a fight",
+        f.switch:IsVisible() and f.switch.icon.texture == W.RP_ICON and select(2, f.switch:GetPoint(1)) == f.keysButton)
+    f.switch:Fire("OnEnter")
+    check("wheel shortcuts: ...whose tooltip says where it goes",
+        tip(f.switch) == N.TAC_WHEEL_SWITCH:format(N.RPW_TITLE) .. " / " .. N.TAC_WHEEL_SWITCH_TIP, tip(f.switch))
+    press(f.switch)
+    check("wheel shortcuts: a click puts a scene on the wheel, which stays, and the button then shows the Raid wheel's icon",
+        f:IsShown() and W.IsRPKey(wheel().current) and f.switch.icon.texture == W.ICON and win.wheelChips[2].selected)
+    press(f.switch)
+    check("wheel shortcuts: ...and a second click the fight again", f:IsShown() and not W.IsRPKey(wheel().current) and f.switch.icon.texture == W.RP_ICON)
+    inCombat = true
+    check("wheel shortcuts: not during a fight", W.SwitchKind() == false and not W.IsRPKey(wheel().current))
+    inCombat = false
     W.Hide()
 
     -- Put things back.
