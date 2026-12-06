@@ -749,6 +749,11 @@ local function CreateCard(window)
 
     local closeX = CreateFrame("Button", nil, c, "UIPanelCloseButton")
     closeX:SetPoint("TOPRIGHT", -2, -2)
+    -- The template's own click goes through the game's HideUIPanel, which
+    -- does nothing during a fight. Hide the window directly, as Escape does.
+    closeX:SetScript("OnClick", function()
+        c:Hide()
+    end)
 
     -- The tabs for the two pages, left of the close button. The RP page lies
     -- over the rest of the card (Roleplay.lua, 20 levels up), so the tabs and

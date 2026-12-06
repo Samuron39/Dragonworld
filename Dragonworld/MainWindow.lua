@@ -1507,6 +1507,10 @@ local function IsSetupDone()
     return type(DragonworldDB) == "table" and (tonumber(DragonworldDB.setupVersion) or 0) >= SETUP_VERSION
 end
 
+function DW.IsSetupDone()
+    return IsSetupDone()
+end
+
 local function FinishSetup()
     if type(DragonworldDB) == "table" then
         DragonworldDB.setupDone = true -- older versions of the addon look for this
@@ -1660,9 +1664,18 @@ local function CreateSetupPrompt(parent)
     prompt.actionText:SetWidth(400)
     prompt.actionText:SetJustifyH("LEFT")
 
+    -- The mini bar (MiniBar.lua): shown when the setup is done, if ticked.
+    prompt.miniBar = CreateCheck(prompt, LEFT + 8, y - 48 - 56, nil)
+    prompt.miniBar.label:SetWidth(420)
+
     prompt.done = DW.CreateButton(prompt, 200, 34, "gold")
     prompt.done:SetPoint("BOTTOM", 0, 24)
-    prompt.done:SetScript("OnClick", FinishSetup)
+    prompt.done:SetScript("OnClick", function()
+        if DW.ShowMiniBar then
+            DW.ShowMiniBar(prompt.miniBar:GetChecked() and true or false)
+        end
+        FinishSetup()
+    end)
 
     function prompt:Refresh()
         self.title:SetText(L.SETUP_TITLE)
@@ -1670,6 +1683,10 @@ local function CreateSetupPrompt(parent)
         self.blink:Refresh()
         self.blinkHint:SetText(L.BLINK_HINT)
         self.actionText:SetText(L.AB_SETUP)
+        self.miniBar.label:SetText(L.MB_SETUP)
+        -- Ticked to begin with; shown again later, as it is now.
+        local asked = type(DragonworldDB) == "table" and type(DragonworldDB.miniBar) == "table" and DragonworldDB.miniBar.asked
+        self.miniBar:SetChecked(not asked or (DW.IsMiniBarShown ~= nil and DW.IsMiniBarShown()))
         self.done.label:SetText(L.SETUP_DONE)
     end
 
@@ -1810,6 +1827,7 @@ local WHEEL_HEIGHT, WHEEL_GAP, WHEEL_ICON = 20, 6, 14
 local WHEEL_SHORTCUTS = {
     { module = "raidwheel", rp = false },
     { module = "rpwheel", rp = true },
+    { miniBar = true }, -- the mini bar (MiniBar.lua): on or off, the window stays
 }
 local STRIP_WIDTH = 414
 
@@ -1828,7 +1846,12 @@ local function CreateWheelShortcuts(f)
         chip:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         chip:SetScript("OnClick", function(self, button)
             GameTooltip:Hide()
-            if button == "RightButton" then
+            if self.info.miniBar then
+                -- Turns the bar on or off; the window stays.
+                if DW.ToggleMiniBar then
+                    DW.ToggleMiniBar()
+                end
+            elseif button == "RightButton" then
                 if DW.OpenModule then
                     DW.OpenModule(self.info.module)
                 end
@@ -1837,10 +1860,10 @@ local function CreateWheelShortcuts(f)
             end
         end)
         chip:HookScript("OnEnter", function(self)
-            local module = DW.modules[self.info.module]
+            local module = self.info.module and DW.modules[self.info.module]
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:AddLine(module and L[module.titleKey] or "")
-            GameTooltip:AddLine(L.HEAD_WHEEL_TIP, 1, 1, 1, true)
+            GameTooltip:AddLine(self.info.miniBar and L.MB_HEAD or (module and L[module.titleKey]) or "")
+            GameTooltip:AddLine(self.info.miniBar and L.MB_HEAD_TIP or L.HEAD_WHEEL_TIP, 1, 1, 1, true)
             GameTooltip:Show()
         end)
         chip:HookScript("OnLeave", function()
@@ -1862,8 +1885,18 @@ local function RefreshWheelShortcuts()
     local right = 0
     for index = #window.wheelChips, 1, -1 do
         local chip = window.wheelChips[index]
-        local module = DW.modules[chip.info.module]
-        if show and module and DW.CanUseModule(module) then
+        local module = chip.info.module and DW.modules[chip.info.module]
+        if show and chip.info.miniBar and DW.MinimiseToBar then
+            chip.icon:SetTexture(DW.ICON)
+            chip.label:SetText(L.MB_HEAD)
+            local width = math.ceil((chip.label:GetStringWidth() or 0) + WHEEL_ICON + 21)
+            chip:SetWidth(math.max(60, math.min(width, 150)))
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPRIGHT", -46 - right, -59)
+            chip:SetSelected(DW.IsMiniBarShown and DW.IsMiniBarShown())
+            chip:Show()
+            right = right + chip:GetWidth() + WHEEL_GAP
+        elseif show and module and DW.CanUseModule(module) then
             chip.icon:SetTexture(module.icon or DW.ICON)
             chip.label:SetText(L[module.titleKey])
             local width = math.ceil((chip.label:GetStringWidth() or 0) + WHEEL_ICON + 21)
@@ -3025,6 +3058,12 @@ local function CreateWindow()
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
+    -- The template's own click goes through the game's HideUIPanel, which
+    -- does nothing during a fight. Hide the window directly, as Escape does.
+    close:SetScript("OnClick", function()
+        f:Hide()
+    end)
+    f.closeButton = close
     Look.CreateMinimise(f)
 
     -- The status buttons at the top right, in line with the guild name.
