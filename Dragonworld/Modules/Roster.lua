@@ -1771,6 +1771,34 @@ local function GetRow(index)
     return row
 end
 
+
+-- The line above the footer: how many of the active members use the addon,
+-- and the button that posts an invitation in guild chat (Comm.lua). Quiet by
+-- design: no window, no reminder, just the number where the members are.
+local function RefreshUsage()
+    if not panel then
+        return
+    end
+    local users, active = DW.AddonUsage()
+    if not users then
+        panel.usage:SetText("")
+    elseif users >= active then
+        panel.usage:SetText(L.INV_ALL_USE)
+    else
+        panel.usage:SetText(L.INV_USAGE:format(users, active))
+    end
+    local wait = DW.InviteWait()
+    panel.invite.label:SetText(wait > 0 and L.INV_SENT or L.INV_BUTTON)
+    panel.invite:SetActive(wait == 0)
+    if wait > 0 and C_Timer and C_Timer.After and not panel.inviteTimer then
+        panel.inviteTimer = true
+        C_Timer.After(wait + 1, function()
+            panel.inviteTimer = nil
+            RefreshUsage()
+        end)
+    end
+end
+
 RefreshPanel = function()
     if not panel or not panel:IsVisible() then
         return
@@ -1901,6 +1929,7 @@ RefreshPanel = function()
     else
         panel.count:SetText(L.RO_COUNT:format(#list, total))
     end
+    RefreshUsage()
 end
 
 -- Called by the main window the first time the module is selected.
@@ -2003,7 +2032,7 @@ local function CreatePanel(parent)
 
     local scroll = CreateFrame("ScrollFrame", "DragonworldRosterScroll", f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, -124)
-    scroll:SetPoint("BOTTOMRIGHT", -30, 34)
+    scroll:SetPoint("BOTTOMRIGHT", -30, 60)
 
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(parent:GetWidth() - 10 - 30, 1)
@@ -2012,6 +2041,29 @@ local function CreatePanel(parent)
     f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     f.empty:SetPoint("TOP", scroll, "TOP", 0, -40)
     f.empty:SetWidth(360)
+
+    -- How many use the addon, and the invitation button (RefreshUsage).
+    f.invite = DW.CreateButton(f, 180, 22, "gold")
+    f.invite:SetPoint("BOTTOMRIGHT", -14, 32)
+    f.invite:SetScript("OnClick", function()
+        DW.PostAddonInvite()
+        RefreshUsage()
+    end)
+    f.invite:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(DW.IsCommunity() and L.INV_TIP_COMMUNITY or L.INV_TIP, 1, 1, 1, true)
+        GameTooltip:AddLine(DW.AddonInviteText(), 0.60, 0.80, 1.00, true)
+        GameTooltip:Show()
+    end)
+    f.invite:HookScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    f.usage = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.usage:SetPoint("LEFT", f, "BOTTOMLEFT", 14, 43)
+    f.usage:SetPoint("RIGHT", f.invite, "LEFT", -10, 0)
+    f.usage:SetJustifyH("LEFT")
+    f.usage:SetWordWrap(false)
 
     f.footer = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.footer:SetPoint("BOTTOMLEFT", 14, 12)
