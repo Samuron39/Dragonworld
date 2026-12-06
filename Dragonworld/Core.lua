@@ -1533,6 +1533,7 @@ end)
 
 -- The words work in all three languages, whichever is chosen.
 local BUTTON_WORDS = { button = true, knapp = true, knop = true }
+local BAR_WORDS = { bar = true, minibar = true }
 
 function DW.PrintHelp()
     DW.Print(L.HELP_HEADER)
@@ -1542,6 +1543,7 @@ function DW.PrintHelp()
         print(("  %s - %s: %s"):format(command, DW.ModuleTitle(module), DW.ModuleNotes(module)))
     end
     print("  " .. L.HELP_BUTTON)
+    print("  " .. L.HELP_BAR)
 end
 
 SLASH_DRAGONWORLD1 = "/dw"
@@ -1560,7 +1562,7 @@ SlashCmdList["DRAGONWORLD"] = function(message)
     -- An alt outside the guild may open the window (with the personal tabs),
     -- the personal modules and the minimap button. The rest is for members.
     local lower = word and word:lower()
-    local personal = not word or BUTTON_WORDS[lower] or DW.CanUseModule(lower)
+    local personal = not word or BUTTON_WORDS[lower] or BAR_WORDS[lower] or DW.CanUseModule(lower)
     if not (personal and DW.GuardPersonal() or (not personal and DW.Guard())) then
         return
     end
@@ -1608,6 +1610,12 @@ SlashCmdList["DRAGONWORLD"] = function(message)
     -- button: in every guild but the maker's own, nobody could use one.
     if word == "admin" and DW.ShowAdminLogin then
         DW.ShowAdminLogin()
+        return
+    end
+
+    -- "/dw bar": the mini bar (MiniBar.lua).
+    if BAR_WORDS[word] and DW.ToggleMiniBar then
+        DW.ToggleMiniBar()
         return
     end
 

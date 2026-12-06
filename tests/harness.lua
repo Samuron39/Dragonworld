@@ -27293,5 +27293,111 @@ end)()
     TAC.windowsDone()
 end)()
 
+function MBAtTop(bar)
+    local point, relativeTo, relativePoint, x, y = bar:GetPoint(1)
+    return point == "TOP" and relativeTo == UIParent and relativePoint == "TOP" and x == 0 and y == -4
+end
+-- 32. The mini bar (MiniBar.lua): the button at the top of the main window
+-- puts it away and shows a small bar with the next event, gold per hour, who
+-- is online, new whispers and the wheels; the gear chooses what it shows.
+;(function()
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    TAC.windowsStart()
+    local keptEvents = DragonworldDB.modules.events.events
+    local keptMoney, keptShift = fakeMoney, CLOCK_SHIFT
+    DragonworldDB.miniBar = nil
+    DragonworldDB.modules.events.events = {}
+    ns.OpenModule("home")
+    check("mini bar: the main window has a minimise button left of the close button",
+        win.minimise ~= nil and win.minimise:IsShown() and tip(win.minimise) == N.MB_MINIMISE .. " / " .. N.MB_MINIMISE_TIP, tip(win.minimise))
+    press(win.minimise)
+    local bar = DragonworldMiniBar
+    check("mini bar: a click puts the window away and shows the bar, at the top of the screen",
+        not win:IsShown() and bar ~= nil and bar:IsShown() and DragonworldDB.miniBar.shown == true
+        and MBAtTop(bar))
+    check("mini bar: it shows every part for a member",
+        bar.logo:IsShown() and bar.event:IsShown() and bar.gold:IsShown() and bar.online:IsShown() and bar.chat:IsShown()
+        and bar.wheels[1]:IsShown() and bar.wheels[2]:IsShown() and bar.gear:IsShown() and bar.close:IsShown())
+    check("mini bar: with no event it says so", bar.event.label.text:find(N.MB_NO_EVENT, 1, true) ~= nil, bar.event.label.text)
+
+    -- The next event, with a countdown.
+    local id = "Altine-Stormrage:" .. (NOW - 60) .. ":77"
+    DragonworldDB.modules.events.events[id] = { id = id, creator = "Altine-Stormrage", title = "Raid", when = time() + 2 * 3600 + 15 * 60,
+        updated = NOW, signups = {} }
+    ns.MiniBarTick()
+    check("mini bar: the next event, with the time left", bar.event.label.text == "Raid |cffffd1002t 15m|r", bar.event.label.text)
+    check("mini bar: the countdown reads well in minutes, hours and days",
+        ns.MiniBarCountdown(0) == N.MB_NOW and ns.MiniBarCountdown(90) == "2 min" and ns.MiniBarCountdown(3 * 86400 + 3600) == "3d 1t")
+    press(bar.event)
+    check("mini bar: a click on it opens the event", ns.IsModuleShown("events"))
+    win:Hide()
+
+    -- Gold per hour.
+    ns.ResetGoldSession()
+    fakeMoney = fakeMoney + 30 * 10000
+    CLOCK_SHIFT = CLOCK_SHIFT + 1800
+    ns.MiniBarTick()
+    local earned, seconds, perHour = ns.GoldPerHour()
+    check("mini bar: gold per hour, counted from the start of the session", earned == 300000 and seconds == 1800 and perHour == 600000)
+    check("mini bar: ...shown as gold per hour", bar.gold.label.text == N.MB_PER_HOUR:format("+" .. ns.MiniBarCoins(600000)), bar.gold.label.text)
+    check("mini bar: coins as the game writes them", ns.MiniBarCoins(123456) == "12|cffffd100g|r 34|cffc7c7cfs|r" and ns.MiniBarCoins(56) == "56|cffeda55fc|r")
+    press(bar.gold)
+    check("mini bar: a click starts counting again", (ns.GoldPerHour()) == 0)
+
+    -- Who is online.
+    local online = 0
+    for _, member in ipairs(ns.ReadGuildRoster()) do if member.online then online = online + 1 end end
+    for _ = 1, 5 do ns.MiniBarTick() end
+    check("mini bar: how many members are online", bar.online.label.text:find(tostring(online), 1, true) ~= nil, bar.online.label.text)
+    press(bar.online)
+    check("mini bar: a click opens the member list", ns.IsModuleShown("roster"))
+    win:Hide()
+
+    -- The wheels.
+    press(bar.wheels[1])
+    check("mini bar: the Raid wheel's button shows the wheel, with a gold line under it", DragonworldRaidWheel:IsShown() and bar.wheels[1].on:IsShown())
+    press(bar.wheels[1])
+    check("mini bar: ...and a second click takes it away", not DragonworldRaidWheel:IsShown() and not bar.wheels[1].on:IsShown())
+
+    -- The gear: what the bar shows.
+    press(bar.gear)
+    local menu = DragonworldMiniBarMenu
+    check("mini bar: the gear opens a list with a box for each part, all ticked", menu:IsShown() and #menu.checks == #ns.MINIBAR_PARTS
+        and menu.checks[2].text.text == N.MB_PART_GOLD and menu.checks[2]:GetChecked())
+    menu.checks[2]:SetChecked(false)
+    menu.checks[2].scripts.OnClick(menu.checks[2])
+    check("mini bar: a box taken off hides that part, and is remembered", not bar.gold:IsShown() and DragonworldDB.miniBar.hide.gold == true)
+    menu.checks[2]:SetChecked(true)
+    menu.checks[2].scripts.OnClick(menu.checks[2])
+    check("mini bar: ...and ticked again shows it", bar.gold:IsShown() and DragonworldDB.miniBar.hide.gold == nil)
+
+    -- Moved, and back to the top.
+    bar.scripts.OnDragStart(bar)
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 50, 60)
+    bar.scripts.OnDragStop(bar)
+    check("mini bar: where it is dragged to is remembered", same(DragonworldDB.miniBar.place, { point = "BOTTOMLEFT", relativePoint = "BOTTOMLEFT", x = 50, y = 60 }))
+    press(menu.reset)
+    check("mini bar: the list's button puts it back at the top", DragonworldDB.miniBar.place == nil and MBAtTop(bar))
+
+    -- The logo, the cross and /dw bar.
+    press(bar.logo)
+    check("mini bar: the logo opens the main window, and the bar stays", win:IsShown() and bar:IsShown())
+    win:Hide()
+    press(bar.close)
+    check("mini bar: the cross closes it, and that is remembered", not bar:IsShown() and DragonworldDB.miniBar.shown == nil)
+    dw("bar")
+    check("mini bar: /dw bar brings it back", bar:IsShown() and DragonworldDB.miniBar.shown == true)
+    dw("bar")
+    check("mini bar: ...and takes it away", not bar:IsShown())
+
+    -- Put things back.
+    DragonworldDB.modules.events.events = keptEvents
+    fakeMoney, CLOCK_SHIFT = keptMoney, keptShift
+    DragonworldDB.miniBar = nil
+    TAC.windowsDone()
+end)()
+
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))
 if failures > 0 then error("TESTS FAILED") end

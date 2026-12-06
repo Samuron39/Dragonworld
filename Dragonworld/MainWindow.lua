@@ -2776,6 +2776,7 @@ local function SetCompact(on)
     f.subtitle:SetShown(not on)
     f.headerLine:SetShown(not on)
     f.settingsChip:SetShown(not on)
+    f.minimise:SetShown(not on)
     f.compactBar:SetShown(on)
 
     -- The pane keeps its size; only what is around it changes.
@@ -2896,6 +2897,44 @@ end
 
 -- The window ------------------------------------------------------------------
 
+-- Minimise -----------------------------------------------------------------------
+
+-- A small button left of the close button, with a line in it: the window goes
+-- away and the mini bar (MiniBar.lua) comes instead. Not in the compact view,
+-- whose title bar has the button for the full window there.
+function Look.CreateMinimise(f)
+    local button = CreateFrame("Button", nil, f, "BackdropTemplate")
+    button:SetSize(20, 20)
+    button:SetPoint("TOPRIGHT", -32, -8)
+    button:SetBackdrop(CHIP_BACKDROP)
+    button:SetBackdropColor(0, 0, 0, 0)
+    button:SetBackdropBorderColor(0, 0, 0, 0)
+    button.line = button:CreateTexture(nil, "ARTWORK")
+    button.line:SetColorTexture(0.90, 0.72, 0.30, 1)
+    button.line:SetSize(10, 2)
+    button.line:SetPoint("BOTTOM", 0, 5)
+    button:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        if DW.MinimiseToBar then
+            DW.MinimiseToBar()
+        end
+    end)
+    button:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(1, 1, 1, 0.12)
+        self.line:SetColorTexture(1, 1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(L.MB_MINIMISE)
+        GameTooltip:AddLine(L.MB_MINIMISE_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0, 0, 0, 0)
+        self.line:SetColorTexture(0.90, 0.72, 0.30, 1)
+        GameTooltip:Hide()
+    end)
+    f.minimise = button
+end
+
 local function CreateWindow()
     -- (A test version of the list under "Switch" kept notes here.)
     if type(DragonworldDB) == "table" then
@@ -2986,6 +3025,7 @@ local function CreateWindow()
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
+    Look.CreateMinimise(f)
 
     -- The status buttons at the top right, in line with the guild name.
     CreateStatusPills(f)
