@@ -11,22 +11,22 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.31.0"
+DW.RELEASE = "0.32.0"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1796507338
+DW.RELEASED_AT = 1796552488
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
 -- Written by release.ps1.
-DW.RESTART_RELEASE = "0.31.0"
+DW.RESTART_RELEASE = "0.32.0"
 
 -- What is new in RELEASE: a sentence or two per language. Shown in the update
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "New Raid wheel tab under Tactics: a round wheel with your callouts and a speech before the pull, sent to chat with a click or a key, also during a fight. The callouts can be read aloud.", nb = "Ny fane Raidhjul under Taktikk: et rundt hjul med beskjedene dine og en tale før pull, sendt til chatten med et trykk eller en tast, også midt i en kamp. Beskjedene kan leses opp.", nl = "Nieuw tabblad Raidwiel onder Tactiek: een rond wiel met je callouts en een toespraak voor de pull, met een klik of toets naar de chat, ook tijdens een gevecht. Callouts kunnen voorgelezen worden.", de = "Neuer Tab Kampfrad unter Taktik: ein rundes Rad mit deinen Ansagen und einer Rede vor dem Pull, per Klick oder Taste in den Chat, auch mitten im Kampf. Die Ansagen können vorgelesen werden.", da = "Ny fane Raidhjul under Taktik: et rundt hjul med dine beskeder og en tale før pull, sendt til chatten med et klik eller en tast, også midt i en kamp. Beskederne kan læses op.", sv = "Ny flik Raidhjul under Taktik: ett runt hjul med dina utrop och ett tal före pull, skickade till chatten med ett klick eller en tangent, även mitt i en strid. Utropen kan läsas upp.", fr = "Nouvel onglet Roue de raid sous Tactiques : une roue avec tes annonces et un discours avant le pull, envoyés au chat d'un clic ou d'une touche, même en combat. Les annonces peuvent être lues." }
+DW.RELEASE_NEWS = { en = "New RP tab with the RP wheel and Voices. Tactics and Raid wheel now lie under Dungeons. Chat & Log shows guild chat from while you were offline, with times.", nb = "Ny RP-fane med RP-hjul og Stemmer. Taktikk og Raidhjul ligger nå under Dungeons. Chat og logg viser guildchat fra mens du var logget av, med klokkeslett.", nl = "Nieuw tabblad RP met RP-wiel en Stemmen. Tactiek en Raidwiel liggen nu onder Dungeons. Chat en log toont guildchat van terwijl je offline was, met tijden.", de = "Neuer Tab RP mit RP-Rad und Stimmen. Taktik und Kampfrad liegen jetzt unter Dungeons. Chat & Protokoll zeigt Gildenchat, während du offline warst, mit Uhrzeit.", da = "Ny RP-fane med RP-hjul og Stemmer. Taktik og Raidhjul ligger nu under Dungeons. Chat og log viser guildchat fra mens du var logget af, med klokkeslæt.", sv = "Ny RP-flik med RP-hjul och Röster. Taktik och Raidhjul ligger nu under Dungeons. Chatt & logg visar guildchatt från när du var utloggad, med tider.", fr = "Nouvel onglet RP avec Roue RP et Voix. Tactiques et Roue de raid sont sous Donjons. Chat & journal montre le canal de guilde écrit pendant ton absence, avec l'heure." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by
