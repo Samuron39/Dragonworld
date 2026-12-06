@@ -27293,5 +27293,221 @@ end)()
     TAC.windowsDone()
 end)()
 
+function MBAtTop(bar)
+    local point, relativeTo, relativePoint, x, y = bar:GetPoint(1)
+    return point == "TOP" and relativeTo == UIParent and relativePoint == "TOP" and x == 0 and y == -4
+end
+-- 32. The mini bar (MiniBar.lua): the button at the top of the main window
+-- puts it away and shows a small bar with the next event, gold per hour, who
+-- is online, new whispers and the wheels; the gear chooses what it shows.
+;(function()
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    TAC.windowsStart()
+    local keptEvents = DragonworldDB.modules.events.events
+    local keptMoney, keptShift = fakeMoney, CLOCK_SHIFT
+    DragonworldDB.miniBar = nil
+    DragonworldDB.modules.events.events = {}
+    ns.OpenModule("home")
+    check("mini bar: the main window has a minimise button left of the close button",
+        win.minimise ~= nil and win.minimise:IsShown() and tip(win.minimise) == N.MB_MINIMISE .. " / " .. N.MB_MINIMISE_TIP, tip(win.minimise))
+    press(win.minimise)
+    local bar = DragonworldMiniBar
+    check("mini bar: a click puts the window away and shows the bar, at the top of the screen",
+        not win:IsShown() and bar ~= nil and bar:IsShown() and DragonworldDB.miniBar.shown == true
+        and MBAtTop(bar))
+    check("mini bar: it shows every part for a member",
+        bar.logo:IsShown() and bar.event:IsShown() and bar.gold:IsShown() and bar.online:IsShown() and bar.chat:IsShown()
+        and bar.wheels[1]:IsShown() and bar.wheels[2]:IsShown() and bar.gear:IsShown() and bar.close:IsShown())
+    check("mini bar: with no event it says so", bar.event.label.text:find(N.MB_NO_EVENT, 1, true) ~= nil, bar.event.label.text)
+
+    -- The next event, with a countdown.
+    local id = "Altine-Stormrage:" .. (NOW - 60) .. ":77"
+    DragonworldDB.modules.events.events[id] = { id = id, creator = "Altine-Stormrage", title = "Raid", when = time() + 2 * 3600 + 15 * 60,
+        updated = NOW, signups = {} }
+    ns.MiniBarTick()
+    check("mini bar: the next event, with the time left", bar.event.label.text == "Raid |cffffd1002t 15m|r", bar.event.label.text)
+    check("mini bar: the countdown reads well in minutes, hours and days",
+        ns.MiniBarCountdown(0) == N.MB_NOW and ns.MiniBarCountdown(90) == "2 min" and ns.MiniBarCountdown(3 * 86400 + 3600) == "3d 1t")
+    press(bar.event)
+    check("mini bar: a click on it opens the event", ns.IsModuleShown("events"))
+    win:Hide()
+
+    -- Gold per hour.
+    ns.ResetGoldSession()
+    fakeMoney = fakeMoney + 30 * 10000
+    CLOCK_SHIFT = CLOCK_SHIFT + 1800
+    ns.MiniBarTick()
+    local earned, seconds, perHour = ns.GoldPerHour()
+    check("mini bar: gold per hour, counted from the start of the session", earned == 300000 and seconds == 1800 and perHour == 600000)
+    check("mini bar: ...shown as gold per hour", bar.gold.label.text == N.MB_PER_HOUR:format("+" .. ns.MiniBarCoins(600000)), bar.gold.label.text)
+    check("mini bar: coins as the game writes them", ns.MiniBarCoins(123456) == "12|cffffd100g|r 34|cffc7c7cfs|r" and ns.MiniBarCoins(56) == "56|cffeda55fc|r")
+    press(bar.gold)
+    check("mini bar: a click starts counting again", (ns.GoldPerHour()) == 0)
+
+    -- Who is online.
+    local online = 0
+    for _, member in ipairs(ns.ReadGuildRoster()) do if member.online then online = online + 1 end end
+    for _ = 1, 5 do ns.MiniBarTick() end
+    check("mini bar: how many members are online", bar.online.label.text:find(tostring(online), 1, true) ~= nil, bar.online.label.text)
+    press(bar.online)
+    check("mini bar: a click opens the member list", ns.IsModuleShown("roster"))
+    win:Hide()
+
+    -- The wheels.
+    press(bar.wheels[1])
+    check("mini bar: the Raid wheel's button shows the wheel, with a gold line under it", DragonworldRaidWheel:IsShown() and bar.wheels[1].on:IsShown())
+    press(bar.wheels[1])
+    check("mini bar: ...and a second click takes it away", not DragonworldRaidWheel:IsShown() and not bar.wheels[1].on:IsShown())
+
+    -- The gear: what the bar shows.
+    press(bar.gear)
+    local menu = DragonworldMiniBarMenu
+    check("mini bar: the gear opens a list with a box for each part, all ticked", menu:IsShown() and #menu.checks == #ns.MINIBAR_PARTS
+        and menu.checks[2].text.text == N.MB_PART_GOLD and menu.checks[2]:GetChecked())
+    menu.checks[2]:SetChecked(false)
+    menu.checks[2].scripts.OnClick(menu.checks[2])
+    check("mini bar: a box taken off hides that part, and is remembered", not bar.gold:IsShown() and DragonworldDB.miniBar.hide.gold == true)
+    menu.checks[2]:SetChecked(true)
+    menu.checks[2].scripts.OnClick(menu.checks[2])
+    check("mini bar: ...and ticked again shows it", bar.gold:IsShown() and DragonworldDB.miniBar.hide.gold == nil)
+
+    -- Wide: more text in each part.
+    menu.wide:SetChecked(true)
+    press(menu.wide)
+    local raid = DragonworldDB.modules.events.events[id]
+    check("mini bar: wide shows the event's day and time and your answer, and is remembered",
+        DragonworldDB.miniBar.wide == true and bar.event.label.text == N.MB_EVENT_WIDE:format("Raid", date("%d.%m %H:%M", raid.when),
+            ns.MiniBarCountdown(raid.when - time()), N.MB_NOT_ANSWERED), bar.event.label.text)
+    check("mini bar: ...and the wheels' names beside their icons", bar.wheels[1].label:IsShown() and bar.wheels[1]:GetWidth() > 30)
+    check("mini bar: the wide bar also has your status, bag space, dungeon groups and Quest together",
+        #bar.status == 3 and bar.status[1]:IsShown() and bar.bags:IsShown() and bar.dungeons:IsShown() and bar.quest:IsShown())
+    do
+        local free, total = ns.MiniBarBagSpace()
+        check("mini bar: ...the free bag slots", type(free) == "number" and total >= free
+            and bar.bags.label.text:find(tostring(free), 1, true) ~= nil, bar.bags.label.text)
+        press(bar.status[1])
+        check("mini bar: ...a status button sets your status, and is marked", ns.GetMyStatus() == "Q" and bar.status[1].on:IsShown())
+        press(bar.status[1])
+        check("mini bar: ...and a second click takes it off", ns.GetMyStatus() == nil and not bar.status[1].on:IsShown())
+        press(bar.bags)
+        check("mini bar: ...bag space opens Tidy Bag", ns.IsModuleShown("ryddesekk"))
+        win:Hide()
+        press(bar.dungeons)
+        check("mini bar: ...dungeon groups opens Dungeons", ns.IsModuleShown("dungeons"))
+        win:Hide()
+    end
+    local labels = {}
+    for _, c in ipairs(menu.checks) do labels[#labels + 1] = c.text.text end
+    check("mini bar: the gear's list marks what is only on the wide bar",
+        #menu.checks == 11 and labels[7] == N.MB_WIDE_ONLY:format(N.MB_PART_STATUS) and labels[1] == N.MB_PART_EVENT, table.concat(labels, ", "))
+    menu.checks[9]:SetChecked(false)
+    menu.checks[9].scripts.OnClick(menu.checks[9])
+    check("mini bar: ...and each of those can be turned off", not bar.bags:IsShown() and DragonworldDB.miniBar.hide.bags == true)
+    menu.checks[9]:SetChecked(true)
+    menu.checks[9].scripts.OnClick(menu.checks[9])
+    local wideWidth = bar:GetWidth()
+    menu.wide:SetChecked(false)
+    press(menu.wide)
+    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == nil and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown()
+        and not bar.status[1]:IsShown() and not bar.bags:IsShown() and not bar.dungeons:IsShown() and not bar.quest:IsShown())
+
+    -- Size.
+    press(menu.larger)
+    press(menu.larger)
+    check("mini bar: + makes it larger, and it is remembered", bar:GetScale() == 1.2 and DragonworldDB.miniBar.scale == 1.2 and menu.size.text == "120%", menu.size.text)
+    for _ = 1, 10 do press(menu.larger) end
+    check("mini bar: ...up to 160 %", bar:GetScale() == 1.6)
+    for _ = 1, 20 do press(menu.smaller) end
+    check("mini bar: - makes it smaller, down to 70 %", bar:GetScale() == 0.7)
+    IsControlKeyDown = function() return true end
+    bar.scripts.OnMouseWheel(bar, 1)
+    check("mini bar: Ctrl + mouse wheel changes the size too", bar:GetScale() == 0.8)
+    IsControlKeyDown = nil
+    ns.ScaleMiniBar(0.2)
+    check("mini bar: back at 100 % nothing is saved", bar:GetScale() == 1 and DragonworldDB.miniBar.scale == nil)
+
+    -- The XP line.
+    check("mini bar: no XP line where the game tells no XP (or at the highest level)", not bar.xpLine:IsShown())
+    StatusTrackingBarManager = CreateFrame("Frame", "StatusTrackingBarManager", UIParent)
+    StatusTrackingBarManager:SetAlpha(1)
+    FAKE_XP, FAKE_XP_MAX, FAKE_RESTED = 1000, 4000, 1000
+    UnitXP = function() return FAKE_XP end
+    UnitXPMax = function() return FAKE_XP_MAX end
+    GetXPExhaustion = function() return FAKE_RESTED end
+    character.level = 30
+    ns.ResetGoldSession()
+    ns.MiniBarTick()
+    local line = bar.xpLine
+    check("mini bar: the game's own XP bar is made invisible while the line shows",
+        StatusTrackingBarManager:GetAlpha() == 0 and ns.IsGameXPBarHidden())
+    check("mini bar: a thin XP line under the bar, a quarter full, and the rested XP after it",
+        line:IsShown() and select(3, line:GetPoint(1)) == "BOTTOMLEFT" and math.abs(line.fill:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01
+        and math.abs(line.rested:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01)
+    FAKE_XP = 3500
+    ns.NoteMiniBarXP()
+    FAKE_XP, FAKE_XP_MAX = 500, 5000 -- a level-up: 500 left of the old level, 500 into the new
+    ns.NoteMiniBarXP()
+    CLOCK_SHIFT = CLOCK_SHIFT + 1800
+    local gained, secs, rate, toLevel = ns.XPPerHour()
+    check("mini bar: XP this session counts over a level-up, and gives XP per hour and the time to the next level",
+        gained == 3500 and secs == 1800 and rate == 7000 and math.abs(toLevel - 4500 / 7000 * 3600) < 0.01, tostring(gained) .. " " .. tostring(rate))
+    local text = tip(line)
+    check("mini bar: ...as its tooltip says", text:find(N.MB_XP_RATE .. " = 7.0k", 1, true) ~= nil and text:find(N.MB_XP_TO_LEVEL .. " = 39 min", 1, true) ~= nil, text)
+    menu.wide:SetChecked(true)
+    press(menu.wide)
+    check("mini bar: the wide bar says it in text too", bar.xp:IsShown() and bar.xp.label.text == N.MB_XP_WIDE:format("7.0k", "39 min"), bar.xp.label.text)
+    menu.wide:SetChecked(false)
+    press(menu.wide)
+    menu.xpAbove:SetChecked(true)
+    press(menu.xpAbove)
+    check("mini bar: the XP line can go over the bar", select(3, line:GetPoint(1)) == "TOPLEFT" and DragonworldDB.miniBar.xpAbove == true)
+    menu.xpAbove:SetChecked(false)
+    press(menu.xpAbove)
+    local xpCheck = menu.checks[6]
+    xpCheck:SetChecked(false)
+    xpCheck.scripts.OnClick(xpCheck)
+    check("mini bar: the XP line turned off gives the game's XP bar back", not line:IsShown() and StatusTrackingBarManager:GetAlpha() == 1)
+    xpCheck:SetChecked(true)
+    xpCheck.scripts.OnClick(xpCheck)
+    check("mini bar: ...and on again hides it again", line:IsShown() and StatusTrackingBarManager:GetAlpha() == 0)
+    press(bar.close)
+    check("mini bar: closing the bar gives it back", StatusTrackingBarManager:GetAlpha() == 1)
+    dw("bar")
+    check("mini bar: ...and the bar back hides it again", StatusTrackingBarManager:GetAlpha() == 0)
+    press(bar.gear)
+    character.level = 60
+    ns.MiniBarTick()
+    check("mini bar: at level 60 the XP line is gone, and the game's XP bar is back", not line:IsShown() and StatusTrackingBarManager:GetAlpha() == 1)
+    StatusTrackingBarManager = nil
+    UnitXP, UnitXPMax, GetXPExhaustion, character.level = nil, nil, nil, nil
+
+    -- Moved, and back to the top.
+    bar.scripts.OnDragStart(bar)
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 50, 60)
+    bar.scripts.OnDragStop(bar)
+    check("mini bar: where it is dragged to is remembered", same(DragonworldDB.miniBar.place, { point = "BOTTOMLEFT", relativePoint = "BOTTOMLEFT", x = 50, y = 60 }))
+    press(menu.reset)
+    check("mini bar: the list's button puts it back at the top", DragonworldDB.miniBar.place == nil and MBAtTop(bar))
+
+    -- The logo, the cross and /dw bar.
+    press(bar.logo)
+    check("mini bar: the logo opens the main window, and the bar stays", win:IsShown() and bar:IsShown())
+    win:Hide()
+    press(bar.close)
+    check("mini bar: the cross closes it, and that is remembered", not bar:IsShown() and DragonworldDB.miniBar.shown == nil)
+    dw("bar")
+    check("mini bar: /dw bar brings it back", bar:IsShown() and DragonworldDB.miniBar.shown == true)
+    dw("bar")
+    check("mini bar: ...and takes it away", not bar:IsShown())
+
+    -- Put things back.
+    DragonworldDB.modules.events.events = keptEvents
+    fakeMoney, CLOCK_SHIFT = keptMoney, keptShift
+    DragonworldDB.miniBar = nil
+    TAC.windowsDone()
+end)()
+
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))
 if failures > 0 then error("TESTS FAILED") end

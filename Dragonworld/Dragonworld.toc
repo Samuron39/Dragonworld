@@ -43,4 +43,5 @@ Modules\Home.lua
 MemberCard.lua
 RecipeWindow.lua
 CraftSearch.lua
+MiniBar.lua
 Modules\Kunngjoringer.lua

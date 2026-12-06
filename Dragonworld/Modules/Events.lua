@@ -3560,6 +3560,21 @@ function DW.MyEventAnswers()
     return list
 end
 
+-- The next event shown for the character you play, for the mini bar
+-- (MiniBar.lua): the first one still to start, or one that started less
+-- than an hour ago. { id, title, when, status } (status is your answer, or
+-- nil), or nil when there is none.
+function DW.NextGuildEvent()
+    local now = time()
+    for _, event in ipairs(VisibleEvents()) do
+        if event.when > now - HOUR then
+            local signup = MySignupFor(event)
+            return { id = event.id, title = event.title, when = event.when, status = signup and signup.status or nil }
+        end
+    end
+    return nil
+end
+
 local SAMPLE_WORDS = { test = true, eksempel = true, voorbeeld = true, example = true }
 
 -- Module -------------------------------------------------------------------------
