@@ -11,7 +11,9 @@
 --   * the Raid wheel and the RP wheel (Modules\TacticsWheel.lua)
 --   * a thin XP line under the bar (or over it), with the rested XP in blue;
 --     its tooltip has XP this session, XP per hour and the time to the next
---     level. Not at the highest level.
+--     level. Not at the highest level. While it shows, the game's own XP bar
+--     (StatusTrackingBarManager) is made invisible, and it comes back when the
+--     line goes: turned off, the bar closed, or the highest level reached.
 --   Only on the wide bar (each can be turned off too):
 --   * your status (Questing / Open for dungeons / Busy), as in the main window
 --   * the pinned announcement, or the newest one (Modules\Kunngjoringer.lua)
@@ -214,6 +216,41 @@ function DW.ReadXP()
     end
     local rested = type(GetXPExhaustion) == "function" and Plain(GetXPExhaustion()) or 0
     return xp, max, rested or 0, level
+end
+
+-- The game's own XP bar ----------------------------------------------------------------
+
+-- Made invisible with SetAlpha(0), as players do by hand with /run: it is
+-- allowed also during a fight, and the game's bar keeps working underneath.
+-- Its own alpha is kept, to give back.
+local gameBarAlpha -- the alpha the game's bar had, while it is hidden by us
+
+local function GameXPBar()
+    local frame = _G.StatusTrackingBarManager
+    if type(frame) == "table" and type(frame.SetAlpha) == "function" then
+        return frame
+    end
+    return nil
+end
+
+function DW.HideGameXPBar(hide)
+    local frame = GameXPBar()
+    if not frame then
+        return false
+    end
+    if hide and not gameBarAlpha then
+        local ok, alpha = pcall(frame.GetAlpha, frame)
+        gameBarAlpha = ok and type(alpha) == "number" and alpha > 0 and alpha or 1
+        pcall(frame.SetAlpha, frame, 0)
+    elseif not hide and gameBarAlpha then
+        pcall(frame.SetAlpha, frame, gameBarAlpha)
+        gameBarAlpha = nil
+    end
+    return true
+end
+
+function DW.IsGameXPBarHidden()
+    return gameBarAlpha ~= nil
 end
 
 -- "12 345" as "12.3k", for the short texts.
@@ -1063,6 +1100,7 @@ Layout = function()
     local line = bar.xpLine
     local xp, max, rested = DW.ReadXP()
     line:SetShown(PartOn("xp") and xp ~= nil)
+    DW.HideGameXPBar(line:IsShown())
     if xp then
         line:ClearAllPoints()
         local saved = Saved()
@@ -1246,6 +1284,9 @@ function DW.ShowMiniBar(on)
             menu:Hide()
         end
     end
+    if not on then
+        DW.HideGameXPBar(false)
+    end
     return on and true or false
 end
 
@@ -1298,6 +1339,7 @@ DW.OnAccessChanged(function(access)
         end
     elseif not access and bar then
         bar:Hide()
+        DW.HideGameXPBar(false)
     end
 end)
 DW.OnMembershipChanged(function()

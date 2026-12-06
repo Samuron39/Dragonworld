@@ -27429,6 +27429,8 @@ end
 
     -- The XP line.
     check("mini bar: no XP line where the game tells no XP (or at the highest level)", not bar.xpLine:IsShown())
+    StatusTrackingBarManager = CreateFrame("Frame", "StatusTrackingBarManager", UIParent)
+    StatusTrackingBarManager:SetAlpha(1)
     FAKE_XP, FAKE_XP_MAX, FAKE_RESTED = 1000, 4000, 1000
     UnitXP = function() return FAKE_XP end
     UnitXPMax = function() return FAKE_XP_MAX end
@@ -27437,6 +27439,8 @@ end
     ns.ResetGoldSession()
     ns.MiniBarTick()
     local line = bar.xpLine
+    check("mini bar: the game's own XP bar is made invisible while the line shows",
+        StatusTrackingBarManager:GetAlpha() == 0 and ns.IsGameXPBarHidden())
     check("mini bar: a thin XP line under the bar, a quarter full, and the rested XP after it",
         line:IsShown() and select(3, line:GetPoint(1)) == "BOTTOMLEFT" and math.abs(line.fill:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01
         and math.abs(line.rested:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01)
@@ -27460,9 +27464,22 @@ end
     check("mini bar: the XP line can go over the bar", select(3, line:GetPoint(1)) == "TOPLEFT" and DragonworldDB.miniBar.xpAbove == true)
     menu.xpAbove:SetChecked(false)
     press(menu.xpAbove)
+    local xpCheck = menu.checks[6]
+    xpCheck:SetChecked(false)
+    xpCheck.scripts.OnClick(xpCheck)
+    check("mini bar: the XP line turned off gives the game's XP bar back", not line:IsShown() and StatusTrackingBarManager:GetAlpha() == 1)
+    xpCheck:SetChecked(true)
+    xpCheck.scripts.OnClick(xpCheck)
+    check("mini bar: ...and on again hides it again", line:IsShown() and StatusTrackingBarManager:GetAlpha() == 0)
+    press(bar.close)
+    check("mini bar: closing the bar gives it back", StatusTrackingBarManager:GetAlpha() == 1)
+    dw("bar")
+    check("mini bar: ...and the bar back hides it again", StatusTrackingBarManager:GetAlpha() == 0)
+    press(bar.gear)
     character.level = 60
     ns.MiniBarTick()
-    check("mini bar: at level 60 the XP line is gone", not line:IsShown())
+    check("mini bar: at level 60 the XP line is gone, and the game's XP bar is back", not line:IsShown() and StatusTrackingBarManager:GetAlpha() == 1)
+    StatusTrackingBarManager = nil
     UnitXP, UnitXPMax, GetXPExhaustion, character.level = nil, nil, nil, nil
 
     -- Moved, and back to the top.
