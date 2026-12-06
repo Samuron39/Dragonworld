@@ -576,6 +576,47 @@ local function GroupChannel()
     return GameSays(IsInRaid) == true and "RAID" or "PARTY"
 end
 
+-- The invitation in the party or raid ---------------------------------------------
+--
+-- The same invitation as in guild chat (DW.PostAddonInvite), for the group you
+-- are in, whose players may be from anywhere: so without the guild's name.
+-- It rests on its own, so a post in the guild does not hold back the group.
+
+local groupInvitedAt
+
+-- "PARTY", "RAID" or "INSTANCE_CHAT" for the group you are in, or nil.
+function DW.AddonGroupChannel()
+    if GameSays(IsInGroup) ~= true then
+        return nil
+    end
+    return GroupChannel()
+end
+
+function DW.GroupInviteWait()
+    if not groupInvitedAt then
+        return 0
+    end
+    return math.max(0, math.ceil(groupInvitedAt + 15 * 60 - GetTime()))
+end
+
+function DW.AddonGroupInviteText()
+    return L.INV_CHAT_GROUP:format(DW.CURSEFORGE_URL)
+end
+
+-- Posts the invitation in the group's chat. True when it went out.
+function DW.PostAddonInviteToGroup()
+    local channel = DW.AddonGroupChannel()
+    if not channel or DW.GroupInviteWait() > 0 then
+        return false
+    end
+    if not DW.SendChat(DW.AddonGroupInviteText(), channel) then
+        DW.Print(L.GC_BLOCKED)
+        return false
+    end
+    groupInvitedAt = GetTime()
+    return true
+end
+
 -- Sends one addon message and gives the game's answer (the last value it returns).
 local function Attempt(prefix, message, channel)
     return (select(-1, C_ChatInfo.SendAddonMessage(prefix, message, channel)))

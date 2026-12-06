@@ -1797,6 +1797,21 @@ local function RefreshUsage()
             RefreshUsage()
         end)
     end
+    -- The same invitation for the party or raid, only while you are in one.
+    local channel = DW.AddonGroupChannel()
+    local groupWait = DW.GroupInviteWait()
+    panel.groupInvite:SetShown(channel ~= nil)
+    panel.groupInvite.label:SetText(groupWait > 0 and L.INV_SENT
+        or (channel == "RAID" and L.INV_GROUP_RAID or L.INV_GROUP_PARTY))
+    panel.groupInvite:SetActive(groupWait == 0)
+    panel.usage:SetPoint("RIGHT", channel and panel.groupInvite or panel.invite, "LEFT", -10, 0)
+    if groupWait > 0 and C_Timer and C_Timer.After and not panel.groupTimer then
+        panel.groupTimer = true
+        C_Timer.After(groupWait + 1, function()
+            panel.groupTimer = nil
+            RefreshUsage()
+        end)
+    end
 end
 
 RefreshPanel = function()
@@ -2061,6 +2076,23 @@ local function CreatePanel(parent)
         GameTooltip:Hide()
     end)
 
+    f.groupInvite = DW.CreateButton(f, 120, 22, "gold")
+    f.groupInvite:SetPoint("RIGHT", f.invite, "LEFT", -6, 0)
+    f.groupInvite:Hide()
+    f.groupInvite:SetScript("OnClick", function()
+        DW.PostAddonInviteToGroup()
+        RefreshUsage()
+    end)
+    f.groupInvite:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L.INV_GROUP_TIP, 1, 1, 1, true)
+        GameTooltip:AddLine(DW.AddonGroupInviteText(), 0.60, 0.80, 1.00, true)
+        GameTooltip:Show()
+    end)
+    f.groupInvite:HookScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     f.usage = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.usage:SetPoint("LEFT", f, "BOTTOMLEFT", 14, 43)
     f.usage:SetPoint("RIGHT", f.invite, "LEFT", -10, 0)
@@ -2156,6 +2188,11 @@ frame:SetScript("OnEvent", function(self, event)
     end
     if event == "GUILD_ROSTER_UPDATE" then
         QueueRefresh()
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        -- Joined or left a group: the party/raid invitation button follows.
+        if panel and panel:IsVisible() then
+            RefreshUsage()
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         PlanHello()
     else
@@ -2172,6 +2209,7 @@ end)
 for _, event in ipairs({
     "PLAYER_ENTERING_WORLD",
     "GUILD_ROSTER_UPDATE",
+    "GROUP_ROSTER_UPDATE",
     "SKILL_LINES_CHANGED",
     "CHAT_MSG_SKILL",
     "TRADE_SKILL_SHOW",
