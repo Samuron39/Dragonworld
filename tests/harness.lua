@@ -27836,5 +27836,51 @@ end)()
     f:Hide()
 end)()
 
+-- Who uses the addon, and the invitation to it (Comm.lua, Roster, Who can craft it?).
+;(function()
+    DragonworldDB.addonUsers = nil
+    check("usage: with nobody heard from, only you count, of the active members", select(1, ns.AddonUsage()) == 1 and select(2, ns.AddonUsage()) == 4,
+        tostring(ns.AddonUsage()))
+    fire("CHAT_MSG_ADDON", "DragonworldSt", "?", "GUILD", "Borin-Stormrage")
+    fire("CHAT_MSG_ADDON", "DragonworldSt", "?", "GUILD", "Dagny-Stormrage")
+    local users, active = ns.AddonUsage()
+    check("usage: a member heard over guild messages counts; one inactive for a year does not add to the active", users == 2 and active == 4,
+        tostring(users) .. "/" .. tostring(active))
+    check("usage: the list is kept in the place's data", DragonworldDB.addonUsers[ns.IdentityKey("Borin-Stormrage")] ~= nil)
+    local savedNow = SERVER_NOW
+    SERVER_NOW = SERVER_NOW + 61 * 86400
+    check("usage: a member not heard from in 60 days no longer counts", (ns.AddonUsage()) == 1)
+    SERVER_NOW = savedNow
+
+    ns.OpenModule("roster")
+    check("usage: Roster says how many of the active members use it", roPanel.usage.text == ns.L.INV_USAGE:format(2, 4)
+        and roPanel.invite.label.text == ns.L.INV_BUTTON and roPanel.invite:IsEnabled(), roPanel.usage.text)
+    for _, member in ipairs({ "Altine-Stormrage", "Eira-Stormrage" }) do
+        fire("CHAT_MSG_ADDON", "DragonworldSt", "?", "GUILD", member)
+    end
+    ns.OpenModule("home")
+    ns.OpenModule("roster")
+    check("usage: ...and cheers when every active member has it", roPanel.usage.text == ns.L.INV_ALL_USE, roPanel.usage.text)
+
+    guildChat = {}
+    roPanel.invite.scripts.OnClick(roPanel.invite)
+    local line = guildChat[1]
+    check("invite: the button posts one short line in guild chat, with the CurseForge link", #guildChat == 1 and line.chatType == "GUILD"
+        and line.text:find(ns.CURSEFORGE_URL, 1, true) ~= nil and line.text:find(ns.DisplayName(), 1, true) ~= nil, line and line.text)
+    check("invite: ...and then rests, so it cannot spam the chat", not roPanel.invite:IsEnabled() and roPanel.invite.label.text == ns.L.INV_SENT
+        and ns.PostAddonInvite() == false and #guildChat == 1)
+    clock = clock + 15 * 60 + 1
+    ns.OpenModule("home")
+    ns.OpenModule("roster")
+    check("invite: after a quarter of an hour it can be used again", roPanel.invite:IsEnabled() and roPanel.invite.label.text == ns.L.INV_BUTTON)
+    for _, language in ipairs(ns.LANGUAGES) do
+        local text = ns.strings[language.code].INV_CHAT:format("Some Guild", ns.CURSEFORGE_URL)
+        check("invite: the line fits in one chat message in " .. language.code, #text <= 255, #text)
+    end
+    guildChat = {}
+    DragonworldDB.addonUsers = nil
+    ns.OpenModule("home")
+end)()
+
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))
 if failures > 0 then error("TESTS FAILED") end

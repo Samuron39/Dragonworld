@@ -49,6 +49,11 @@ DW.TITLE = ADDON_TITLE
 -- the Dragonworks Discord. The game cannot open it, so it is shown in a field
 -- the address can be copied from (the Suggestions tab).
 DW.DISCORD_URL = "https://discord.gg/dt5xn7tGN9"
+
+-- The addon's page on CurseForge, for the invitation members can post in
+-- guild chat (Roster). It is CurseForge itself, so the CurseForge copy may
+-- name it too.
+DW.CURSEFORGE_URL = "https://www.curseforge.com/wow/addons/dragonworks-guild-community"
 local chatName = ADDON_TITLE
 
 function DW.Print(message)
@@ -436,7 +441,7 @@ end)
 -- DW.IsMember() (guild modules) or DW.HasAccess() (personal modules) first.
 -- Commands use DW.Guard() or DW.GuardPersonal(), which also explain to the
 -- player why nothing happens.
-local PLACE_KEYS = { "profiles", "alts", "memberCharacters", "officerRanks", "syncedUntil", "fullSyncAt" }
+local PLACE_KEYS = { "profiles", "alts", "memberCharacters", "officerRanks", "syncedUntil", "fullSyncAt", "addonUsers" }
 local FIRST_GUILD = "Dragonworld"
 
 local COMMUNITY = "community"
