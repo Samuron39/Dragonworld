@@ -1832,7 +1832,7 @@ do
         and intro.tips[6].text == "- " .. ns.strings.nl.INTRO_TIP_RP
         and intro.tips[2].text == "- " .. ns.strings.nl.INTRO_TIP_PROFESSIONS and intro.tips[3].text == "- " .. ns.strings.nl.INTRO_TIP_GUILDBANK)
     check("the intro lists every tab in tab order, with its icon, name and what it does",
-        #intro.rows == 21 and intro.rows[1].icon.texture == ns.modules.home.icon
+        #intro.rows == 22 and intro.rows[1].icon.texture == ns.modules.home.icon
         and intro.rows[1].text.text == "|cffffd100" .. ns.ModuleTitle(ns.modules.home) .. "|r  " .. ns.ModuleNotes(ns.modules.home)
         and intro.rows[2].text.text:find(ns.ModuleTitle(ns.modules.roster), 1, true) ~= nil
         and intro.rows[3].text.text:find(ns.strings.nl.GC_TITLE, 1, true) ~= nil, intro.rows[1] and intro.rows[1].text.text)
@@ -1931,12 +1931,13 @@ local rsChip, etterChip, kaputtChip = chipByID.ryddesekk, chipByID.etter, chipBy
 local matChip, kbChip, evChip, roChip = chipByID.materialer, chipByID.keybinds, chipByID.events, chipByID.roster
 check("the module asked for (/kast) is the one that opens", rsPanel ~= nil and rsPanel:IsVisible() and rsChip.selected and isGold(rsChip.label.color) and rsChip.bar:IsShown())
 check("one chip per module that has content, top to bottom in order",
-    #chipOrder == 21 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
+    #chipOrder == 22 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
     and chipOrder[5] == roChip and chipOrder[6] == chipByID.guildchat and chipOrder[7] == chipByID.guildbank and chipOrder[8] == chipByID.bank
-    and chipOrder[9] == chipByID.forslag and chipOrder[10] == chipByID.dungeons and chipOrder[11] == chipByID.quest and chipOrder[12] == chipByID.tactics
-    and chipOrder[13] == chipByID.raidwheel and chipOrder[14] == chipByID.rpwheel and chipOrder[15] == chipByID.rp and chipOrder[16] == chipByID.rpvoices
-    and chipOrder[17] == chipByID.professions and chipOrder[18] == chipByID.achievements and chipOrder[19] == chipByID.home
-    and chipOrder[20] == etterChip and chipOrder[21] == kaputtChip and chipByID.boom == nil, #chipOrder)
+    and chipOrder[9] == chipByID.forslag and chipOrder[10] == chipByID.dungeons and chipOrder[11] == chipByID.quest and chipOrder[12] == chipByID.pvp
+    and chipOrder[13] == chipByID.tactics
+    and chipOrder[14] == chipByID.raidwheel and chipOrder[15] == chipByID.rpwheel and chipOrder[16] == chipByID.rp and chipOrder[17] == chipByID.rpvoices
+    and chipOrder[18] == chipByID.professions and chipOrder[19] == chipByID.achievements and chipOrder[20] == chipByID.home
+    and chipOrder[21] == etterChip and chipOrder[22] == kaputtChip and chipByID.boom == nil, #chipOrder)
 do
     local ok = true
     -- The default order (the guild leader's choice), test modules last.
@@ -1945,20 +1946,20 @@ do
     -- shows only while one of them is open.
     -- In three groups (the guild, playing together, your own things), with a
     -- thin line before Dungeons and before Bank.
-    local position = { home = 1, roster = 2, guildchat = 3, events = 4, forslag = 5, dungeons = 6, quest = 7, rp = 8, bank = 9, professions = 10,
-                       achievements = 11, ryddesekk = 12, keybinds = 13, etter = 14, kaputt = 15 }
+    local position = { home = 1, roster = 2, guildchat = 3, events = 4, forslag = 5, dungeons = 6, quest = 7, pvp = 8, rp = 9, bank = 10,
+                       professions = 11, achievements = 12, ryddesekk = 13, keybinds = 14, etter = 15, kaputt = 16 }
     local hidden = { materialer = true, guildbank = true, raidwheel = true, tactics = true, rpwheel = true, rpvoices = true }
     for _, chip in ipairs(chipOrder) do
         local index = position[chip.id] or 99
         local point, relTo, _, x, y = chip:GetPoint(1)
-        -- Fifteen tabs (thirteen modules and two test ones) and two lines (11 each)
+        -- Sixteen tabs (fourteen modules and two test ones) and two lines (11 each)
         -- do not fit 32 apart above Settings and its line (434 - 30 - 11 - 22 = 371 high),
-        -- so they move to floor(371 / 15) = 24 apart and get 23 tall.
-        local lines = index >= 9 and 2 or index >= 6 and 1 or 0
+        -- so they move to floor(371 / 16) = 23 apart and get 22 tall.
+        local lines = index >= 10 and 2 or index >= 6 and 1 or 0
         if hidden[chip.id] then
             if chip:IsShown() then ok = false end
-        elseif not (point == "TOPLEFT" and x == 0 and y == -((index - 1) * 24 + lines * 11) and chip:GetWidth() == 190 and chip:GetHeight() == 23
-            and (index - 1) * 24 + lines * 11 + 23 <= 434 - 41) then ok = false end
+        elseif not (point == "TOPLEFT" and x == 0 and y == -((index - 1) * 23 + lines * 11) and chip:GetWidth() == 190 and chip:GetHeight() == 22
+            and (index - 1) * 23 + lines * 11 + 22 <= 434 - 41) then ok = false end
     end
     local sPoint, _, _, sx, sy = win.settingsChip:GetPoint(1)
     check("chips are stacked down the left side, Settings at the bottom", ok and sPoint == "BOTTOMLEFT" and sx == 0 and sy == 0)
@@ -6142,16 +6143,16 @@ end)()
     end
     -- (The tabs with a box and arrows. Guild Bank and Materials lie under Bank and
     -- Professions: each has a line right below that tab's, without them.)
-    local DEFAULT_ORDER = "home,roster,guildchat,events,forslag,dungeons,quest,rp,bank,professions,achievements,ryddesekk,keybinds,etter,kaputt"
+    local DEFAULT_ORDER = "home,roster,guildchat,events,forslag,dungeons,quest,pvp,rp,bank,professions,achievements,ryddesekk,keybinds,etter,kaputt"
     check("Settings lists the tabs in the default order (the guild leader's), in the chosen language",
         settings.orderLabel.text == ns.strings.nb.TAB_ORDER and settings.orderLabel.text:find("pilene", 1, true) ~= nil and orderNames() == DEFAULT_ORDER
         and settings.orderRows[1].name.text == ns.ModuleTitle(ns.modules.home) and settings.orderRows[1].icon.texture == ns.modules.home.icon, orderNames())
     check("the top tab cannot move up, and the bottom one cannot move down",
         not settings.orderRows[1].up:IsEnabled() and settings.orderRows[1].down:IsEnabled()
-        and settings.orderRows[21].up:IsEnabled() and not settings.orderRows[21].down:IsEnabled() and settings.orderRows[22] == nil)
+        and settings.orderRows[22].up:IsEnabled() and not settings.orderRows[22].down:IsEnabled() and settings.orderRows[23] == nil)
     do
         local wheelRow = settings.orderRows[8]
-        local bank, under, prof, mat = settings.orderRows[13], settings.orderRows[14], settings.orderRows[15], settings.orderRows[16]
+        local bank, under, prof, mat = settings.orderRows[14], settings.orderRows[15], settings.orderRows[16], settings.orderRows[17]
         check("the list is laid out as the menu: a tab that lies under another one stands right below it, a step in, without box and arrows",
             bank.id == "bank" and under.id == "guildbank" and under.child == true and under.name.text == ns.ModuleTitle(ns.modules.guildbank)
             and under.icon.texture == ns.modules.guildbank.icon and (select(4, under.icon:GetPoint(1))) == 16 and (select(4, bank.icon:GetPoint(1))) == 0
@@ -6159,8 +6160,9 @@ end)()
             and bank.folder:IsShown() and bank.up:IsShown() and bank.down:IsShown()
             and prof.id == "professions" and mat.id == "materialer" and mat.child == true and not mat.up:IsShown()
             and settings.orderRows[7].id == "tactics" and settings.orderRows[7].child == true and wheelRow.id == "raidwheel" and wheelRow.child == true and not wheelRow.up:IsShown()
-            and settings.orderRows[10].id == "rp" and settings.orderRows[10].up:IsShown() and settings.orderRows[11].id == "rpwheel" and settings.orderRows[11].child == true
-            and settings.orderRows[12].id == "rpvoices" and settings.orderRows[12].child == true,
+            and settings.orderRows[10].id == "pvp" and settings.orderRows[10].up:IsShown()
+            and settings.orderRows[11].id == "rp" and settings.orderRows[11].up:IsShown() and settings.orderRows[12].id == "rpwheel" and settings.orderRows[12].child == true
+            and settings.orderRows[13].id == "rpvoices" and settings.orderRows[13].child == true,
             tostring(under.id) .. " " .. tostring(mat.id))
     end
     check("the arrows use the game's own arrow pictures", settings.orderRows[1].up.normalTexture == "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up"
@@ -6168,13 +6170,13 @@ end)()
 
     rowFor("roster").down.scripts.OnClick(rowFor("roster").down)
     check("moving Members down swaps it with Guild chat in the sidebar at once",
-        chipY("home") == 0 and chipY("guildchat") == -24 and chipY("roster") == -48 and chipY("events") == -72 and orderNames():find("^home,guildchat,roster,events,") ~= nil, orderNames())
+        chipY("home") == 0 and chipY("guildchat") == -23 and chipY("roster") == -46 and chipY("events") == -69 and orderNames():find("^home,guildchat,roster,events,") ~= nil, orderNames())
     check("...and the order is saved, the Raid wheel right after Tactics, Guild Bank right after Bank and Materials right after Professions",
-        DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 21
-        and DragonworldDB.tabOrder[7] == "tactics" and DragonworldDB.tabOrder[8] == "raidwheel"
-        and DragonworldDB.tabOrder[10] == "rp" and DragonworldDB.tabOrder[11] == "rpwheel" and DragonworldDB.tabOrder[12] == "rpvoices"
-        and DragonworldDB.tabOrder[13] == "bank" and DragonworldDB.tabOrder[14] == "guildbank"
-        and DragonworldDB.tabOrder[15] == "professions" and DragonworldDB.tabOrder[16] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
+        DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 22
+        and DragonworldDB.tabOrder[7] == "tactics" and DragonworldDB.tabOrder[8] == "raidwheel" and DragonworldDB.tabOrder[10] == "pvp"
+        and DragonworldDB.tabOrder[11] == "rp" and DragonworldDB.tabOrder[12] == "rpwheel" and DragonworldDB.tabOrder[13] == "rpvoices"
+        and DragonworldDB.tabOrder[14] == "bank" and DragonworldDB.tabOrder[15] == "guildbank"
+        and DragonworldDB.tabOrder[16] == "professions" and DragonworldDB.tabOrder[17] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
     -- Forslag is 5th of 15 now: click its up arrow for as long as it can move.
     local row = rowFor("forslag")
     while row.up:IsEnabled() do
@@ -6187,12 +6189,12 @@ end)()
     DragonworldDB.tabOrder = { "guildbank", "nothing-here", 42, "guildbank", "forslag" }
     ns.MoveModule("forslag", 1)
     check("a saved order with unknown or repeated names still works; tabs missing from it get their default place, others come last",
-        orderNames() == "home,roster,guildchat,events,bank,professions,achievements,ryddesekk,keybinds,dungeons,forslag,quest,rp,etter,kaputt"
-        and chipY("home") == 0 and chipY("roster") == -24 and chipY("kaputt") == -(14 * 24 + 2 * 11), orderNames())
+        orderNames() == "home,roster,guildchat,events,bank,professions,achievements,ryddesekk,keybinds,dungeons,forslag,quest,pvp,rp,etter,kaputt"
+        and chipY("home") == 0 and chipY("roster") == -23 and chipY("kaputt") == -(15 * 23 + 2 * 11), orderNames())
     DragonworldDB.tabOrder = { "guildbank", "home", "roster", "guildchat", "dungeons", "quest", "events" }
     ns.MoveModule("etter", 1)
     check("an order saved before Bank existed: Bank takes the place the player had given Guild Bank, which now lies under it",
-        orderNames():find("^bank,professions,achievements,ryddesekk,keybinds,home,roster,guildchat,dungeons,quest,rp,events,") ~= nil
+        orderNames():find("^bank,professions,achievements,ryddesekk,keybinds,home,roster,guildchat,dungeons,quest,pvp,rp,events,") ~= nil
         and table.concat(DragonworldDB.tabOrder, ","):find("^bank,guildbank,professions,materialer,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "forslag", "roster", "dungeons", "guildbank", "events", "professions", "materialer", "ryddesekk", "keybinds" }
     ns.MoveModule("etter", 1)
@@ -6210,7 +6212,7 @@ end)()
         orderNames():find(",bank,achievements,professions,ryddesekk,", 1, true) ~= nil
         and table.concat(DragonworldDB.tabOrder, ","):find(",guildbank,achievements,professions,materialer,ryddesekk,", 1, true) ~= nil, table.concat(DragonworldDB.tabOrder, ","))
     ns.MoveModule("achievements", 1)
-    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -24, orderNames())
+    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -23, orderNames())
 
     -- Forslag ---------------------------------------------------------------------
     local SUG_PREFIX = "DragonworldSug"
@@ -10705,7 +10707,7 @@ end)()
     ns.OpenModule("roster")
     local fullPills, fullChips, fullStrip = shownOf(win.statusPills), shownOf(chipByID), win.pinned:IsShown()
     check("(the full window: 840 x 540 with the header, the status buttons and the tabs, and not compact)",
-        win:GetWidth() == 840 and win:GetHeight() == 540 and fullPills == 3 and fullChips == 15 and win.logo:IsShown() and win.settingsChip:IsShown()
+        win:GetWidth() == 840 and win:GetHeight() == 540 and fullPills == 3 and fullChips == 16 and win.logo:IsShown() and win.settingsChip:IsShown()
         and not ns.IsCompact() and ns.CompactView() == nil and ns.ExpandWindow() == false
         and type(saved) == "table" and type(saved.point) == "string", fullChips)
 
@@ -11140,7 +11142,7 @@ end)()
         not state("lvl60_5").done and state("lvl60_5").value == 2 and state("lvl60_5").goal == 5, state("lvl60_5").value)
     check("Altine's Alchemy at 300 (shared in the roster) makes the guild's first master crafter, and counts towards the six crafts",
         state("prof_1").done ~= nil and state("prof_1").value == 1 and state("prof_craft").value == 1 and state("prof_craft").goal == 6
-        and state("size_25").value == #ROSTER and #ns.GuildAchievements() == 29) -- 15, and fourteen about roleplay
+        and state("size_25").value == #ROSTER and #ns.GuildAchievements() == 67) -- 15, fourteen about roleplay and 38 about PvP
 
     -- A guildmate reaches level 60.
     local t = SERVER_NOW
@@ -11438,7 +11440,7 @@ end)()
 
     clearChat()
     ns.PrintDebug()
-    check("/dw debug tells about milestones, sound and banner", has("[prestasjoner]") and has("guild-prestasjoner: 3 av 29") and has("utfordringer: 3 i 2 kategorier | fullført av deg: 1, 1 poeng") and has("kit 12891"), chatText())
+    check("/dw debug tells about milestones, sound and banner", has("[prestasjoner]") and has("guild-prestasjoner: 3 av 29 | pvp: 0 av 38") and has("utfordringer: 3 i 2 kategorier | fullført av deg: 1, 1 poeng") and has("kit 12891"), chatText())
     clearChat()
 
     -- A milestone seen in the roster, told between the addons. Borin's addon
@@ -12764,14 +12766,14 @@ end)()
             if y - row:GetHeight() < -434 then fits = false end
         end
     end
-    check("every tab-order row ends above the bottom of the body", fits and shownRows == 21, shownRows)
+    check("every tab-order row ends above the bottom of the body", fits and shownRows == 22, shownRows)
     click(settings.introButton)
     local intro = win.intro
-    local last = intro.rows[21]
+    local last = intro.rows[22]
     local _, _, _, _, lastY = last.icon:GetPoint(1)
     local lastBottom = lastY - math.max(last.icon:GetHeight(), last.text:GetHeight())
     local nextTop = -434 + 16 + intro.next:GetHeight()
-    check("intro: with 21 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[22] == nil and lastBottom > nextTop,
+    check("intro: with 22 tabs the last row ends above the Next button", intro:IsVisible() and intro.rows[23] == nil and lastBottom > nextTop,
         lastBottom .. " / " .. nextTop .. " (row height " .. tostring(intro.introRow) .. ")")
     last.hover.scripts.OnEnter(last.hover)
     check("...and a shortened row shows the whole text when hovered",
@@ -14962,7 +14964,7 @@ end)()
     local craftAt
     for i, file in ipairs(ADDON_FILES) do if file.name == "CraftSearch.lua" then craftAt = i end end
     check("craft: a module without a tab or a sidebar chip, loaded right after the recipe window, and /dw help lists /dw craft",
-        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 21
+        ns.modules.craft ~= nil and ns.modules.craft.CreatePanel == nil and not anyCraft and craftChips == 22
         and craftAt ~= nil and ADDON_FILES[craftAt - 1].name == "RecipeWindow.lua" and has("/dw craft - " .. E.CS_TITLE .. ": " .. E.CS_NOTES), chatText())
     clearChat()
 
@@ -15423,10 +15425,10 @@ end)()
         return table.concat(names, ",")
     end
     DragonworldDB.tabOrder = nil
-    check("quest: with no saved order it comes after Dungeons (Tactics lies under it)", orderNames():find("^home,roster,guildchat,events,forslag,dungeons,quest,rp,bank,") ~= nil, orderNames())
+    check("quest: with no saved order it comes after Dungeons (Tactics lies under it)", orderNames():find("^home,roster,guildchat,events,forslag,dungeons,quest,pvp,rp,bank,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "roster", "guildchat", "dungeons", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag" }
     check("quest: an order saved before it and Tactics existed gets it right after Dungeons",
-        orderNames():find("^home,roster,guildchat,dungeons,quest,rp,bank,") ~= nil, orderNames())
+        orderNames():find("^home,roster,guildchat,dungeons,quest,pvp,rp,bank,") ~= nil, orderNames())
     DragonworldDB.tabOrder = savedOrder
     -- 16. The Settings page with 5 alert kinds and 16 tabs.
     check("quest: Settings has five blink kinds, the last one for quests, all above the action bar part",
@@ -18830,14 +18832,14 @@ end
     dw("tactics")
     local tab = DragonworldTacticsScroll and DragonworldTacticsScroll.parent
     local d = tab.detail
-    -- (With Tactics and the Raid wheel under Dungeons, seventeen chips and two lines between the
-    -- groups stand floor((434 - 30 - 11 - 2 * 11) / 17) = 21 apart.)
+    -- (With Tactics and the Raid wheel under Dungeons, eighteen chips and two lines between the
+    -- groups stand floor((434 - 30 - 11 - 2 * 11) / 18) = 20 apart.)
     check("tactics tab: /dw tactics opens the tab on a member, its chip lit, under Dungeons in the list of tabs, the Raid wheel's chip right under it, both a step in",
         win:IsShown() and tab:IsVisible() and tab.parent == win.content and chipByID.tactics.selected and chipByID.tactics.label.text == "Taktikk"
         and chipByID.tactics.icon.texture == "Interface\\Icons\\INV_Misc_Map_01" and ns.modules.tactics.CreatePanel ~= nil
-        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 21
+        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 20
         and chipByID.raidwheel:IsShown() and not chipByID.raidwheel.selected and chipByID.raidwheel.label.text == "Raidhjul"
-        and select(5, chipByID.raidwheel:GetPoint(1)) == select(5, chipByID.tactics:GetPoint(1)) - 21 and chipByID.dungeons.more.text == "-"
+        and select(5, chipByID.raidwheel:GetPoint(1)) == select(5, chipByID.tactics:GetPoint(1)) - 20 and chipByID.dungeons.more.text == "-"
         and select(4, chipByID.tactics:GetPoint(1)) == select(4, chipByID.raidwheel:GetPoint(1)) and select(4, chipByID.tactics:GetPoint(1)) > 0)
     check("tactics tab: with no tactics it says what the tab is for and how to start",
         tab.empty:IsShown() and tab.empty.text == N.TAC_EMPTY and not d:IsShown() and tab.hint:IsShown() and tab.hint.text == N.TAC_HINT
@@ -22800,10 +22802,10 @@ end)()
     local panel = scroll and scroll.parent
     local _, _, _, bx, by = bankChip:GetPoint(1)
     local _, _, _, gx, gy = gbChip:GetPoint(1)
-    -- One chip more in the menu: sixteen and two lines stand floor((434 - 30 - 11 - 2 * 11) / 16) = 23 apart.
+    -- One chip more in the menu: seventeen and two lines stand floor((434 - 30 - 11 - 2 * 11) / 17) = 21 apart.
     check("bank: a click opens it, and Guild Bank stands right below it, a little to the right",
         ns.IsModuleShown("bank") and bankChip.selected and panel ~= nil and panel:IsVisible() and gbChip:IsShown() and not gbChip.selected
-        and bankChip.more:IsShown() and bankChip.more.text == "-" and bx == 0 and gx == 14 and gy == by - 23
+        and bankChip.more:IsShown() and bankChip.more.text == "-" and bx == 0 and gx == 14 and gy == by - 21
         and bankChip:GetWidth() == 190 and gbChip:GetWidth() == 190 - 14
         and gbChip.label.text == "Guildbank", tostring(gx) .. " " .. tostring(gy) .. " " .. tostring(by))
     click(gbChip)
@@ -27506,6 +27508,184 @@ end
     DragonworldDB.modules.events.events = keptEvents
     fakeMoney, CLOCK_SHIFT = keptMoney, keptShift
     DragonworldDB.miniBar = nil
+    TAC.windowsDone()
+end)()
+
+-- ============================ PvP leaderboard =============================
+;(function()
+    local L = ns.L
+    local PV = "DragonworldPv"
+    local press = TAC.press
+    TAC.windowsStart()
+    -- The game's PvP, as Blizzard's Forever source describes it.
+    PVP_FAKE = { rank = 3, earned = 250, threshold = 1000, base = 3000, hk = 120, maxRank = 4, today = 7, score = nil, winner = 1, side = 1 }
+    local keptFactions, keptEnum = C_MajorFactions, Enum.PvPRanks
+    C_MajorFactions = {
+        GetMajorFactionProgressionInfo = function(id)
+            assert(id == 2800, "the PvP rank is faction 2800")
+            return { renownLevel = PVP_FAKE.rank, renownReputationEarned = PVP_FAKE.earned, renownLevelThreshold = PVP_FAKE.threshold, maxLevel = 14 }
+        end,
+        GetTotalReputationForRenownLevel = function(id, level) return level == PVP_FAKE.rank and PVP_FAKE.base or 0 end,
+    }
+    GetPVPLifetimeStats = function() return PVP_FAKE.hk, PVP_FAKE.maxRank end
+    GetPVPSessionStats = function() return PVP_FAKE.today, 0 end
+    UnitFactionGroup = function() return "Alliance" end
+    UnitSex = function() return 2 end
+    Enum.PvPRanks = { Rank_1 = 5 }
+    GetText = function(key, sex) if key == "PVP_RANK_9_1" then return "Knight" end end
+    C_PvP = {
+        GetScoreInfoByPlayerGuid = function(guid) return PVP_FAKE.score end,
+        GetActiveMatchWinner = function() return PVP_FAKE.winner end,
+        IsMatchActive = function() return false end,
+        IsMatchComplete = function() return true end,
+    }
+    GetBattlefieldArenaFaction = function() return PVP_FAKE.side end
+
+    local function rowOf(name)
+        for _, member in ipairs(ns.ReadGuildRoster()) do
+            if member.key == name then return member end
+        end
+    end
+    local me, altine = rowOf("Tester-Stormrage"), rowOf("Altine-Stormrage")
+
+    check("pvp: a tab of its own, in the group for playing together, right after Quest together",
+        ns.modules.pvp ~= nil and ns.modules.pvp.CreatePanel ~= nil and chipByID.pvp ~= nil and ns.TabParent("pvp") == nil)
+
+    local mine = ns.PvPOf(me)
+    check("pvp: your own rank, honor of the season (the rank's base + the points into it) and kills, from the game",
+        mine ~= nil and mine.mine and mine.rank == 3 and mine.points == 3250 and mine.hk == 120 and mine.today == 7 and mine.maxRank == 4
+        and mine.faction == "A" and mine.toNext == 1000, mine and mine.points)
+    check("pvp: the rank's title is the game's own text for the faction", ns.PvPRankTitle({ rank = 5, faction = "A", sex = 2 }) == "Knight"
+        and ns.PvPRankTitle({ rank = 6, faction = "H", sex = 2 }) == L.PVP_RANK_N:format(6) and ns.PvPRankTitle({ rank = 0 }) == L.PVP_UNRANKED)
+    PVP_FAKE.hk = 130
+    mine = ns.PvPOf(me)
+    check("pvp: the week counts from what you had the first time it looked this week", mine.wHk == 10 and mine.wPoints == 0, mine.wHk)
+
+    sentNow(PV)
+    ns.PvPPublish(true)
+    flush()
+    local sent = sentNow(PV)
+    check("pvp: your numbers go to the guild in one short message, from your own character",
+        #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\t%d+\tA\t2\t") ~= nil and #sent[1] < 255, sent[1])
+    ns.PvPPublish(false)
+    flush()
+    check("pvp: ...and not again when nothing has changed", #sentNow(PV) == 0)
+
+    -- A member sends theirs.
+    local function b36(n)
+        local digits, out = "0123456789abcdefghijklmnopqrstuvwxyz", ""
+        if n == 0 then return "0" end
+        while n > 0 do local d = n % 36; out = digits:sub(d + 1, d + 1) .. out; n = n // 36 end
+        return out
+    end
+    local function data(values)
+        local order = { "rank", "points", "hk", "today", "maxRank", "week", "wHk", "wPoints", "matches", "wins", "damage", "healing",
+            "kb", "deaths", "bestDamage", "bestHealing", "wMatches", "wWins", "wDamage", "wHealing", "wKb", "since", "toNext", "earned" }
+        local parts = {}
+        for i, field in ipairs(order) do parts[i] = b36(values[field] or 0) end
+        return table.concat(parts, ",")
+    end
+    local week = ns.PvPWeek()
+    local altineData = data({ rank = 5, points = 12000, hk = 2500, maxRank = 6, week = week, wHk = 300, wPoints = 900,
+        matches = 40, wins = 25, damage = 2500000, healing = 400000, kb = 150, deaths = 30, bestDamage = 120000, bestHealing = 20000,
+        wMatches = 6, wWins = 4, wDamage = 300000, wHealing = 50000, since = NOW - 86400 })
+    fire("CHAT_MSG_ADDON", PV, "S\tPlayer-1-Altine\t" .. NOW .. "\tH\t3\t" .. altineData, "GUILD", "Borin-Stormrage")
+    check("pvp: numbers for a member, sent by someone else, are not taken", ns.PvPOf(altine) == nil)
+    fire("CHAT_MSG_ADDON", PV, "S\tPlayer-1-Altine\t" .. NOW .. "\tH\t3\t" .. altineData, "GUILD", "Altine-Stormrage")
+    local a = ns.PvPOf(altine)
+    check("pvp: a member's own numbers are kept, battlegrounds and the week included",
+        a ~= nil and a.rank == 5 and a.points == 12000 and a.hk == 2500 and a.damage == 2500000 and a.wins == 25 and a.faction == "H"
+        and a.wHk == 300 and a.bestDamage == 120000, a and a.damage)
+    fire("CHAT_MSG_ADDON", PV, "S\tPlayer-1-Altine\t" .. (NOW - 100) .. "\tH\t3\t" .. data({ rank = 1 }), "GUILD", "Altine-Stormrage")
+    check("pvp: ...and an older message does not replace them", ns.PvPOf(altine).rank == 5)
+
+    local board = ns.PvPSorted("rank")
+    check("pvp: the board has those who have shared and yourself, best rank first", #board == 2 and board[1].member.key == "Altine-Stormrage"
+        and board[2].me == true)
+    local best = ns.PvPWeekBest()
+    check("pvp: this week's best: most kills and honor", best[1] and best[2] and best[4] and best[1].member.key == "Altine-Stormrage" and best[1].value == 300
+        and best[2].value == 900 and best[4].value == 300000, tostring(best[1] and best[1].value) .. " " .. tostring(best[2] and best[2].value) .. " " .. tostring(best[4] and best[4].value))
+
+    -- Someone asks: everyone answers with their own.
+    fire("CHAT_MSG_ADDON", PV, "R", "GUILD", "Altine-Stormrage")
+    flush()
+    sent = sentNow(PV)
+    check("pvp: R gets your numbers in reply", #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\t") ~= nil, #sent)
+
+    -- A battleground ends: the scoreboard is secret at first.
+    ns.PvPMatchStarts()
+    PVP_FAKE.score = { damageDone = SECRET, healingDone = SECRET, killingBlows = SECRET, deaths = SECRET }
+    ns.PvPMatchOver()
+    check("pvp: while the scoreboard is secret the match is not counted yet", ns.PvPMatchState.counted == false and ns.PvPOf(me).matches == 0)
+    PVP_FAKE.score = { damageDone = 85000, healingDone = 12000, killingBlows = 4, deaths = 2, honorableKills = 11, honorGained = 300 }
+    flushNow()
+    mine = ns.PvPOf(me)
+    check("pvp: ...and when it can be read, the match is added to your own: a win, damage and healing",
+        ns.PvPMatchState.counted and mine.matches == 1 and mine.wins == 1 and mine.damage == 85000 and mine.healing == 12000
+        and mine.kb == 4 and mine.deaths == 2 and mine.bestDamage == 85000 and mine.wMatches == 1 and mine.wDamage == 85000, mine.matches)
+    ns.PvPMatchOver()
+    check("pvp: ...once", ns.PvPOf(me).matches == 1)
+    PVP_FAKE.side = 0
+    ns.PvPMatchStarts()
+    ns.PvPMatchOver()
+    mine = ns.PvPOf(me)
+    check("pvp: a lost match counts, without a win, and the best stays the best", mine.matches == 2 and mine.wins == 1 and mine.damage == 170000
+        and mine.bestDamage == 85000)
+    local stored = DragonworldDB.pvpMine["Player-1-Tester"]
+    check("pvp: your own count is kept with the character, not with the guild", stored ~= nil and stored.bg.matches == 2)
+
+    -- The tab.
+    ns.OpenModule("pvp")
+    local panel = DragonworldPvPScroll and DragonworldPvPScroll.parent
+    check("pvp: the tab shows the board, the week's best and the sorting", panel ~= nil and panel:IsVisible() and panel.title.text == L.PVP_PANEL_TITLE
+        and panel.rows[1]:IsShown() and panel.rows[1].member.key == "Altine-Stormrage" and panel.rows[2].member.key == "Tester-Stormrage"
+        and panel.best[1].value.text == "300" and panel.best[4].value.text == "300.0k"
+        and panel.footer.text == L.PVP_FOOTER:format(2, #ns.ReadGuildRoster()), panel and panel.footer.text)
+    press(panel.sorts[3])
+    check("pvp: sorting by kills", panel.sorts[3].selected and panel.rows[1].member.key == "Altine-Stormrage" and panel.rows[1].cells[5].text == "2500")
+    press(panel.sorts[4])
+    check("pvp: ...and by damage, as short numbers", panel.rows[1].cells[6].text == "2.50M" and panel.rows[2].cells[6].text == "170.0k",
+        panel.rows[2].cells[6].text)
+
+    -- A click opens the member card on its PvP page.
+    press(panel.rows[1])
+    local card = DragonworldMemberCard
+    local page = card and card.pvpPage
+    check("pvp: a click on a member opens the card on the PvP page, with its own tab beside Overview",
+        card:IsShown() and page ~= nil and page:IsShown() and card.tabPvP:IsShown() and card.tabPvP.selected and card.tabOverview:IsShown()
+        and card.tabPvP.label.text == L.MC_TAB_PVP)
+    check("pvp: the page shows the rank, honor, kills and the battlegrounds counted",
+        page.rank.text == L.PVP_RANK_AND_TITLE:format(5, ns.PvPRankTitle(a)) and page.left[1].value.text == "12.0k"
+        and page.left[4].value.text == "2500" and page.right[1].value.text == "40" and page.right[2].value.text == "25  (63%)"
+        and page.right[3].value.text == "2.50M" and page.right[5].value.text == "62.5k", page.right[2].value.text)
+    press(card.tabOverview)
+    check("pvp: Overview takes you back", not page:IsShown() and card.tabOverview.selected)
+    card:Hide()
+    ns.ShowMemberCard(rowOf("Borin-Stormrage"))
+    check("pvp: a member who has shared nothing has no PvP tab", not card.tabPvP:IsShown())
+    card:Hide()
+    ns.ShowMemberCard(me, "pvp")
+    check("pvp: your own card always has it, with your numbers", card.pvpPage:IsShown() and card.pvpPage.updated.text == L.PVP_CARD_YOURS
+        and card.pvpPage.right[1].value.text == "2")
+    card:Hide()
+
+    -- The guild's PvP achievements.
+    local state = {}
+    for _, entry in ipairs(ns.GuildAchievements()) do state[entry.id] = entry end
+    check("pvp achievements: kills, wins, damage and ranks of the members who have shared",
+        state.pvp_hk_100.value == 2630 and state.pvp_win_10.value == 26 and state.pvp_dmg_1m.value == 2670000 and state.pvp_rank_5.value == 6
+        and state.pvp_best_dmg.value == 120000 and state.pvp_week_hk_500.value == 310, state.pvp_hk_100.value)
+    ns.OpenModule("achievements")
+    local ach = DragonworldAchievementsScroll.parent
+    press(ach.pvpChip)
+    check("pvp achievements: a view of their own in the Achievements tab", ach.pvpChip.selected and ach.pvpChip.label.text:find("PvP", 1, true) ~= nil
+        or ach.pvpChip.label.text:find(L.ACH_VIEW_PVP:sub(1, 3), 1, true) ~= nil, ach.pvpChip.label.text)
+    press(ach.guildChip)
+
+    -- Put things back.
+    C_MajorFactions, Enum.PvPRanks = keptFactions, keptEnum
+    GetPVPLifetimeStats, GetPVPSessionStats, UnitFactionGroup, UnitSex, GetText, C_PvP, GetBattlefieldArenaFaction = nil, nil, nil, nil, nil, nil, nil
+    DragonworldDB.modules.pvp.members = {}
     TAC.windowsDone()
 end)()
 
