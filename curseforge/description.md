@@ -1,6 +1,6 @@
 # Dragonworks Guild
 
-**A guild addon for World of Warcraft Forever.** Everything a guild needs in one window: what happened while you were away, who is online and what they can craft, who wants to run a dungeon, boss tactics drawn on a board and a raid wheel for your callouts, roleplay pages and an RP wheel, profession leveling routes, your items and materials across all your characters, guild events with sign-up, and more.
+**A guild addon for World of Warcraft Forever.** Everything a guild needs in one window: what happened while you were away, who is online and what they can craft, who wants to run a dungeon, boss tactics drawn on a board and a raid wheel for your callouts, roleplay pages and an RP wheel, a PvP leaderboard, profession leveling routes, your items and materials across all your characters, guild events with sign-up, and more.
 
 It works in **any guild**, and in a community. The guild tabs show your own guild, under its own name and with its emblem. The personal tabs and your whispers work on every character, also one without a guild.
 
@@ -15,7 +15,7 @@ Each feature is a tab in the addon's window.
 ### For the guild
 
 - **Home**: what has happened since you last played. New announcements, events and polls, milestones, who levelled up, joined or left, and who is online now.
-- **Roster**: the whole guild in one list, also members who are offline, with level, rank, legacy points, professions and last online. Click a name for a member card with gear, talents, an "About me" and your own private notes. For roleplayers the card has an RP page: the character's RP name, title and story, whether you are in character, and a button that reads the story aloud. A family tree ties characters together: parents, brothers and sisters, a spouse (which both must confirm), children, friends and rivals. When two members marry, everyone online gets a wedding banner. Guild achievements follow the guild's roleplay, from the first family to ten couples and a grand roleplay night.
+- **Roster**: the whole guild in one list, also members who are offline, with level, rank, legacy points, professions and last online. Click a name for a member card with gear, talents, an "About me" and your own private notes. A line under the list says how many active members use Dragonworks, with a button that posts an invitation in guild chat. For roleplayers the card has an RP page: the character's RP name, title and story, whether you are in character, and a button that reads the story aloud. A family tree ties characters together: parents, brothers and sisters, a spouse (which both must confirm), children, friends and rivals. When two members marry, everyone online gets a wedding banner. Guild achievements follow the guild's roleplay, from the first family to ten couples and a grand roleplay night.
 - **Who can craft it?**: search everything guild members can make, and see who can craft it and how many of them are online. An item's tooltip can show it too.
 - **Dungeons**: say which dungeons you want to run and why (quest, loot or xp), see who else is open for what, and whisper or invite from the list. **Lead a group** tells members with a fitting role and level that a group needs them, and they can ask to join with one click.
 - **Quest together**: the guild members in your zone, with those on the same quests as you at the top.
@@ -30,11 +30,14 @@ Each feature is a tab in the addon's window.
 
 ### For you
 
+- **Mini bar**: put the window away and keep a small bar at the top of the screen instead: the next guild event with a countdown, gold and XP per hour, who is online, new whispers, bag space and the two wheels. A thin XP line shows how long it is to the next level. Choose what the bar shows, and how large it is.
 - **Bags & Bank**: everything in the bags and the bank on all your characters, with their gold added up, and statistics on gold earned and spent.
 - **Professions**: a route up in a profession. What to craft and how many, from your skill now to 75, 150, 225 or 300, as fewest crafts, fewest materials or cheapest, with a shopping list that subtracts what you already have. Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking, Tailoring, Cooking and First Aid.
 - **Materials**: the crafting materials on all your characters. An item's tooltip says which professions use it.
 - **Tidy Bag**: shows which quest items in your bags are no longer needed, and discards them with one click per item. It never suggests crafting materials, items you can sell or quest items with a time limit.
 - **Keybinds**: keeps a set of key bindings for each of your two talent specs, and can switch them when you change spec.
+
+The window can be made larger or smaller under Settings, with Ctrl + mouse wheel, or by dragging its bottom right corner. The Raid wheel and the RP wheel have buttons at the top of the window, an icon you can drag onto your action bar, and keys of their own in the game's Keybindings.
 
 The addon also adds small shortcut tabs to some of the game's own windows (Guild & Communities, Professions, Looking For Group, Legacy, and beside an open bag). Each one can be turned off under Settings. The minimap button, and a button you can drag onto your action bar, blink softly when something new happens.
 
