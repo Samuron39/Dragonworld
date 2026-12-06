@@ -3012,6 +3012,10 @@ local function GetGuildRow(index)
         if achievement.id:find("^prof_") then
             AddMastersToTooltip(achievement)
         end
+        if achievement.pvp then
+            -- Where the numbers come from: in the tooltip, so the list itself stays clear.
+            GameTooltip:AddLine(L.ACH_PVP_NOTE, 0.7, 0.7, 0.7, true)
+        end
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function()
@@ -3117,8 +3121,7 @@ local function RefreshGuild(pvp)
         row:Hide()
     end
     panel.content:SetHeight(#shown * GUILD_ROW)
-    panel.empty:SetText(L.ACH_PVP_NOTE)
-    panel.empty:SetShown(pvp == true and GuildDoneCount(shown) == 0 and (stats.pvp.players or 0) == 0)
+    panel.empty:Hide()
 end
 
 RefreshPanel = function()
@@ -3337,6 +3340,14 @@ local function CreatePanel(parent)
     f.pvpChip:SetScript("OnClick", function()
         view = "pvp"
         RefreshPanel()
+    end)
+    f.pvpChip:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(L.ACH_PVP_NOTE, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.pvpChip:HookScript("OnLeave", function()
+        GameTooltip:Hide()
     end)
     DW.MakeTabs({ f.feedChip, f.guildChip, f.pvpChip })
 
