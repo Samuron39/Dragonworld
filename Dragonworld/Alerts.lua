@@ -421,6 +421,40 @@ function DW.ClickOpen()
     end
 end
 
+-- For the mini bar (MiniBar.lua): how many new things of a kind there are
+-- since it was last seen, whether its blinking is turned on or not. 0 when
+-- that kind is not for this character.
+function DW.NewAlertCount(kind)
+    local alert = ALERT_BY_KIND[kind]
+    if not alert or not DW.HasAccess() or (alert.module and not DW.CanUseModule(alert.module)) then
+        return 0
+    end
+    local since = DW.AlertSeenTime(kind)
+    local ok, isNew = pcall(alert.Check, since)
+    if not ok or not isNew then
+        return 0
+    end
+    if not alert.Items then
+        return 1
+    end
+    local fine, items = pcall(alert.Items, since)
+    return fine and type(items) == "table" and math.max(1, #items) or 1
+end
+
+-- Opens where the new things of a kind are (the mini bar's chat button).
+function DW.OpenAlertKind(kind)
+    local alert = ALERT_BY_KIND[kind]
+    if not alert or (alert.module and not DW.CanUseModule(alert.module)) then
+        return false
+    end
+    if alert.Open then
+        alert.Open()
+    elseif alert.module then
+        DW.OpenModule(alert.module)
+    end
+    return true
+end
+
 -- Events ----------------------------------------------------------------------------
 
 -- The game often reports the member list. Check at most once a second.
