@@ -27880,6 +27880,33 @@ end)()
         local text = ns.strings[language.code].INV_CHAT:format("Some Guild", ns.CURSEFORGE_URL)
         check("invite: the line fits in one chat message in " .. language.code, #text <= 255, #text)
     end
+    -- The same invitation in the party or raid: a button only while in a group.
+    check("invite: no party button when you are in no group", not roPanel.groupInvite:IsShown())
+    local savedMembers, savedRaid = GROUP.members, GROUP.raid
+    GROUP.members = { { name = "Stranger" } }
+    GROUP.raid = false
+    fire("GROUP_ROSTER_UPDATE")
+    check("invite: in a party the button shows, named for the party", roPanel.groupInvite:IsShown()
+        and roPanel.groupInvite.label.text == ns.L.INV_GROUP_PARTY and roPanel.groupInvite:IsEnabled())
+    guildChat = {}
+    roPanel.groupInvite.scripts.OnClick(roPanel.groupInvite)
+    local sent = guildChat[1]
+    check("invite: it posts one line in party chat with the CurseForge link", #guildChat == 1 and sent.chatType == "PARTY"
+        and sent.text:find(ns.CURSEFORGE_URL, 1, true) ~= nil, sent and (sent.chatType .. ": " .. sent.text))
+    check("invite: ...and rests too", not roPanel.groupInvite:IsEnabled() and ns.PostAddonInviteToGroup() == false and #guildChat == 1)
+    clock = clock + 15 * 60 + 1
+    GROUP.raid = true
+    fire("GROUP_ROSTER_UPDATE")
+    check("invite: in a raid it is named for the raid, and works again later", roPanel.groupInvite.label.text == ns.L.INV_GROUP_RAID
+        and roPanel.groupInvite:IsEnabled())
+    roPanel.groupInvite.scripts.OnClick(roPanel.groupInvite)
+    check("invite: ...and posts in raid chat", guildChat[2] and guildChat[2].chatType == "RAID")
+    for _, language in ipairs(ns.LANGUAGES) do
+        check("invite: the group line fits in one chat message in " .. language.code,
+            #ns.strings[language.code].INV_CHAT_GROUP:format(ns.CURSEFORGE_URL) <= 255)
+    end
+    GROUP.members, GROUP.raid = savedMembers, savedRaid
+    fire("GROUP_ROSTER_UPDATE")
     guildChat = {}
     DragonworldDB.addonUsers = nil
     ns.OpenModule("home")
