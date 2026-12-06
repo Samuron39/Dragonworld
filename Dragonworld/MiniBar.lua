@@ -9,6 +9,12 @@
 --     the addon knows that: DW.UsesAddon)
 --   * new whispers and new lines in guild chat since you last looked (Alerts.lua)
 --   * the Raid wheel and the RP wheel (Modules\TacticsWheel.lua)
+--   Only on the wide bar (each can be turned off too):
+--   * your status (Questing / Open for dungeons / Busy), as in the main window
+--   * the pinned announcement, or the newest one (Modules\Kunngjoringer.lua)
+--   * free bag slots, red when few (opens Tidy Bag)
+--   * how many members are open for dungeons, and new groups (Modules\Dungeons.lua)
+--   * new things in Quest together (Modules\QuestTogether.lua)
 --   * the gear: which of these the bar shows, how large it is, and "wide",
 --     where each part says more (the event's day and time and your answer,
 --     the gold earned beside the rate, the wheels' names)
@@ -45,6 +51,8 @@ local COUNT_EVERY = 5         -- ticks between counts of who is online and what 
 local SESSION_GAP = 600       -- logged out longer than this: a new gold session
 local MIN_GOLD_TIME = 60      -- gold per hour is shown after this many seconds
 local MAX_ONLINE_NAMES = 20   -- names in the tooltip of "online"
+local FEW_FREE_SLOTS = 5      -- free bag slots shown in red at or below this
+local ANN_WIDTH = 200         -- the announcement's title is cut with "..." past this
 
 local EVENT_ICON = "Interface\\Icons\\INV_Scroll_03"
 local GOLD_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
@@ -59,12 +67,17 @@ local PARTS = {
     { key = "online", labelKey = "MB_PART_ONLINE" },
     { key = "chat", labelKey = "MB_PART_CHAT" },
     { key = "wheels", labelKey = "MB_PART_WHEELS" },
+    { key = "status", labelKey = "MB_PART_STATUS", wideOnly = true },
+    { key = "ann", labelKey = "MB_PART_ANN", wideOnly = true },
+    { key = "bags", labelKey = "MB_PART_BAGS", wideOnly = true },
+    { key = "dungeons", labelKey = "MB_PART_DUNGEONS", wideOnly = true },
+    { key = "quest", labelKey = "MB_PART_QUEST", wideOnly = true },
 }
 DW.MINIBAR_PARTS = PARTS
 
 local bar
 local menu
-local counts = { online = 0, users = nil, whispers = 0, guild = 0 }
+local counts = { online = 0, users = nil, whispers = 0, guild = 0, openDungeons = 0, newGroups = 0, quest = 0 }
 local onlineNames = {}
 local tickCount = 0
 local Refresh, Layout
@@ -261,6 +274,55 @@ end
 local function CountNew()
     counts.whispers = DW.NewAlertCount and DW.NewAlertCount("whisper") or 0
     counts.guild = DW.NewAlertCount and DW.NewAlertCount("guildchat") or 0
+    counts.newGroups = DW.NewAlertCount and DW.NewAlertCount("dungeon") or 0
+    counts.quest = DW.NewAlertCount and DW.NewAlertCount("quest") or 0
+    -- Others open for dungeons (you are not counted).
+    counts.openDungeons = 0
+    if DW.IsMember() and DW.MembersWithStatus then
+        local myGUID = DW.MyGUID and DW.MyGUID()
+        for _, found in ipairs(DW.MembersWithStatus("D")) do
+            if not (myGUID and found.member.guid == myGUID) then
+                counts.openDungeons = counts.openDungeons + 1
+            end
+        end
+    end
+end
+
+-- Free slots in your bags, and all slots.
+local function BagSpace()
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then
+        return nil
+    end
+    local free, total = 0, 0
+    for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do
+        local slots = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, slots do
+            total = total + 1
+            if not C_Container.GetContainerItemID(bag, slot) then
+                free = free + 1
+            end
+        end
+    end
+    return free, total
+end
+DW.MiniBarBagSpace = BagSpace -- for the tests
+
+-- The pinned announcement, else the newest one: { id, title, pinned }, or nil.
+local function TopAnnouncement()
+    if not DW.IsMember() or not DW.PinnedAnnouncements then
+        return nil
+    end
+    local pinned = DW.PinnedAnnouncements()
+    if pinned[1] then
+        return { id = pinned[1].id, title = pinned[1].title, pinned = true }
+    end
+    local newest
+    for _, item in ipairs(DW.Announcements and DW.Announcements() or {}) do
+        if not newest or (item.created or 0) > (newest.created or 0) then
+            newest = item
+        end
+    end
+    return newest and { id = newest.id, title = newest.title } or nil
 end
 
 -- The parts ------------------------------------------------------------------------
@@ -573,7 +635,7 @@ local function ShowMenu()
     for _, check in ipairs(menu.checks) do
         for _, info in ipairs(PARTS) do
             if info.key == check.part then
-                check.text:SetText(L[info.labelKey])
+                check.text:SetText(info.wideOnly and L.MB_WIDE_ONLY:format(L[info.labelKey]) or L[info.labelKey])
             end
         end
         check:SetChecked(PartOn(check.part))
@@ -694,6 +756,80 @@ local function CreateBar()
         f.wheels[index] = button
     end
 
+    -- Only on the wide bar ---------------------------------------------------------
+
+    -- Your status: three small buttons, as at the top of the main window.
+    f.status = {}
+    for index, status in ipairs(DW.STATUSES or {}) do
+        local button = CreateIconButton(status.icon)
+        button.status = status
+        button:SetScript("OnClick", function(self)
+            HideTip()
+            if self.status.code == "D" and DW.OpenDungeonPicker then
+                DW.OpenDungeonPicker()
+            elseif DW.GetMyStatus() == self.status.code then
+                DW.SetMyStatus(nil)
+            else
+                DW.SetMyStatus(self.status.code)
+            end
+            Refresh()
+        end)
+        button.Tooltip = function(self)
+            Tip(self, L[self.status.key], { L[self.status.tip] })
+        end
+        f.status[index] = button
+    end
+
+    f.ann = CreatePart("ann", "Interface\\Icons\\INV_Misc_Note_02")
+    f.ann:SetScript("OnClick", function(self)
+        HideTip()
+        if DW.ShowAnnouncements then
+            DW.ShowAnnouncements(self.id)
+        end
+    end)
+    f.ann.Tooltip = function(self)
+        Tip(self, L.MB_PART_ANN, { self.title or "", " ", L.MB_ANN_TIP })
+    end
+
+    f.bags = CreatePart("bags", "Interface\\Icons\\INV_Misc_Bag_08")
+    f.bags:SetScript("OnClick", function()
+        HideTip()
+        if DW.CanUseModule("ryddesekk") then
+            DW.OpenModule("ryddesekk")
+        end
+    end)
+    f.bags.Tooltip = function(self)
+        local free, total = BagSpace()
+        Tip(self, L.MB_PART_BAGS, { L.MB_BAGS_TIP:format(free or 0, total or 0) })
+    end
+
+    f.dungeons = CreatePart("dungeons", "Interface\\Icons\\Ability_DualWield")
+    f.dungeons:SetScript("OnClick", function()
+        HideTip()
+        if counts.newGroups > 0 then
+            DW.OpenAlertKind("dungeon")
+        elseif DW.CanUseModule("dungeons") then
+            DW.OpenModule("dungeons")
+        end
+    end)
+    f.dungeons.Tooltip = function(self)
+        Tip(self, L.MB_PART_DUNGEONS, { { L.MB_DUNGEONS_OPEN, tostring(counts.openDungeons) },
+            { L.MB_DUNGEONS_NEW, tostring(counts.newGroups) }, " ", L.MB_DUNGEONS_TIP })
+    end
+
+    f.quest = CreatePart("quest", "Interface\\GossipFrame\\AvailableQuestIcon")
+    f.quest:SetScript("OnClick", function()
+        HideTip()
+        if counts.quest > 0 then
+            DW.OpenAlertKind("quest")
+        elseif DW.CanUseModule("quest") then
+            DW.OpenModule("quest")
+        end
+    end)
+    f.quest.Tooltip = function(self)
+        Tip(self, L.MB_PART_QUEST, { L.MB_QUEST_TIP })
+    end
+
     f.gear = CreateIconButton(GEAR_ICON)
     f.gear:SetScript("OnClick", function()
         HideTip()
@@ -749,6 +885,17 @@ Layout = function()
     for _, button in ipairs(bar.wheels) do
         put(button, button.wanted)
     end
+    for index, button in ipairs(bar.status) do
+        put(button, button.wanted)
+        -- A little room after the last status button.
+        if button.wanted and index == #bar.status then
+            x = x + 2
+        end
+    end
+    put(bar.ann, bar.ann.wanted)
+    put(bar.bags, bar.bags.wanted)
+    put(bar.dungeons, bar.dungeons.wanted)
+    put(bar.quest, bar.quest.wanted)
     put(bar.gear, true)
     put(bar.close, true)
     bar:SetWidth(x + 4 - GAP + 4)
@@ -830,6 +977,41 @@ Refresh = function()
             button:SetWidth(HEIGHT - 4)
         end
     end
+
+    -- Only on the wide bar.
+    local function on(key)
+        return wide and PartOn(key)
+    end
+    local current = DW.GetMyStatus and DW.GetMyStatus()
+    for _, button in ipairs(bar.status) do
+        button.wanted = on("status") and DW.IsMember()
+        button.on:SetShown(button.status.code == current)
+    end
+
+    local top = on("ann") and TopAnnouncement() or nil
+    bar.ann.wanted = top ~= nil
+    if top then
+        bar.ann.id, bar.ann.title = top.id, top.title
+        bar.ann.label:SetText(top.pinned and L.ANN_STRIP_PINNED:format(top.title or "") or (top.title or ""))
+        Fit(bar.ann, ANN_WIDTH)
+    end
+
+    local free = on("bags") and BagSpace() or nil
+    bar.bags.wanted = free ~= nil and DW.CanUseModule("ryddesekk")
+    if free then
+        bar.bags.label:SetText(L.MB_BAGS:format((free <= FEW_FREE_SLOTS and "|cffff5050%d|r" or "%d"):format(free)))
+        Fit(bar.bags)
+    end
+
+    bar.dungeons.wanted = on("dungeons") and DW.CanUseModule("dungeons")
+    bar.dungeons.label:SetText(L.MB_DUNGEONS:format(counts.openDungeons)
+        .. (counts.newGroups > 0 and (" |cffffd100(+%d)|r"):format(counts.newGroups) or ""))
+    Fit(bar.dungeons)
+
+    bar.quest.wanted = on("quest") and DW.CanUseModule("quest")
+    bar.quest.label:SetText(L.MB_QUEST:format(counts.quest > 0 and ("|cffffd100%d|r"):format(counts.quest) or "0"))
+    Fit(bar.quest)
+
     Layout()
 end
 DW.RefreshMiniBar = function()
@@ -902,12 +1084,14 @@ frame:SetScript("OnEvent", function(_, event)
         Session()
     elseif event == "PLAYER_MONEY" then
         Session()
+    elseif event == "BAG_UPDATE_DELAYED" then
+        Refresh()
     elseif DW.IsMiniBarShown() then
         CountOnline()
         Refresh()
     end
 end)
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "PLAYER_MONEY", "GUILD_ROSTER_UPDATE" }) do
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "PLAYER_MONEY", "GUILD_ROSTER_UPDATE", "BAG_UPDATE_DELAYED" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
 
@@ -943,6 +1127,15 @@ DW.OnAlertsChanged(function()
         Refresh()
     end
 end)
+DW.OnStatusChanged(function()
+    if DW.IsMiniBarShown() then
+        CountNew()
+        Refresh()
+    end
+end)
+if DW.OnAnnouncementsChanged then
+    DW.OnAnnouncementsChanged(DW.RefreshMiniBar)
+end
 DW.OnLanguageChanged(function()
     if menu then
         menu:Hide()

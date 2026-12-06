@@ -27380,10 +27380,37 @@ end
         DragonworldDB.miniBar.wide == true and bar.event.label.text == N.MB_EVENT_WIDE:format("Raid", date("%d.%m %H:%M", raid.when),
             ns.MiniBarCountdown(raid.when - time()), N.MB_NOT_ANSWERED), bar.event.label.text)
     check("mini bar: ...and the wheels' names beside their icons", bar.wheels[1].label:IsShown() and bar.wheels[1]:GetWidth() > 30)
+    check("mini bar: the wide bar also has your status, bag space, dungeon groups and Quest together",
+        #bar.status == 3 and bar.status[1]:IsShown() and bar.bags:IsShown() and bar.dungeons:IsShown() and bar.quest:IsShown())
+    do
+        local free, total = ns.MiniBarBagSpace()
+        check("mini bar: ...the free bag slots", type(free) == "number" and total >= free
+            and bar.bags.label.text:find(tostring(free), 1, true) ~= nil, bar.bags.label.text)
+        press(bar.status[1])
+        check("mini bar: ...a status button sets your status, and is marked", ns.GetMyStatus() == "Q" and bar.status[1].on:IsShown())
+        press(bar.status[1])
+        check("mini bar: ...and a second click takes it off", ns.GetMyStatus() == nil and not bar.status[1].on:IsShown())
+        press(bar.bags)
+        check("mini bar: ...bag space opens Tidy Bag", ns.IsModuleShown("ryddesekk"))
+        win:Hide()
+        press(bar.dungeons)
+        check("mini bar: ...dungeon groups opens Dungeons", ns.IsModuleShown("dungeons"))
+        win:Hide()
+    end
+    local labels = {}
+    for _, c in ipairs(menu.checks) do labels[#labels + 1] = c.text.text end
+    check("mini bar: the gear's list marks what is only on the wide bar",
+        #menu.checks == 10 and labels[6] == N.MB_WIDE_ONLY:format(N.MB_PART_STATUS) and labels[1] == N.MB_PART_EVENT, table.concat(labels, ", "))
+    menu.checks[8]:SetChecked(false)
+    menu.checks[8].scripts.OnClick(menu.checks[8])
+    check("mini bar: ...and each of those can be turned off", not bar.bags:IsShown() and DragonworldDB.miniBar.hide.bags == true)
+    menu.checks[8]:SetChecked(true)
+    menu.checks[8].scripts.OnClick(menu.checks[8])
     local wideWidth = bar:GetWidth()
     menu.wide:SetChecked(false)
     press(menu.wide)
-    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == nil and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown())
+    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == nil and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown()
+        and not bar.status[1]:IsShown() and not bar.bags:IsShown() and not bar.dungeons:IsShown() and not bar.quest:IsShown())
 
     -- Size.
     press(menu.larger)
