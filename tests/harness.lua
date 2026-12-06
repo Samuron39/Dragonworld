@@ -27372,6 +27372,34 @@ end
     menu.checks[2].scripts.OnClick(menu.checks[2])
     check("mini bar: ...and ticked again shows it", bar.gold:IsShown() and DragonworldDB.miniBar.hide.gold == nil)
 
+    -- Wide: more text in each part.
+    menu.wide:SetChecked(true)
+    press(menu.wide)
+    local raid = DragonworldDB.modules.events.events[id]
+    check("mini bar: wide shows the event's day and time and your answer, and is remembered",
+        DragonworldDB.miniBar.wide == true and bar.event.label.text == N.MB_EVENT_WIDE:format("Raid", date("%d.%m %H:%M", raid.when),
+            ns.MiniBarCountdown(raid.when - time()), N.MB_NOT_ANSWERED), bar.event.label.text)
+    check("mini bar: ...and the wheels' names beside their icons", bar.wheels[1].label:IsShown() and bar.wheels[1]:GetWidth() > 30)
+    local wideWidth = bar:GetWidth()
+    menu.wide:SetChecked(false)
+    press(menu.wide)
+    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == nil and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown())
+
+    -- Size.
+    press(menu.larger)
+    press(menu.larger)
+    check("mini bar: + makes it larger, and it is remembered", bar:GetScale() == 1.2 and DragonworldDB.miniBar.scale == 1.2 and menu.size.text == "120%", menu.size.text)
+    for _ = 1, 10 do press(menu.larger) end
+    check("mini bar: ...up to 160 %", bar:GetScale() == 1.6)
+    for _ = 1, 20 do press(menu.smaller) end
+    check("mini bar: - makes it smaller, down to 70 %", bar:GetScale() == 0.7)
+    IsControlKeyDown = function() return true end
+    bar.scripts.OnMouseWheel(bar, 1)
+    check("mini bar: Ctrl + mouse wheel changes the size too", bar:GetScale() == 0.8)
+    IsControlKeyDown = nil
+    ns.ScaleMiniBar(0.2)
+    check("mini bar: back at 100 % nothing is saved", bar:GetScale() == 1 and DragonworldDB.miniBar.scale == nil)
+
     -- Moved, and back to the top.
     bar.scripts.OnDragStart(bar)
     bar:ClearAllPoints()

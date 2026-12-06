@@ -9,7 +9,9 @@
 --     the addon knows that: DW.UsesAddon)
 --   * new whispers and new lines in guild chat since you last looked (Alerts.lua)
 --   * the Raid wheel and the RP wheel (Modules\TacticsWheel.lua)
---   * the gear: which of these the bar shows
+--   * the gear: which of these the bar shows, how large it is, and "wide",
+--     where each part says more (the event's day and time and your answer,
+--     the gold earned beside the rate, the wheels' names)
 --   * the cross: closes the bar
 -- The button with a line at the top of the main window (left of its close
 -- button) puts the window away and shows the bar instead ("minimise").
@@ -20,6 +22,8 @@
 --   shown    true while the bar is out (it comes back after /reload and login)
 --   place    { point, relativePoint, x, y } where it was dragged to, or nil
 --   hide     { [part] = true } for the parts the player has turned off
+--   scale    the bar's size, 0.7 to 1.6 (nil = 1); Ctrl + mouse wheel over the bar too
+--   wide     true for the wide bar with more text
 --   session  { char, start, money, seen }: where gold per hour counts from.
 --            A /reload, or logging in again within 10 minutes on the same
 --            character, goes on with the same session.
@@ -34,6 +38,8 @@ local GAP = 2
 local ICON = 16
 local PAD = 8
 local EVENT_WIDTH = 170       -- the event's title is cut with "..." past this
+local EVENT_WIDTH_WIDE = 320  -- ...and on the wide bar
+local MIN_SCALE, MAX_SCALE, SCALE_STEP = 0.7, 1.6, 0.1
 local TICK = 1                -- seconds between updates of the countdown and the gold
 local COUNT_EVERY = 5         -- ticks between counts of who is online and what is new
 local SESSION_GAP = 600       -- logged out longer than this: a new gold session
@@ -83,6 +89,17 @@ end
 local function PartOn(key)
     local saved = Saved()
     return not (saved and saved.hide[key])
+end
+
+local function IsWide()
+    local saved = Saved()
+    return saved ~= nil and saved.wide == true
+end
+
+local function Scale()
+    local saved = Saved()
+    local scale = saved and tonumber(saved.scale) or 1
+    return math.max(MIN_SCALE, math.min(MAX_SCALE, scale))
 end
 
 -- Small things ---------------------------------------------------------------------
@@ -415,6 +432,50 @@ local function Place()
     end
 end
 
+local function ApplyScale()
+    if bar then
+        bar:SetScale(Scale())
+    end
+    if menu and menu.size then
+        menu.size:SetText(("%d%%"):format(math.floor(Scale() * 100 + 0.5)))
+    end
+end
+
+-- Makes the bar larger (step > 0) or smaller, within its limits. The bar
+-- keeps its place on the screen: SetScale scales its offsets too, so they
+-- are given again in the new scale.
+function DW.ScaleMiniBar(step)
+    local saved = Saved()
+    if not saved then
+        return
+    end
+    local before = Scale()
+    local after = math.floor((before + step) * 10 + 0.5) / 10
+    after = math.max(MIN_SCALE, math.min(MAX_SCALE, after))
+    saved.scale = after ~= 1 and after or nil
+    if bar and after ~= before then
+        local point, relativeTo, relativePoint, x, y = bar:GetPoint(1)
+        if point and type(x) == "number" and type(y) == "number" then
+            bar:ClearAllPoints()
+            bar:SetPoint(point, relativeTo or UIParent, relativePoint or point, x * before / after, y * before / after)
+            if saved.place then
+                SavePlace()
+            end
+        end
+    end
+    ApplyScale()
+end
+
+function DW.SetMiniBarWide(on)
+    local saved = Saved()
+    if saved then
+        saved.wide = on and true or nil
+    end
+    if Refresh then
+        Refresh()
+    end
+end
+
 local function CreateMenu()
     local m = CreateFrame("Frame", "DragonworldMiniBarMenu", bar, "BackdropTemplate")
     m:SetBackdrop(DW.PANEL_BACKDROP)
@@ -445,6 +506,45 @@ local function CreateMenu()
         m.checks[index] = check
         y = y - 24
     end
+    -- Wide: more text in each part.
+    m.wide = CreateFrame("CheckButton", nil, m, "UICheckButtonTemplate")
+    m.wide:SetSize(24, 24)
+    m.wide:SetPoint("TOPLEFT", 8, y - 6)
+    m.wide.text = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.wide.text:SetPoint("LEFT", m.wide, "RIGHT", 4, 0)
+    m.wide.text:SetJustifyH("LEFT")
+    m.wide:SetScript("OnClick", function(self)
+        DW.SetMiniBarWide(self:GetChecked())
+    end)
+    y = y - 30
+
+    -- Size: smaller, the percentage, larger.
+    m.sizeLabel = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.sizeLabel:SetPoint("TOPLEFT", 12, y - 6)
+    m.smaller = DW.CreateChip(m, 24, 22)
+    m.smaller.label:SetJustifyH("CENTER")
+    m.smaller.label:ClearAllPoints()
+    m.smaller.label:SetPoint("CENTER")
+    m.smaller.label:SetText("-")
+    m.smaller:SetPoint("TOPLEFT", 100, y - 2)
+    m.smaller:SetScript("OnClick", function()
+        DW.ScaleMiniBar(-SCALE_STEP)
+    end)
+    m.size = m:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    m.size:SetPoint("LEFT", m.smaller, "RIGHT", 4, 0)
+    m.size:SetWidth(44)
+    m.size:SetJustifyH("CENTER")
+    m.larger = DW.CreateChip(m, 24, 22)
+    m.larger.label:SetJustifyH("CENTER")
+    m.larger.label:ClearAllPoints()
+    m.larger.label:SetPoint("CENTER")
+    m.larger.label:SetText("+")
+    m.larger:SetPoint("LEFT", m.size, "RIGHT", 4, 0)
+    m.larger:SetScript("OnClick", function()
+        DW.ScaleMiniBar(SCALE_STEP)
+    end)
+    y = y - 28
+
     m.reset = DW.CreateChip(m, 180, 22)
     m.reset.label:SetJustifyH("CENTER")
     m.reset:SetPoint("TOPLEFT", 10, y - 6)
@@ -456,7 +556,7 @@ local function CreateMenu()
         Place()
         m:Hide()
     end)
-    m:SetSize(200, -y + 38)
+    m:SetSize(210, -y + 38)
     m:Hide()
     return m
 end
@@ -479,6 +579,10 @@ local function ShowMenu()
         check:SetChecked(PartOn(check.part))
     end
     menu.reset.label:SetText(L.MB_MENU_RESET)
+    menu.wide.text:SetText(L.MB_MENU_WIDE)
+    menu.wide:SetChecked(IsWide())
+    menu.sizeLabel:SetText(L.MB_MENU_SIZE)
+    ApplyScale()
     menu:ClearAllPoints()
     -- Under the bar when there is room, else over it.
     local top = bar:GetBottom()
@@ -509,6 +613,13 @@ local function CreateBar()
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         SavePlace()
+    end)
+    -- Ctrl + mouse wheel over the bar: larger or smaller.
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta)
+        if type(IsControlKeyDown) == "function" and IsControlKeyDown() then
+            DW.ScaleMiniBar(delta > 0 and SCALE_STEP or -SCALE_STEP)
+        end
     end)
     f:Hide()
     bar = f
@@ -564,6 +675,9 @@ local function CreateBar()
     for index, info in ipairs({ { module = "raidwheel", rp = false }, { module = "rpwheel", rp = true } }) do
         local button = CreateIconButton(DW.ICON)
         button.info = info
+        -- The name beside the icon, on the wide bar.
+        button.label:ClearAllPoints()
+        button.label:SetPoint("LEFT", button, "LEFT", 5 + ICON + 4, 0)
         button:SetScript("OnClick", function(self, mouse)
             HideTip()
             if mouse == "RightButton" then
@@ -612,6 +726,7 @@ local function CreateBar()
         end
     end)
     Place()
+    ApplyScale()
     return f
 end
 
@@ -644,20 +759,27 @@ Refresh = function()
     if not bar or not bar:IsShown() then
         return
     end
-    -- The event.
+    local wide = IsWide()
+    -- The event. Wide: also the day and time, and your answer.
     local event = NextEvent()
     bar.event.wanted = PartOn("event") and DW.CanUseModule("events")
-    if event then
+    if event and wide then
+        local answer = event.status and STATUS_TEXT[event.status] and L[STATUS_TEXT[event.status]] or L.MB_NOT_ANSWERED
+        bar.event.label:SetText(L.MB_EVENT_WIDE:format(event.title or "?", date("%d.%m %H:%M", event.when),
+            Countdown(event.when - time()), answer))
+    elseif event then
         bar.event.label:SetText(("%s |cffffd100%s|r"):format(event.title or "?", Countdown(event.when - time())))
     else
         bar.event.label:SetText("|cff999999" .. L.MB_NO_EVENT .. "|r")
     end
-    Fit(bar.event, EVENT_WIDTH)
+    Fit(bar.event, wide and EVENT_WIDTH_WIDE or EVENT_WIDTH)
 
     -- Gold per hour.
     bar.gold.wanted = PartOn("gold")
     local earned, _, perHour = DW.GoldPerHour()
-    if perHour then
+    if perHour and wide then
+        bar.gold.label:SetText(L.MB_GOLD_WIDE:format(L.MB_PER_HOUR:format(SignedCoins(perHour)), SignedCoins(earned)))
+    elseif perHour then
         bar.gold.label:SetText(L.MB_PER_HOUR:format(SignedCoins(perHour)))
     else
         bar.gold.label:SetText(earned and SignedCoins(earned) or "-")
@@ -695,6 +817,18 @@ Refresh = function()
             button.icon:SetTexture(module.icon or DW.ICON)
         end
         button.on:SetShown(DW.WheelShowing and DW.WheelShowing(button.info.rp) and true or false)
+        -- Wide: the wheel's name beside its icon.
+        button.icon:ClearAllPoints()
+        if wide and module then
+            button.label:SetText(L[module.titleKey])
+            button.label:Show()
+            button.icon:SetPoint("LEFT", 5, 0)
+            button:SetWidth(math.ceil(5 + ICON + 4 + (button.label:GetStringWidth() or 0) + 7))
+        else
+            button.label:Hide()
+            button.icon:SetPoint("CENTER")
+            button:SetWidth(HEIGHT - 4)
+        end
     end
     Layout()
 end
