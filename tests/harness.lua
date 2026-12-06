@@ -27400,12 +27400,12 @@ end
     local labels = {}
     for _, c in ipairs(menu.checks) do labels[#labels + 1] = c.text.text end
     check("mini bar: the gear's list marks what is only on the wide bar",
-        #menu.checks == 10 and labels[6] == N.MB_WIDE_ONLY:format(N.MB_PART_STATUS) and labels[1] == N.MB_PART_EVENT, table.concat(labels, ", "))
-    menu.checks[8]:SetChecked(false)
-    menu.checks[8].scripts.OnClick(menu.checks[8])
+        #menu.checks == 11 and labels[7] == N.MB_WIDE_ONLY:format(N.MB_PART_STATUS) and labels[1] == N.MB_PART_EVENT, table.concat(labels, ", "))
+    menu.checks[9]:SetChecked(false)
+    menu.checks[9].scripts.OnClick(menu.checks[9])
     check("mini bar: ...and each of those can be turned off", not bar.bags:IsShown() and DragonworldDB.miniBar.hide.bags == true)
-    menu.checks[8]:SetChecked(true)
-    menu.checks[8].scripts.OnClick(menu.checks[8])
+    menu.checks[9]:SetChecked(true)
+    menu.checks[9].scripts.OnClick(menu.checks[9])
     local wideWidth = bar:GetWidth()
     menu.wide:SetChecked(false)
     press(menu.wide)
@@ -27426,6 +27426,44 @@ end
     IsControlKeyDown = nil
     ns.ScaleMiniBar(0.2)
     check("mini bar: back at 100 % nothing is saved", bar:GetScale() == 1 and DragonworldDB.miniBar.scale == nil)
+
+    -- The XP line.
+    check("mini bar: no XP line where the game tells no XP (or at the highest level)", not bar.xpLine:IsShown())
+    FAKE_XP, FAKE_XP_MAX, FAKE_RESTED = 1000, 4000, 1000
+    UnitXP = function() return FAKE_XP end
+    UnitXPMax = function() return FAKE_XP_MAX end
+    GetXPExhaustion = function() return FAKE_RESTED end
+    character.level = 30
+    ns.ResetGoldSession()
+    ns.MiniBarTick()
+    local line = bar.xpLine
+    check("mini bar: a thin XP line under the bar, a quarter full, and the rested XP after it",
+        line:IsShown() and select(3, line:GetPoint(1)) == "BOTTOMLEFT" and math.abs(line.fill:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01
+        and math.abs(line.rested:GetWidth() - (bar:GetWidth() - 2) / 4) < 0.01)
+    FAKE_XP = 3500
+    ns.NoteMiniBarXP()
+    FAKE_XP, FAKE_XP_MAX = 500, 5000 -- a level-up: 500 left of the old level, 500 into the new
+    ns.NoteMiniBarXP()
+    CLOCK_SHIFT = CLOCK_SHIFT + 1800
+    local gained, secs, rate, toLevel = ns.XPPerHour()
+    check("mini bar: XP this session counts over a level-up, and gives XP per hour and the time to the next level",
+        gained == 3500 and secs == 1800 and rate == 7000 and math.abs(toLevel - 4500 / 7000 * 3600) < 0.01, tostring(gained) .. " " .. tostring(rate))
+    local text = tip(line)
+    check("mini bar: ...as its tooltip says", text:find(N.MB_XP_RATE .. " = 7.0k", 1, true) ~= nil and text:find(N.MB_XP_TO_LEVEL .. " = 39 min", 1, true) ~= nil, text)
+    menu.wide:SetChecked(true)
+    press(menu.wide)
+    check("mini bar: the wide bar says it in text too", bar.xp:IsShown() and bar.xp.label.text == N.MB_XP_WIDE:format("7.0k", "39 min"), bar.xp.label.text)
+    menu.wide:SetChecked(false)
+    press(menu.wide)
+    menu.xpAbove:SetChecked(true)
+    press(menu.xpAbove)
+    check("mini bar: the XP line can go over the bar", select(3, line:GetPoint(1)) == "TOPLEFT" and DragonworldDB.miniBar.xpAbove == true)
+    menu.xpAbove:SetChecked(false)
+    press(menu.xpAbove)
+    character.level = 60
+    ns.MiniBarTick()
+    check("mini bar: at level 60 the XP line is gone", not line:IsShown())
+    UnitXP, UnitXPMax, GetXPExhaustion, character.level = nil, nil, nil, nil
 
     -- Moved, and back to the top.
     bar.scripts.OnDragStart(bar)

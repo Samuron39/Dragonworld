@@ -9,6 +9,9 @@
 --     the addon knows that: DW.UsesAddon)
 --   * new whispers and new lines in guild chat since you last looked (Alerts.lua)
 --   * the Raid wheel and the RP wheel (Modules\TacticsWheel.lua)
+--   * a thin XP line under the bar (or over it), with the rested XP in blue;
+--     its tooltip has XP this session, XP per hour and the time to the next
+--     level. Not at the highest level.
 --   Only on the wide bar (each can be turned off too):
 --   * your status (Questing / Open for dungeons / Busy), as in the main window
 --   * the pinned announcement, or the newest one (Modules\Kunngjoringer.lua)
@@ -30,7 +33,9 @@
 --   hide     { [part] = true } for the parts the player has turned off
 --   scale    the bar's size, 0.7 to 1.6 (nil = 1); Ctrl + mouse wheel over the bar too
 --   wide     true for the wide bar with more text
---   session  { char, start, money, seen }: where gold per hour counts from.
+--   xpAbove  true when the XP line is over the bar, not under it
+--   session  { char, start, money, seen, xp, xpLast, xpLastMax }: where gold
+--            and XP per hour count from (xp = XP gained, also over level-ups).
 --            A /reload, or logging in again within 10 minutes on the same
 --            character, goes on with the same session.
 --
@@ -52,6 +57,8 @@ local SESSION_GAP = 600       -- logged out longer than this: a new gold session
 local MIN_GOLD_TIME = 60      -- gold per hour is shown after this many seconds
 local MAX_ONLINE_NAMES = 20   -- names in the tooltip of "online"
 local FEW_FREE_SLOTS = 5      -- free bag slots shown in red at or below this
+local XP_HEIGHT = 4           -- the thin XP line
+local MAX_LEVEL = 60
 local ANN_WIDTH = 200         -- the announcement's title is cut with "..." past this
 
 local EVENT_ICON = "Interface\\Icons\\INV_Scroll_03"
@@ -67,6 +74,7 @@ local PARTS = {
     { key = "online", labelKey = "MB_PART_ONLINE" },
     { key = "chat", labelKey = "MB_PART_CHAT" },
     { key = "wheels", labelKey = "MB_PART_WHEELS" },
+    { key = "xp", labelKey = "MB_PART_XP" },
     { key = "status", labelKey = "MB_PART_STATUS", wideOnly = true },
     { key = "ann", labelKey = "MB_PART_ANN", wideOnly = true },
     { key = "bags", labelKey = "MB_PART_BAGS", wideOnly = true },
@@ -177,6 +185,49 @@ local function HideTip()
     GameTooltip:Hide()
 end
 
+-- XP ----------------------------------------------------------------------------------
+
+local function Plain(value)
+    if type(value) ~= "number" or (DW.IsSecret and DW.IsSecret(value)) then
+        return nil
+    end
+    return value
+end
+
+-- XP now, XP for the level, rested XP and the level; nil at the highest
+-- level, or where the game does not tell.
+function DW.ReadXP()
+    if type(UnitXP) ~= "function" or type(UnitXPMax) ~= "function" then
+        return nil
+    end
+    local level = Plain(UnitLevel and UnitLevel("player"))
+    local top = type(GetMaxPlayerLevel) == "function" and Plain(GetMaxPlayerLevel()) or MAX_LEVEL
+    if level and top and level >= top then
+        return nil
+    end
+    if type(IsXPUserDisabled) == "function" and IsXPUserDisabled() == true then
+        return nil
+    end
+    local xp, max = Plain(UnitXP("player")), Plain(UnitXPMax("player"))
+    if not xp or not max or max <= 0 then
+        return nil
+    end
+    local rested = type(GetXPExhaustion) == "function" and Plain(GetXPExhaustion()) or 0
+    return xp, max, rested or 0, level
+end
+
+-- "12 345" as "12.3k", for the short texts.
+local function Short(number)
+    number = math.floor(number + 0.5)
+    if math.abs(number) >= 10000 then
+        return ("%.0fk"):format(number / 1000)
+    elseif math.abs(number) >= 1000 then
+        return ("%.1fk"):format(number / 1000)
+    end
+    return tostring(number)
+end
+DW.MiniBarShort = Short -- for the tests
+
 -- Gold per hour --------------------------------------------------------------------
 
 local function MyKey()
@@ -208,7 +259,9 @@ local function Session()
         stale = true
     end
     if stale then
-        session = { char = MyKey(), start = now, money = money }
+        session = { char = MyKey(), start = now, money = money, xp = 0 }
+        local xp, max = DW.ReadXP()
+        session.xpLast, session.xpLastMax = xp, max
         saved.session = session
     end
     sessionChecked = true
@@ -216,7 +269,43 @@ local function Session()
     return session
 end
 
--- Starts counting again from now (a click on the gold).
+-- Adds the XP gained since it was last read to the session: across a
+-- level-up, what was left of the old level and what is had of the new one.
+local function NoteXP()
+    local session = Session()
+    local xp, max = DW.ReadXP()
+    if not session or not xp then
+        return
+    end
+    local last, lastMax = tonumber(session.xpLast), tonumber(session.xpLastMax)
+    if last and lastMax then
+        local gained = xp - last
+        if gained < 0 then
+            gained = math.max(0, lastMax - last) + xp
+        end
+        session.xp = (tonumber(session.xp) or 0) + gained
+    end
+    session.xpLast, session.xpLastMax = xp, max
+end
+DW.NoteMiniBarXP = NoteXP -- for the tests
+
+-- XP gained this session, seconds counted, XP per hour (nil the first
+-- minute) and seconds to the next level at that pace (nil without a pace).
+function DW.XPPerHour()
+    NoteXP()
+    local session = Session()
+    local xp, max = DW.ReadXP()
+    if not session or not xp then
+        return nil
+    end
+    local gained = tonumber(session.xp) or 0
+    local seconds = math.max(0, time() - session.start)
+    local perHour = seconds >= MIN_GOLD_TIME and gained * 3600 / seconds or nil
+    local toLevel = perHour and perHour > 0 and (max - xp) / perHour * 3600 or nil
+    return gained, seconds, perHour, toLevel
+end
+
+-- Starts counting again from now (a click on the gold or the XP line).
 function DW.ResetGoldSession()
     local saved = Saved()
     if saved then
@@ -446,6 +535,24 @@ local function GoldTooltip(self)
     })
 end
 
+local function XPTooltip(self)
+    local xp, max, rested, level = DW.ReadXP()
+    if not xp then
+        return
+    end
+    local gained, _, perHour, toLevel = DW.XPPerHour()
+    local lines = {
+        { L.MB_XP_LEVEL:format(level or 0), ("%d / %d (%d%%)"):format(xp, max, math.floor(xp * 100 / max)) },
+        { L.MB_XP_RESTED, rested > 0 and Short(rested) or "-" },
+        { L.MB_XP_SESSION, "+" .. Short(gained or 0) },
+        { L.MB_XP_RATE, perHour and Short(perHour) or "-" },
+        { L.MB_XP_TO_LEVEL, toLevel and Countdown(toLevel) or "-" },
+        " ",
+        L.MB_XP_RESET_TIP,
+    }
+    Tip(self, L.MB_PART_XP, lines)
+end
+
 local function OnlineTooltip(self)
     local lines = {}
     if counts.users then
@@ -578,6 +685,22 @@ local function CreateMenu()
     m.wide:SetScript("OnClick", function(self)
         DW.SetMiniBarWide(self:GetChecked())
     end)
+    y = y - 26
+
+    -- The XP line over the bar instead of under it.
+    m.xpAbove = CreateFrame("CheckButton", nil, m, "UICheckButtonTemplate")
+    m.xpAbove:SetSize(24, 24)
+    m.xpAbove:SetPoint("TOPLEFT", 8, y - 6)
+    m.xpAbove.text = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.xpAbove.text:SetPoint("LEFT", m.xpAbove, "RIGHT", 4, 0)
+    m.xpAbove.text:SetJustifyH("LEFT")
+    m.xpAbove:SetScript("OnClick", function(self)
+        local saved = Saved()
+        if saved then
+            saved.xpAbove = self:GetChecked() and true or nil
+        end
+        Refresh()
+    end)
     y = y - 30
 
     -- Size: smaller, the percentage, larger.
@@ -643,6 +766,9 @@ local function ShowMenu()
     menu.reset.label:SetText(L.MB_MENU_RESET)
     menu.wide.text:SetText(L.MB_MENU_WIDE)
     menu.wide:SetChecked(IsWide())
+    menu.xpAbove.text:SetText(L.MB_MENU_XP_ABOVE)
+    local saved = Saved()
+    menu.xpAbove:SetChecked(saved ~= nil and saved.xpAbove == true)
     menu.sizeLabel:SetText(L.MB_MENU_SIZE)
     ApplyScale()
     menu:ClearAllPoints()
@@ -755,6 +881,37 @@ local function CreateBar()
         end
         f.wheels[index] = button
     end
+
+    -- The thin XP line, under (or over) the bar, as wide as the bar.
+    local line = CreateFrame("Button", nil, f, "BackdropTemplate")
+    line:SetHeight(XP_HEIGHT + 2)
+    line:SetBackdrop(DW.PANEL_BACKDROP)
+    line:SetBackdropColor(0, 0, 0, 0.75)
+    line:SetBackdropBorderColor(0.45, 0.37, 0.12, 1)
+    line.rested = line:CreateTexture(nil, "BORDER")
+    line.rested:SetColorTexture(0.00, 0.39, 0.88, 0.55)
+    line.rested:SetHeight(XP_HEIGHT)
+    line.fill = line:CreateTexture(nil, "ARTWORK")
+    line.fill:SetColorTexture(0.58, 0.00, 0.55, 1)
+    line.fill:SetHeight(XP_HEIGHT)
+    line.fill:SetPoint("LEFT", 1, 0)
+    line.rested:SetPoint("LEFT", line.fill, "RIGHT", 0, 0)
+    line:SetScript("OnEnter", XPTooltip)
+    line:SetScript("OnLeave", HideTip)
+    line:SetScript("OnClick", function(self)
+        DW.ResetGoldSession()
+        XPTooltip(self)
+    end)
+    line:Hide()
+    f.xpLine = line
+
+    -- On the wide bar, XP per hour and the time to the next level as text too.
+    f.xp = CreatePart("xp", "Interface\\Icons\\INV_Misc_Book_09")
+    f.xp:SetScript("OnClick", function(self)
+        DW.ResetGoldSession()
+        XPTooltip(self)
+    end)
+    f.xp.Tooltip = XPTooltip
 
     -- Only on the wide bar ---------------------------------------------------------
 
@@ -880,6 +1037,7 @@ Layout = function()
     put(bar.logo, true)
     put(bar.event, bar.event.wanted)
     put(bar.gold, bar.gold.wanted)
+    put(bar.xp, bar.xp.wanted)
     put(bar.online, bar.online.wanted)
     put(bar.chat, bar.chat.wanted)
     for _, button in ipairs(bar.wheels) do
@@ -898,7 +1056,30 @@ Layout = function()
     put(bar.quest, bar.quest.wanted)
     put(bar.gear, true)
     put(bar.close, true)
-    bar:SetWidth(x + 4 - GAP + 4)
+    local width = x + 4 - GAP + 4
+    bar:SetWidth(width)
+
+    -- The XP line.
+    local line = bar.xpLine
+    local xp, max, rested = DW.ReadXP()
+    line:SetShown(PartOn("xp") and xp ~= nil)
+    if xp then
+        line:ClearAllPoints()
+        local saved = Saved()
+        if saved and saved.xpAbove then
+            line:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, -1)
+            line:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, -1)
+        else
+            line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 1)
+            line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, 1)
+        end
+        local inner = width - 2
+        local done = math.max(0, math.min(1, xp / max))
+        local restedPart = math.max(0, math.min(1 - done, (rested or 0) / max))
+        line.fill:SetWidth(math.max(0.01, inner * done))
+        line.rested:SetWidth(math.max(0.01, inner * restedPart))
+        line.rested:SetShown(restedPart > 0)
+    end
 end
 
 -- Writes every part's text, and which parts show.
@@ -932,6 +1113,14 @@ Refresh = function()
         bar.gold.label:SetText(earned and SignedCoins(earned) or "-")
     end
     Fit(bar.gold)
+
+    -- XP per hour and the time to the next level, on the wide bar.
+    local xpGained, _, xpRate, toLevel = DW.XPPerHour()
+    bar.xp.wanted = wide and PartOn("xp") and xpGained ~= nil
+    if bar.xp.wanted then
+        bar.xp.label:SetText(L.MB_XP_WIDE:format(xpRate and Short(xpRate) or "-", toLevel and Countdown(toLevel) or "-"))
+        Fit(bar.xp)
+    end
 
     -- Online.
     bar.online.wanted = PartOn("online") and DW.IsMember()
@@ -1084,14 +1273,17 @@ frame:SetScript("OnEvent", function(_, event)
         Session()
     elseif event == "PLAYER_MONEY" then
         Session()
-    elseif event == "BAG_UPDATE_DELAYED" then
+    elseif event == "BAG_UPDATE_DELAYED" or event == "UPDATE_EXHAUSTION" then
+        Refresh()
+    elseif event == "PLAYER_XP_UPDATE" or event == "PLAYER_LEVEL_UP" then
+        NoteXP()
         Refresh()
     elseif DW.IsMiniBarShown() then
         CountOnline()
         Refresh()
     end
 end)
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "PLAYER_MONEY", "GUILD_ROSTER_UPDATE", "BAG_UPDATE_DELAYED" }) do
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "PLAYER_MONEY", "GUILD_ROSTER_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION" }) do
     pcall(frame.RegisterEvent, frame, event)
 end
 
