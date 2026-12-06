@@ -3058,6 +3058,12 @@ local function CreateWindow()
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -2)
+    -- The template's own click goes through the game's HideUIPanel, which
+    -- does nothing during a fight. Hide the window directly, as Escape does.
+    close:SetScript("OnClick", function()
+        f:Hide()
+    end)
+    f.closeButton = close
     Look.CreateMinimise(f)
 
     -- The status buttons at the top right, in line with the guild name.

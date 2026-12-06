@@ -519,6 +519,11 @@ local function CreateView(window)
 
     local closeX = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     closeX:SetPoint("TOPRIGHT", -2, -2)
+    -- The template's own click goes through the game's HideUIPanel, which
+    -- does nothing during a fight. Hide the window directly, as Escape does.
+    closeX:SetScript("OnClick", function()
+        f:Hide()
+    end)
 
     -- Buttons at the bottom.
     f.gameButton = DW.CreateChip(f, 170, 26)

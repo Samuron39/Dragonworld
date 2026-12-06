@@ -31,6 +31,7 @@ Things learned while building Dragonworld that are easy to get wrong. The game i
 - **EditBox:** `SetMaxBytes(n)` lets only n - 1 bytes in. Use `SetMaxLetters(n)` for an exact character count.
 - **Professions:** confirmed in game: `C_TradeSkillUI.GetAllRecipeIDs`, `GetRecipeInfo(id).learned`, `GetRecipeSchematic` while your own profession window is open. `C_TradeSkillUI.GetTradeSkillListLink()` gives `|Htrade:<playerGUID>:<spellID>:<skillLineID>|h[Name]|h`, but opening another player's profession link did nothing between two guildmates. `GetBaseProfessionInfo()` also describes a linked profession: check `IsTradeSkillLinked()`. The professions frame shows only professions where `C_TradeSkillUI.CanTradeSkillShowCraftingUI(spellID)` is true, so gathering professions have no recipe window.
 - **Legacy points** (account-wide, "Legacy Points 2 / 65"): no documented API; third-party addons read them as `C_MajorFactions.GetCurrentRenownLevel(2802)`, max `C_Traits.GetMaxAvailableTraitCurrency(4225, false)`. `GetTotalAchievementPoints()` is not it. Not confirmed in Dragonworld.
+- **`UIPanelCloseButton` in a fight:** its own click (HideUIPanel) does nothing during a fight on Forever, while Escape (UISpecialFrames, a plain Hide) works. Seen in the game 2026-12-06 on the main window. Every close button the addon makes from that template sets its own OnClick that hides the frame directly.
 
 ## Read from Blizzard's source and other addons (not yet tried in Dragonworld)
 

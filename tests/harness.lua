@@ -27540,6 +27540,12 @@ end
     end
     win:Hide()
 
+    -- The close button hides the window itself (the template's HideUIPanel does nothing in a fight).
+    ns.OpenModule("home")
+    check("main window: its close button has its own click", win.closeButton.scripts.OnClick ~= nil)
+    win.closeButton.scripts.OnClick(win.closeButton)
+    check("main window: ...which closes it", not win:IsShown())
+
     -- Put things back.
     DragonworldDB.modules.events.events = keptEvents
     fakeMoney, CLOCK_SHIFT = keptMoney, keptShift
