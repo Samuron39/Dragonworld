@@ -9727,7 +9727,7 @@ rsChip.scripts.OnClick(rsChip)
             return np == "TOPLEFT" and nx == 224 and ny == -50 and np2 == "RIGHT" and nx2 == -14
                 and dp == "TOPRIGHT" and dx == -14 and dy == -72 and dy <= ny - 20
                 and pp == "RIGHT" and prel == gc.whisperDelete and prelPoint == "LEFT"
-                and cp == "TOPLEFT" and cx == 224 and cy == -126 and cy <= dy - gc.whisperDelete:GetHeight() -- under the read-aloud row at -98
+                and cp == "TOPLEFT" and cx == 224 and cy == -132 and cy <= dy - gc.whisperDelete:GetHeight() -- under the read-aloud row at -98
         end)())
     gc.whisperPopout:Fire("OnEnter")
     check("...which explains itself", GameTooltip.lines[2] == ns.strings.nb.GC_POPOUT_TIP)
@@ -25934,7 +25934,7 @@ end)()
     check("read chat: the conversation you look at has a Read aloud button, the voice it is read with and a box for reading at once",
         gc.whisperRead:IsShown() and gc.whisperRead.label.text == E.GC_SPEAK and gc.whisperVoice:IsShown()
         and gc.whisperVoice.label.text == E.GC_VOICE:format(E.GC_VOICE_AUTO) and gc.whisperAuto:IsShown() and not gc.whisperAuto:GetChecked()
-        and gc.whisperAuto.label.text == E.GC_SPEAK_AUTO and select(5, gc.whisperChat:GetPoint()) == -126 and select(5, gc.whisperRead:GetPoint()) == -98)
+        and gc.whisperAuto.label.text == E.GC_SPEAK_AUTO and select(5, gc.whisperChat:GetPoint()) == -132 and select(5, gc.whisperRead:GetPoint()) == -98)
     check("read chat: a whisper is not read by itself while the box is not ticked, and the character's ID is kept for later",
         #spoken == before and quill ~= nil and quill.guid == "Player-9-Quill" and quill.speak == nil and quill.voice == nil)
     gc.whisperRead:Fire("OnEnter")

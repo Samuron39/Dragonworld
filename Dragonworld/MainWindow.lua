@@ -206,13 +206,67 @@ function DW.MakeSegments(chips)
 end
 
 -- A framed panel for a module to put a list or a text in: a slightly
--- lighter surface with a thin line around it.
+-- lighter surface with a thin line around it. It is drawn on the parent
+-- itself, under everything else on it (the BACKGROUND layer), so it never
+-- covers the parent's own texts or its children. Place it with SetPoint
+-- like a texture; Show, Hide and SetShown take the lines along.
 function DW.CreateInset(parent)
-    local inset = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    inset:SetBackdrop(CHIP_BACKDROP)
-    inset:SetBackdropColor(0.07, 0.07, 0.09, 0.80)
-    inset:SetBackdropBorderColor(0.20, 0.20, 0.23, 1)
-    inset:SetFrameLevel(math.max(0, parent:GetFrameLevel()))
+    local inset = parent:CreateTexture(nil, "BACKGROUND")
+    inset:SetColorTexture(0.07, 0.07, 0.09, 0.80)
+    local edges = {}
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local edge = parent:CreateTexture(nil, "BORDER")
+        edge:SetColorTexture(1, 1, 1, 0.10)
+        if side == "TOP" or side == "BOTTOM" then
+            edge:SetPoint(side .. "LEFT", inset, side .. "LEFT", 0, 0)
+            edge:SetPoint(side .. "RIGHT", inset, side .. "RIGHT", 0, 0)
+            edge:SetHeight(1)
+        else
+            edge:SetPoint("TOP" .. side, inset, "TOP" .. side, 0, 0)
+            edge:SetPoint("BOTTOM" .. side, inset, "BOTTOM" .. side, 0, 0)
+            edge:SetWidth(1)
+        end
+        edges[#edges + 1] = edge
+    end
+    local show, hide = inset.Show, inset.Hide
+    function inset:Show()
+        show(self)
+        for _, edge in ipairs(edges) do
+            edge:Show()
+        end
+    end
+    function inset:Hide()
+        hide(self)
+        for _, edge in ipairs(edges) do
+            edge:Hide()
+        end
+    end
+    function inset:SetShown(shown)
+        if shown then
+            self:Show()
+        else
+            self:Hide()
+        end
+    end
+    -- A thin line across the panel, y below its top: under a header.
+    function inset:AddLine(y)
+        local line = parent:CreateTexture(nil, "BORDER")
+        line:SetColorTexture(1, 1, 1, 0.08)
+        line:SetPoint("TOPLEFT", self, "TOPLEFT", 1, -y)
+        line:SetPoint("TOPRIGHT", self, "TOPRIGHT", -1, -y)
+        line:SetHeight(1)
+        edges[#edges + 1] = line
+        return line
+    end
+    return inset
+end
+
+-- A framed panel around a scrolling list (and its scroll bar on the right),
+-- drawn on the list's parent. For a list that is always shown with its page.
+function DW.FrameList(scroll, barWidth)
+    local inset = DW.CreateInset(scroll:GetParent())
+    inset:SetPoint("TOPLEFT", scroll, "TOPLEFT", -4, 4)
+    inset:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", barWidth or 24, -4)
     return inset
 end
 
