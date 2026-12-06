@@ -34,7 +34,11 @@ local PAD = 14
 local HEADER_HEIGHT = 84
 local LOGO_SIZE = 88
 local SIDEBAR_WIDTH = 190
-local CHIP_HEIGHT, CHIP_GAP = 40, 8
+local CHIP_HEIGHT = 40
+-- The tabs in the menu on the left: flat rows, with a thin line between the
+-- groups of tabs (TAB_GROUP).
+local NAV_HEIGHT, NAV_GAP = 30, 2
+local NAV_LINE_SPACE = 11 -- the room a line between two groups takes
 local LANGUAGE_CHIP_WIDTH = 80 -- seven languages side by side under Settings
 
 -- The decorative font the game uses in quest titles. If it does not exist,
@@ -65,35 +69,151 @@ local compactDock      -- the game window the compact view was opened from
 
 -- Chips -----------------------------------------------------------------------
 
+-- A flat box with a thin line around it: chips, buttons and the panels the
+-- modules draw inside their tabs all use it, so the window reads as one calm
+-- surface instead of many heavy frames.
 local CHIP_BACKDROP = {
     bgFile = "Interface\\Buttons\\WHITE8X8",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeSize = 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
 }
 
 -- The same frame is used by modules that make their own small boxes (e.g. the date picker).
 DW.PANEL_BACKDROP = CHIP_BACKDROP
 
+local GOLD = { 1.00, 0.82, 0.00 }
+
+-- A chip has a look: what it is for decides how it is drawn, so that the
+-- tabs in the menu, a row of tabs, a row of filters and a button that does
+-- something do not all look the same.
+--   (none)    a button: a dark box with a thin grey line
+--   "nav"     a tab in the menu on the left: no box, a gold bar when open
+--   "tab"     one of a row of tabs at the top of a page: text with a gold
+--             line under it when chosen (DW.MakeTabs)
+--   "segment" one of a row of filters, joined into one box (DW.MakeSegments)
+--   "row"     a line in a list: no box, a gold bar when chosen
+local function Bar(chip)
+    if not chip.bar then
+        chip.bar = chip:CreateTexture(nil, "OVERLAY")
+        chip.bar:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        if chip.look == "tab" then
+            chip.bar:SetPoint("BOTTOMLEFT", 0, 0)
+            chip.bar:SetPoint("BOTTOMRIGHT", 0, 0)
+            chip.bar:SetHeight(2)
+        else
+            chip.bar:SetPoint("TOPLEFT", 0, 0)
+            chip.bar:SetPoint("BOTTOMLEFT", 0, 0)
+            chip.bar:SetWidth(3)
+        end
+    end
+    return chip.bar
+end
+
+local function PaintFlat(chip)
+    -- nav, tab and row: no box of their own, only a tint under the mouse.
+    local look = chip.look
+    if chip.dimmed then
+        chip:SetBackdropColor(0, 0, 0, 0)
+        chip.label:SetTextColor(0.40, 0.40, 0.40)
+    elseif chip.selected then
+        if look == "tab" then
+            chip:SetBackdropColor(0, 0, 0, 0)
+            chip.label:SetTextColor(1.00, 1.00, 1.00)
+        else
+            chip:SetBackdropColor(0.20, 0.15, 0.04, 0.90)
+            chip.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        end
+    elseif chip.hovered then
+        chip:SetBackdropColor(1, 1, 1, look == "tab" and 0 or 0.06)
+        chip.label:SetTextColor(1.00, 1.00, 1.00)
+    else
+        chip:SetBackdropColor(0, 0, 0, look == "row" and 0.25 or 0)
+        chip.label:SetTextColor(look == "tab" and 0.62 or 0.85, look == "tab" and 0.62 or 0.85, look == "tab" and 0.62 or 0.85)
+    end
+    chip:SetBackdropBorderColor(0, 0, 0, 0)
+    Bar(chip):SetShown(chip.selected and not chip.dimmed)
+    if chip.baseLine then
+        chip.baseLine:SetShown(not (chip.selected and not chip.dimmed))
+    end
+end
+
 local function PaintChip(chip)
+    if chip.look == "nav" or chip.look == "tab" or chip.look == "row" then
+        return PaintFlat(chip)
+    end
     if chip.dimmed then
         -- Cannot be selected (e.g. a day that has already passed).
         chip:SetBackdropColor(0.06, 0.06, 0.07, 0.60)
-        chip:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+        chip:SetBackdropBorderColor(0.20, 0.20, 0.22, 1)
         chip.label:SetTextColor(0.40, 0.40, 0.40)
     elseif chip.selected then
-        chip:SetBackdropColor(0.30, 0.22, 0.05, 0.95)
-        chip:SetBackdropBorderColor(1.00, 0.82, 0.00, 1)
-        chip.label:SetTextColor(1.00, 0.82, 0.00)
+        chip:SetBackdropColor(0.24, 0.18, 0.04, 0.95)
+        if chip.look == "segment" then
+            chip:SetBackdropBorderColor(0.45, 0.37, 0.12, 1)
+        else
+            chip:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
+        end
+        chip.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     elseif chip.hovered then
-        chip:SetBackdropColor(0.20, 0.20, 0.24, 0.95)
-        chip:SetBackdropBorderColor(0.80, 0.80, 0.80, 1)
+        chip:SetBackdropColor(0.17, 0.17, 0.20, 0.95)
+        chip:SetBackdropBorderColor(0.55, 0.55, 0.58, 1)
         chip.label:SetTextColor(1.00, 1.00, 1.00)
     else
-        chip:SetBackdropColor(0.10, 0.10, 0.12, 0.90)
-        chip:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
-        chip.label:SetTextColor(0.90, 0.90, 0.90)
+        chip:SetBackdropColor(0.09, 0.09, 0.11, 0.90)
+        chip:SetBackdropBorderColor(0.27, 0.27, 0.30, 1)
+        chip.label:SetTextColor(0.88, 0.88, 0.88)
     end
+end
+
+-- Gives a chip one of the looks above.
+function DW.SetChipLook(chip, look)
+    chip.look = look
+    if chip.bar then
+        chip.bar:Hide()
+        chip.bar = nil
+    end
+    PaintChip(chip)
+end
+
+-- A row of tabs at the top of a page (chips, left to right): text only, the
+-- chosen one white with a gold line under it, and a thin line under the
+-- rest of the row that ties the tabs together.
+function DW.MakeTabs(chips)
+    for index, chip in ipairs(chips) do
+        if not chip.baseLine then
+            chip.baseLine = chip:CreateTexture(nil, "BORDER")
+            chip.baseLine:SetColorTexture(1, 1, 1, 0.12)
+            chip.baseLine:SetHeight(1)
+            chip.baseLine:SetPoint("BOTTOMLEFT", 0, 0)
+            -- Over the gap to the next tab too, so the line is not broken.
+            chip.baseLine:SetPoint("BOTTOMRIGHT", index < #chips and 8 or 0, 0)
+        end
+        DW.SetChipLook(chip, "tab")
+    end
+end
+
+-- A row of filters (chips, left to right) joined into one box: each one
+-- right against the one before it, the chosen one filled with gold.
+function DW.MakeSegments(chips)
+    for index, chip in ipairs(chips) do
+        if index > 1 then
+            chip:ClearAllPoints()
+            chip:SetPoint("LEFT", chips[index - 1], "RIGHT", -1, 0)
+        end
+        DW.SetChipLook(chip, "segment")
+    end
+end
+
+-- A framed panel for a module to put a list or a text in: a slightly
+-- lighter surface with a thin line around it.
+function DW.CreateInset(parent)
+    local inset = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    inset:SetBackdrop(CHIP_BACKDROP)
+    inset:SetBackdropColor(0.07, 0.07, 0.09, 0.80)
+    inset:SetBackdropBorderColor(0.20, 0.20, 0.23, 1)
+    inset:SetFrameLevel(math.max(0, parent:GetFrameLevel()))
+    return inset
 end
 
 -- A chip is a rounded button with text, and optionally an icon on the left.
@@ -294,8 +414,22 @@ end
 -- saved in DragonworldDB.tabOrder (shared by all characters on the account).
 
 -- The order before the player has chosen (chosen by the guild leader).
+-- In three groups, the same as in TAB_GROUP: the guild, playing together,
+-- and your own things.
 local DEFAULT_TAB_ORDER = {
-    "home", "roster", "guildchat", "dungeons", "tactics", "quest", "rp", "rpwheel", "rpvoices", "bank", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag",
+    "home", "roster", "guildchat", "events", "forslag",
+    "dungeons", "tactics", "quest", "rp", "rpwheel", "rpvoices",
+    "bank", "guildbank", "professions", "materialer", "achievements", "ryddesekk", "keybinds",
+}
+
+-- The group each tab belongs to in the menu. A thin line goes above the
+-- first tab of each new group; tabs that lie under another one go with it,
+-- and the folder (Extras) with the last group. A tab not listed here (a new
+-- one) belongs to the group of the tab before it.
+local TAB_GROUP = {
+    home = 1, roster = 1, guildchat = 1, events = 1, forslag = 1, kunngjoringer = 1,
+    dungeons = 2, quest = 2, rp = 2,
+    bank = 3, professions = 3, achievements = 3, ryddesekk = 3, keybinds = 3, craft = 3,
 }
 
 -- The modules that have a tab, in the chosen order (or the default order).
@@ -367,6 +501,7 @@ local FOLDER_DEFAULT = { ryddesekk = true, keybinds = true }
 local FOLDER_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 local FOLDER_INDENT = 14
 local folderChip -- made with the window
+local navLines = {} -- the thin lines between the groups of tabs in the menu
 
 -- A tab may also lie under another tab (the module's "under": Materials lies
 -- under Professions, Guild Bank under Bank, Tactics and the Raid wheel under Dungeons). Its chip is shown only while that tab or the tab
@@ -532,19 +667,53 @@ local function LayoutChips()
     for _, chip in ipairs(moduleChips) do
         chip:SetShown(visible[chip] == true)
     end
-    local room = BODY_HEIGHT - CHIP_HEIGHT - CHIP_GAP
-    local step = math.min(CHIP_HEIGHT + CHIP_GAP, math.floor(room / math.max(1, #shown)))
-    local height = math.min(CHIP_HEIGHT, step - 2)
+    -- A line above the first tab of each group that has not had one yet
+    -- (so a player's own order never gets more than two lines).
+    local lineBefore, seen, lines = {}, {}, 0
+    local group
     for index, chip in ipairs(shown) do
+        if (depth[chip] or 0) == 0 then
+            group = chip == folder and 3 or TAB_GROUP[chip.id] or group or 1
+            if index > 1 and not seen[group] then
+                lineBefore[chip] = true
+                lines = lines + 1
+            end
+            seen[group] = true
+        end
+    end
+    local room = BODY_HEIGHT - NAV_HEIGHT - NAV_LINE_SPACE - lines * NAV_LINE_SPACE
+    local step = math.min(NAV_HEIGHT + NAV_GAP, math.floor(room / math.max(1, #shown)))
+    local height = math.min(NAV_HEIGHT, step - 1)
+    local y, used = 0, 0
+    for index, chip in ipairs(shown) do
+        if lineBefore[chip] then
+            used = used + 1
+            local line = navLines[used]
+            if not line then
+                line = chip:GetParent():CreateTexture(nil, "ARTWORK")
+                line:SetColorTexture(1, 1, 1, 0.10)
+                line:SetHeight(1)
+                navLines[used] = line
+            end
+            line:ClearAllPoints()
+            line:SetPoint("TOPLEFT", 8, -(y + math.floor(NAV_LINE_SPACE / 2)))
+            line:SetWidth(SIDEBAR_WIDTH - 16)
+            line:Show()
+            y = y + NAV_LINE_SPACE
+        end
         local indent = (depth[chip] or 0) * FOLDER_INDENT
         chip:ClearAllPoints()
-        chip:SetPoint("TOPLEFT", indent, -(index - 1) * step)
+        chip:SetPoint("TOPLEFT", indent, -y)
         chip:SetSize(SIDEBAR_WIDTH - indent, height)
-        -- The icon was sized for the full height: keep it inside the border.
+        y = y + step
+        -- The icon was sized for the full height: keep it inside the row.
         if chip.icon then
-            local size = math.max(8, math.min(CHIP_HEIGHT - 14, height - 10))
+            local size = math.max(8, math.min(NAV_HEIGHT - 10, height - 10))
             chip.icon:SetSize(size, size)
         end
+    end
+    for index = used + 1, #navLines do
+        navLines[index]:Hide()
     end
 end
 
@@ -2690,14 +2859,16 @@ local function CreateWindow()
 
     for _, module in ipairs(DW.moduleOrder) do
         if module.CreatePanel then
-            local chip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, module.icon or DW.ICON)
+            local chip = DW.CreateChip(f.body, SIDEBAR_WIDTH, NAV_HEIGHT, module.icon or DW.ICON)
+            DW.SetChipLook(chip, "nav")
             chip.id = module.id
             chip:SetScript("OnClick", Look.ClickTab)
             moduleChips[#moduleChips + 1] = chip
         end
     end
     -- The folder: one chip for the tabs the player keeps in it.
-    f.folderChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, FOLDER_ICON)
+    f.folderChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, NAV_HEIGHT, FOLDER_ICON)
+    DW.SetChipLook(f.folderChip, "nav")
     folderChip = f.folderChip
     f.folderChip.state = f.folderChip:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     f.folderChip.state:SetPoint("RIGHT", -12, 0)
@@ -2718,8 +2889,15 @@ local function CreateWindow()
     LayoutChips() -- in the order the player has chosen
 
     -- Settings sits at the bottom of the same edge.
-    f.settingsChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, CHIP_HEIGHT, SETTINGS_ICON)
+    f.settingsChip = DW.CreateChip(f.body, SIDEBAR_WIDTH, NAV_HEIGHT, SETTINGS_ICON)
+    DW.SetChipLook(f.settingsChip, "nav")
     f.settingsChip:SetPoint("BOTTOMLEFT", 0, 0)
+    f.settingsChip.icon:SetSize(NAV_HEIGHT - 10, NAV_HEIGHT - 10)
+    local settingsLine = f.body:CreateTexture(nil, "ARTWORK")
+    settingsLine:SetColorTexture(1, 1, 1, 0.10)
+    settingsLine:SetHeight(1)
+    settingsLine:SetPoint("BOTTOMLEFT", 8, NAV_HEIGHT + 5)
+    settingsLine:SetWidth(SIDEBAR_WIDTH - 16)
     f.settingsChip:SetScript("OnClick", function()
         Select(SETTINGS)
     end)
@@ -2729,7 +2907,7 @@ local function CreateWindow()
     f.content:SetSize(CONTENT_WIDTH, BODY_HEIGHT)
     f.content:SetBackdrop(CHIP_BACKDROP)
     f.content:SetBackdropColor(0.00, 0.00, 0.00, 0.45)
-    f.content:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
+    f.content:SetBackdropBorderColor(0.22, 0.22, 0.25, 1)
 
     return f
 end
