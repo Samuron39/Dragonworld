@@ -37,9 +37,8 @@ DW.MEDIA = MEDIA -- the folder with the addon's own images, for modules that hav
 DW.ICON = MEDIA .. "icon"
 DW.MINIMAP_ICON = MEDIA .. "minimap"
 
--- The addon's own name, as the player sees it. Lines in chat start with the
--- guild's name instead when the character is in a guild (set in
--- DW.UpdateMembership). The full name, "Dragonworks Guild", is the title in the
+-- The addon's own name, as the player sees it, and the start of every line
+-- the addon writes in chat (whatever guild the character is in). The full name, "Dragonworks Guild", is the title in the
 -- .toc and in the welcome whisper; the folder, /dw and the saved data keep the
 -- older name Dragonworld.
 local ADDON_TITLE = "Dragonworks"
@@ -54,10 +53,9 @@ DW.DISCORD_URL = "https://discord.gg/dt5xn7tGN9"
 -- guild chat (Roster). It is CurseForge itself, so the CurseForge copy may
 -- name it too.
 DW.CURSEFORGE_URL = "https://www.curseforge.com/wow/addons/dragonworks-guild-community"
-local chatName = ADDON_TITLE
 
 function DW.Print(message)
-    print("|cff33ff99" .. chatName .. ":|r " .. message)
+    print("|cff33ff99" .. ADDON_TITLE .. ":|r " .. message)
 end
 
 function DW.PrintError(where, problem)
@@ -1279,7 +1277,6 @@ function DW.UpdateMembership()
         list[key] = member and (time and time() or true) or nil
     end
 
-    chatName = (member and guildName) or ADDON_TITLE
     local guildChanged = guildName ~= currentGuild or waiting ~= waitingGuild or kind ~= currentKind
         or club ~= currentClub or known ~= placeKnown
     local told = waiting ~= nil and waiting ~= waitingGuild
