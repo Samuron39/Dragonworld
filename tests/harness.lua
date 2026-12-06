@@ -27736,5 +27736,51 @@ end)()
     TAC.windowsDone()
 end)()
 
+-- The main window's size: - and + under Settings, Ctrl + mouse wheel, and the corner.
+;(function()
+    local f = DragonworldFrame
+    if not f:IsShown() then ns.OpenModule("settings") end
+    press(f.settingsChip)
+    local panel = DragonworldSettingsLeft:GetParent()
+    ns.SetMainWindowScale(1)
+    local L = ns.L
+    check("window size: Settings shows it at 100 %", panel.sizeValue.text == "100%" and panel.sizeLabel.text == L.MW_SIZE_LABEL
+        and panel.sizeReset.label.text == L.MW_SIZE_RESET and f:GetScale() == 1 and DragonworldDB.windowScale == nil, panel.sizeValue.text)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "CENTER", 100, 40)
+    press(panel.larger)
+    press(panel.larger)
+    local _, _, _, x, y = f:GetPoint(1)
+    check("window size: + makes it larger, and it is remembered", f:GetScale() == 1.1 and DragonworldDB.windowScale == 1.1
+        and panel.sizeValue.text == "110%", panel.sizeValue.text)
+    check("window size: ...and it stays at the same place on the screen", math.abs(x * 1.1 - 100) < 1e-6 and math.abs(y * 1.1 - 40) < 1e-6
+        and DragonworldDB.window.point == "CENTER", tostring(x))
+    for _ = 1, 30 do press(panel.larger) end
+    check("window size: ...up to 150 %", f:GetScale() == 1.5)
+    for _ = 1, 30 do press(panel.smaller) end
+    check("window size: - makes it smaller, down to 60 %", f:GetScale() == 0.6)
+    IsControlKeyDown = function() return true end
+    f.scripts.OnMouseWheel(f, 1)
+    check("window size: Ctrl + mouse wheel over the window changes it too", f:GetScale() == 0.65 and panel.sizeValue.text == "65%")
+    IsControlKeyDown = function() return false end
+    f.scripts.OnMouseWheel(f, 1)
+    check("window size: ...but not the wheel alone", f:GetScale() == 0.65)
+    IsControlKeyDown = nil
+    press(panel.sizeReset)
+    check("window size: Normal puts it back at 100 %, and nothing is saved", f:GetScale() == 1 and DragonworldDB.windowScale == nil
+        and panel.sizeValue.text == "100%")
+    check("window size: the corner has a handle", f.scaleGrip ~= nil and f.scaleGrip:IsShown())
+    -- A new window (after /reload) gets the saved size.
+    DragonworldDB.windowScale = 1.25
+    check("window size: the saved size is read back within the limits", ns.MainWindowScale() == 1.25)
+    DragonworldDB.windowScale = 9
+    check("window size: ...and a size out of bounds is held to them", ns.MainWindowScale() == 1.5)
+    DragonworldDB.windowScale = nil
+    f:ClearAllPoints()
+    f:SetPoint("CENTER")
+    DragonworldDB.window = nil
+    f:Hide()
+end)()
+
 io.write(("\n%d checks, %d failures\n"):format(checks, failures))
 if failures > 0 then error("TESTS FAILED") end

@@ -1177,6 +1177,45 @@ local function CreateSettingsPanel(parent)
         region:SetPoint("TOPLEFT", x, regionY)
     end
 
+    -- The window's size: smaller, the percentage, larger, and how else to do it.
+    panel.sizeLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    Below(panel.sizeLabel, 16, y)
+    local function SizeButton(text, step)
+        local chip = DW.CreateChip(left, 24, 22)
+        chip.label:SetJustifyH("CENTER")
+        chip.label:ClearAllPoints()
+        chip.label:SetPoint("CENTER")
+        chip.label:SetText(text)
+        chip:SetScript("OnClick", function()
+            DW.ScaleMainWindow(step)
+        end)
+        return chip
+    end
+    panel.smaller = SizeButton("-", -0.05)
+    Below(panel.smaller, 16, y - 20)
+    panel.sizeValue = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.sizeValue:SetPoint("LEFT", panel.smaller, "RIGHT", 4, 0)
+    panel.sizeValue:SetWidth(48)
+    panel.sizeValue:SetJustifyH("CENTER")
+    panel.larger = SizeButton("+", 0.05)
+    panel.larger:SetPoint("LEFT", panel.sizeValue, "RIGHT", 4, 0)
+    panel.sizeReset = DW.CreateChip(left, 90, 22)
+    panel.sizeReset.label:SetJustifyH("CENTER")
+    panel.sizeReset:SetPoint("LEFT", panel.larger, "RIGHT", 10, 0)
+    panel.sizeReset:SetScript("OnClick", function()
+        DW.SetMainWindowScale(1)
+    end)
+    -- Two lines at most; the column clips what is wider (it starts at 16).
+    panel.sizeHint = left:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    panel.sizeHint:SetWidth(SETTINGS_LEFT_WIDTH - 16 - 6)
+    panel.sizeHint:SetJustifyH("LEFT")
+    panel.sizeHint:SetWordWrap(true)
+    if panel.sizeHint.SetMaxLines then
+        panel.sizeHint:SetMaxLines(2)
+    end
+    Below(panel.sizeHint, 16, y - 46)
+    y = y - 46 - 26 - 14
+
     -- The action bar button.
     panel.actionLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     Below(panel.actionLabel, 16, y)
@@ -1279,6 +1318,11 @@ local function CreateSettingsPanel(parent)
             item.region:SetPoint("TOPLEFT", item.x, item.y - extra)
         end
         self.versionStatusY = versionStatusTop - extra
+
+        self.sizeLabel:SetText(L.MW_SIZE_LABEL)
+        self.sizeReset.label:SetText(L.MW_SIZE_RESET)
+        self.sizeHint:SetText(L.MW_SIZE_HINT)
+        self.sizeValue:SetText(("%d%%"):format(math.floor((DW.MainWindowScale and DW.MainWindowScale() or 1) * 100 + 0.5)))
 
         self.actionLabel:SetText(L.AB_LABEL)
         self.actionHint:SetText(L.AB_HINT)
@@ -2713,6 +2757,153 @@ local function PlaceFull(f)
     end
 end
 
+-- The window's size --------------------------------------------------------------
+--
+-- The whole window (full and compact) can be made larger or smaller: with
+-- - and + under Settings, Ctrl + mouse wheel over the window, or by dragging
+-- its bottom right corner. It is one number for the account, as the window's
+-- place is (DragonworldDB.windowScale, nil = 100%; nothing about the guild).
+-- SetScale scales the window's offsets too, so its place is given again in
+-- the new scale and it stays where it was on the screen.
+
+local MIN_SCALE, MAX_SCALE, SCALE_STEP = 0.6, 1.5, 0.05
+
+local function WindowScale()
+    local scale = type(DragonworldDB) == "table" and tonumber(DragonworldDB.windowScale) or 1
+    return math.max(MIN_SCALE, math.min(MAX_SCALE, scale))
+end
+DW.MainWindowScale = WindowScale
+
+local function SaveWindowScale(scale)
+    if type(DragonworldDB) == "table" then
+        DragonworldDB.windowScale = math.abs(scale - 1) > 0.001 and scale or nil
+    end
+end
+
+-- Remembers where the full window is now (the compact view docks again
+-- the next time it opens, so its place is not kept).
+local function SaveFullPlace(f)
+    if compact or type(DragonworldDB) ~= "table" then
+        return
+    end
+    local point, _, relativePoint, x, y = f:GetPoint(1)
+    if point and type(x) == "number" and type(y) == "number" then
+        DragonworldDB.window = { point = point, relativePoint = relativePoint, x = x, y = y }
+    end
+end
+
+-- Shows the size under Settings, when that page has been made.
+local function ShowScaleSetting()
+    local panel = panels[SETTINGS]
+    if panel and panel.sizeValue then
+        panel.sizeValue:SetText(("%d%%"):format(math.floor(WindowScale() * 100 + 0.5)))
+    end
+end
+
+-- Sets the size (rounded to whole percents and kept within the limits).
+function DW.SetMainWindowScale(scale)
+    if type(scale) ~= "number" then
+        return
+    end
+    local after = math.floor(scale * 100 + 0.5) / 100
+    after = math.max(MIN_SCALE, math.min(MAX_SCALE, after))
+    local before = WindowScale()
+    SaveWindowScale(after)
+    if window and math.abs(after - before) > 0.001 then
+        local f = window
+        local point, relativeTo, relativePoint, x, y = f:GetPoint(1)
+        f:SetScale(after)
+        if point and type(x) == "number" and type(y) == "number" then
+            f:ClearAllPoints()
+            f:SetPoint(point, relativeTo or UIParent, relativePoint or point, x * before / after, y * before / after)
+            if type(DragonworldDB) == "table" and DragonworldDB.window then
+                SaveFullPlace(f)
+            end
+        end
+    end
+    ShowScaleSetting()
+end
+
+-- Larger (step > 0) or smaller, from the size it has now.
+function DW.ScaleMainWindow(step)
+    DW.SetMainWindowScale(WindowScale() + step)
+end
+
+-- The handle at the bottom right: dragged out the window grows, dragged in
+-- it shrinks. The top left corner stays where it is while it is dragged.
+local function CreateScaleGrip(f)
+    local grip = CreateFrame("Button", nil, f)
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip:SetFrameLevel(f:GetFrameLevel() + 20)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L.MW_SIZE_LABEL, 1, 0.82, 0)
+        GameTooltip:AddLine(L.MW_SIZE_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    local drag -- while dragging: where it started, in screen pixels
+    local function Follow()
+        if not drag then
+            return
+        end
+        local x, y = GetCursorPosition()
+        local width, height = x - drag.left, drag.top - y
+        if width <= 0 or height <= 0 then
+            return
+        end
+        -- The mean of how far the corner has gone across and down.
+        local ratio = (width / drag.width + height / drag.height) / 2
+        local scale = math.max(MIN_SCALE, math.min(MAX_SCALE, drag.scale * ratio))
+        scale = math.floor(scale * 100 + 0.5) / 100
+        if math.abs(scale - f:GetScale()) < 0.001 then
+            return
+        end
+        f:SetScale(scale)
+        local own = f:GetEffectiveScale()
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", drag.left / own, drag.top / own)
+        SaveWindowScale(scale)
+        ShowScaleSetting()
+    end
+    grip:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" then
+            return
+        end
+        local own = f:GetEffectiveScale()
+        local left, top = f:GetLeft(), f:GetTop()
+        local x, y = GetCursorPosition()
+        if not (left and top and own and own > 0) then
+            return
+        end
+        left, top = left * own, top * own
+        if x - left <= 0 or top - y <= 0 then
+            return
+        end
+        drag = { left = left, top = top, width = x - left, height = top - y, scale = f:GetScale() }
+        self:SetScript("OnUpdate", Follow)
+    end)
+    grip:SetScript("OnMouseUp", function(self)
+        self:SetScript("OnUpdate", nil)
+        if drag then
+            drag = nil
+            SaveFullPlace(f)
+        end
+    end)
+    grip:SetScript("OnHide", function(self)
+        self:SetScript("OnUpdate", nil)
+        drag = nil
+    end)
+    return grip
+end
+
 -- Called when the compact view opens, shows another pane, closes or becomes
 -- the full window (the shortcuts show which pane is open).
 local compactListeners = {}
@@ -2988,7 +3179,8 @@ local function CreateWindow()
     f:SetBackdropBorderColor(0.90, 0.72, 0.30, 1) -- gold tone on the border
     f:Hide()
 
-    -- Remember where the window was moved to.
+    -- The size chosen, then the place the window was moved to (in that size).
+    f:SetScale(WindowScale())
     PlaceFull(f)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
@@ -3001,14 +3193,17 @@ local function CreateWindow()
         self:StopMovingOrSizing()
         -- The compact view docks again the next time it opens: only the full
         -- window's place is remembered.
-        if compact then
-            return
-        end
-        local point, _, relativePoint, x, y = self:GetPoint(1)
-        if point and type(DragonworldDB) == "table" then
-            DragonworldDB.window = { point = point, relativePoint = relativePoint, x = x, y = y }
+        SaveFullPlace(self)
+    end)
+    -- Ctrl + mouse wheel: larger or smaller. Lists that scroll take the
+    -- wheel themselves, so this works over the rest of the window.
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta)
+        if type(IsControlKeyDown) == "function" and IsControlKeyDown() then
+            DW.ScaleMainWindow(delta > 0 and SCALE_STEP or -SCALE_STEP)
         end
     end)
+    f.scaleGrip = CreateScaleGrip(f)
     -- A closed window is always laid out as the full one, so whatever opens
     -- it next (or sizes itself after it) finds it that way. OnHide also runs
     -- when the whole interface is hidden for a moment (Alt+Z, a cinematic):
