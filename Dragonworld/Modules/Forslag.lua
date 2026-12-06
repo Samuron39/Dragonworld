@@ -2411,6 +2411,7 @@ local function GetRow(index)
         return row
     end
     row = DW.CreateChip(panel.content, LIST_WIDTH, ROW_HEIGHT - 4)
+    DW.SetChipLook(row, "row")
     row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
     row.label:ClearAllPoints()
     row.label:SetPoint("TOPLEFT", 10, -6)
@@ -2739,6 +2740,7 @@ do
             return row
         end
         row = DW.CreateChip(panel.pollContent, LIST_WIDTH, ROW_HEIGHT - 4)
+        DW.SetChipLook(row, "row")
         row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
         row.label:ClearAllPoints()
         row.label:SetPoint("TOPLEFT", 10, -6)
@@ -3151,6 +3153,7 @@ do
             end)
             f.pollViews[name] = chip
         end
+        DW.MakeSegments({ f.pollViews.open, f.pollViews.ended })
 
         local scroll = CreateFrame("ScrollFrame", "DragonworldPollScroll", f, "ScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 10, -76)
@@ -3198,6 +3201,7 @@ local function CreatePanel(parent)
         end)
         f.modes[name] = chip
     end
+    DW.MakeTabs({ f.modes.suggestions, f.modes.polls })
 
     -- Logged in with the admin code (Admin.lua; the way in is /dw admin): a
     -- chip to log out again. Top right, clear of the mode chips; shown with
@@ -3225,6 +3229,7 @@ local function CreatePanel(parent)
         end)
         f.filters[name] = chip
     end
+    DW.MakeSegments({ f.filters.all, f.filters.new, f.filters.improve })
 
     -- Open suggestions, or the archive with the done and rejected ones.
     f.views = {}
@@ -3239,6 +3244,7 @@ local function CreatePanel(parent)
         end)
         f.views[name] = chip
     end
+    DW.MakeSegments({ f.views.active, f.views.archive })
 
     -- The list on the left.
     local scroll = CreateFrame("ScrollFrame", "DragonworldForslagScroll", f, "ScrollFrameTemplate")

@@ -674,6 +674,7 @@ local function CreatePanel(parent)
         end)
         f.sourceChips[source] = chip
     end
+    DW.MakeSegments({ f.sourceChips.all, f.sourceChips.bags, f.sourceChips.bank })
 
     -- Filter: which character.
     f.characterChip = DW.CreateChip(f, 230, 26)
@@ -711,6 +712,7 @@ local function CreatePanel(parent)
     local scroll = CreateFrame("ScrollFrame", "DragonworldMaterialerScroll", f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, -124)
     scroll:SetPoint("BOTTOMRIGHT", -30, 34)
+    DW.FrameList(scroll) -- in a framed panel (MainWindow.lua)
 
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(parent:GetWidth() - 10 - 30, 1)

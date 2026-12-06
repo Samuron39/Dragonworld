@@ -712,6 +712,7 @@ local function CreatePanel(parent)
         end)
         f.viewChips[name] = chip
     end
+    DW.MakeTabs({ f.viewChips.items, f.viewChips.stats })
 
     -- Which character: all of them, or one. For both views.
     f.characterChip = DW.CreateChip(f, 230, 26)
@@ -738,6 +739,7 @@ local function CreatePanel(parent)
         end)
         f.sourceChips[source] = chip
     end
+    DW.MakeSegments({ f.sourceChips.all, f.sourceChips.bags, f.sourceChips.bank })
 
     -- Search box: the list narrows as you type.
     f.searchBox = CreateFrame("EditBox", nil, head, "InputBoxTemplate")
@@ -805,6 +807,13 @@ local function CreatePanel(parent)
     f.goldBox:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
+
+    -- The list and its header row in one framed panel (on the head, so it
+    -- goes away with it in the statistics view).
+    f.listPanel = DW.CreateInset(head)
+    f.listPanel:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -128)
+    f.listPanel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 30)
+    f.listPanel:AddLine(20)
 
     local scroll = CreateFrame("ScrollFrame", "DragonworldBankScroll", f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, LIST_TOP)

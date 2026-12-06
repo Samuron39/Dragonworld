@@ -290,6 +290,7 @@ function R.Create(parent)
         end)
         f.statusChips[index] = chip
     end
+    DW.MakeSegments(f.statusChips)
     Tip(f.statusChips[1] or f, "RP_STATUS", "RPT_STATUS_TIP")
     if f.statusChips[2] then
         Tip(f.statusChips[2], "RP_STATUS", "RPT_STATUS_TIP")

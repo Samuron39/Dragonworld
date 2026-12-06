@@ -3216,10 +3216,12 @@ local function CreatePanel(parent)
         view = "guild"
         RefreshPanel()
     end)
+    DW.MakeTabs({ f.feedChip, f.guildChip })
 
     local scroll = CreateFrame("ScrollFrame", "DragonworldAchievementsScroll", f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, -76)
     scroll:SetPoint("BOTTOMRIGHT", -30, 68)
+    DW.FrameList(scroll) -- in a framed panel (MainWindow.lua)
     f.content = CreateFrame("Frame", nil, scroll)
     f.content:SetSize(parent:GetWidth() - 10 - 30, 1)
     scroll:SetScrollChild(f.content)

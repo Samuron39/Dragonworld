@@ -1929,7 +1929,7 @@ for _, child in ipairs(win.body.children) do
 end
 local rsChip, etterChip, kaputtChip = chipByID.ryddesekk, chipByID.etter, chipByID.kaputt
 local matChip, kbChip, evChip, roChip = chipByID.materialer, chipByID.keybinds, chipByID.events, chipByID.roster
-check("the module asked for (/kast) is the one that opens", rsPanel ~= nil and rsPanel:IsVisible() and rsChip.selected and isGold(rsChip.borderColor))
+check("the module asked for (/kast) is the one that opens", rsPanel ~= nil and rsPanel:IsVisible() and rsChip.selected and isGold(rsChip.label.color) and rsChip.bar:IsShown())
 check("one chip per module that has content, top to bottom in order",
     #chipOrder == 21 and chipOrder[1] == rsChip and chipOrder[2] == matChip and chipOrder[3] == kbChip and chipOrder[4] == evChip
     and chipOrder[5] == roChip and chipOrder[6] == chipByID.guildchat and chipOrder[7] == chipByID.guildbank and chipOrder[8] == chipByID.bank
@@ -1943,18 +1943,22 @@ do
     -- Materials lies under Professions, Guild Bank under Bank, Tactics and the
     -- Raid wheel under Dungeons, and the RP wheel and Voices under RP: each
     -- shows only while one of them is open.
-    local position = { home = 1, roster = 2, guildchat = 3, dungeons = 4, quest = 5, rp = 6, bank = 7, events = 8, achievements = 9, professions = 10,
-                       ryddesekk = 11, keybinds = 12, forslag = 13, etter = 14, kaputt = 15 }
+    -- In three groups (the guild, playing together, your own things), with a
+    -- thin line before Dungeons and before Bank.
+    local position = { home = 1, roster = 2, guildchat = 3, events = 4, forslag = 5, dungeons = 6, quest = 7, rp = 8, bank = 9, professions = 10,
+                       achievements = 11, ryddesekk = 12, keybinds = 13, etter = 14, kaputt = 15 }
     local hidden = { materialer = true, guildbank = true, raidwheel = true, tactics = true, rpwheel = true, rpvoices = true }
     for _, chip in ipairs(chipOrder) do
         local index = position[chip.id] or 99
         local point, relTo, _, x, y = chip:GetPoint(1)
-        -- Fifteen tabs (thirteen modules and two test ones) do not fit 48 apart above
-        -- Settings (434 - 48 = 386 high), so they move to floor(386 / 15) = 25 apart and get 23 tall.
+        -- Fifteen tabs (thirteen modules and two test ones) and two lines (11 each)
+        -- do not fit 32 apart above Settings and its line (434 - 30 - 11 - 22 = 371 high),
+        -- so they move to floor(371 / 15) = 24 apart and get 23 tall.
+        local lines = index >= 9 and 2 or index >= 6 and 1 or 0
         if hidden[chip.id] then
             if chip:IsShown() then ok = false end
-        elseif not (point == "TOPLEFT" and x == 0 and y == -(index - 1) * 25 and chip:GetWidth() == 190 and chip:GetHeight() == 23
-            and (index - 1) * 25 + 23 <= 434 - 40) then ok = false end
+        elseif not (point == "TOPLEFT" and x == 0 and y == -((index - 1) * 24 + lines * 11) and chip:GetWidth() == 190 and chip:GetHeight() == 23
+            and (index - 1) * 24 + lines * 11 + 23 <= 434 - 41) then ok = false end
     end
     local sPoint, _, _, sx, sy = win.settingsChip:GetPoint(1)
     check("chips are stacked down the left side, Settings at the bottom", ok and sPoint == "BOTTOMLEFT" and sx == 0 and sy == 0)
@@ -2006,7 +2010,8 @@ for _, child in ipairs(win.content.children) do
     if child.languageChips then settings = child end
 end
 check("Settings opens in the content area and replaces the module", settings ~= nil and settings:IsVisible() and not rsPanel:IsVisible())
-check("Settings chip is highlighted, module chip is not", win.settingsChip.selected and not rsChip.selected and isGold(win.settingsChip.borderColor) and not isGold(rsChip.borderColor))
+check("Settings chip is highlighted, module chip is not", win.settingsChip.selected and not rsChip.selected and isGold(win.settingsChip.label.color) and win.settingsChip.bar:IsShown()
+    and not isGold(rsChip.label.color) and not rsChip.bar:IsShown())
 check("Settings is Dutch and shows Dutch as the current language",
     settings.languageLabel.text == "Taal" and settings.minimapLabel.text == "Knop bij de minimap tonen"
     and settings.languageChips[3].selected and not settings.languageChips[1].selected and not settings.languageChips[2].selected)
@@ -2046,9 +2051,9 @@ check("ticking shows it again", mm:IsShown() and DragonworldDB.minimap.hide == n
 
 -- Chips switch between modules.
 etterChip.scripts.OnEnter(etterChip)
-check("hovering a chip lights it up", etterChip.hovered and colour(etterChip.borderColor, 0.80, 0.80, 0.80))
+check("hovering a chip lights it up", etterChip.hovered and colour(etterChip.label.color, 1, 1, 1))
 etterChip.scripts.OnLeave(etterChip)
-check("leaving a chip dims it again", not etterChip.hovered and colour(etterChip.borderColor, 0.45, 0.45, 0.45))
+check("leaving a chip dims it again", not etterChip.hovered and colour(etterChip.label.color, 0.85, 0.85, 0.85))
 etterChip.scripts.OnClick(etterChip)
 check("clicking a chip shows that module and hides the previous page",
     etterPanel ~= nil and etterPanel:IsVisible() and etterPanel.timesShown == 1 and not settings:IsVisible() and etterChip.selected and not win.settingsChip.selected)
@@ -6137,7 +6142,7 @@ end)()
     end
     -- (The tabs with a box and arrows. Guild Bank and Materials lie under Bank and
     -- Professions: each has a line right below that tab's, without them.)
-    local DEFAULT_ORDER = "home,roster,guildchat,dungeons,quest,rp,bank,events,achievements,professions,ryddesekk,keybinds,forslag,etter,kaputt"
+    local DEFAULT_ORDER = "home,roster,guildchat,events,forslag,dungeons,quest,rp,bank,professions,achievements,ryddesekk,keybinds,etter,kaputt"
     check("Settings lists the tabs in the default order (the guild leader's), in the chosen language",
         settings.orderLabel.text == ns.strings.nb.TAB_ORDER and settings.orderLabel.text:find("pilene", 1, true) ~= nil and orderNames() == DEFAULT_ORDER
         and settings.orderRows[1].name.text == ns.ModuleTitle(ns.modules.home) and settings.orderRows[1].icon.texture == ns.modules.home.icon, orderNames())
@@ -6145,17 +6150,17 @@ end)()
         not settings.orderRows[1].up:IsEnabled() and settings.orderRows[1].down:IsEnabled()
         and settings.orderRows[21].up:IsEnabled() and not settings.orderRows[21].down:IsEnabled() and settings.orderRows[22] == nil)
     do
-        local wheelRow = settings.orderRows[6]
-        local bank, under, prof, mat = settings.orderRows[11], settings.orderRows[12], settings.orderRows[15], settings.orderRows[16]
+        local wheelRow = settings.orderRows[8]
+        local bank, under, prof, mat = settings.orderRows[13], settings.orderRows[14], settings.orderRows[15], settings.orderRows[16]
         check("the list is laid out as the menu: a tab that lies under another one stands right below it, a step in, without box and arrows",
             bank.id == "bank" and under.id == "guildbank" and under.child == true and under.name.text == ns.ModuleTitle(ns.modules.guildbank)
             and under.icon.texture == ns.modules.guildbank.icon and (select(4, under.icon:GetPoint(1))) == 16 and (select(4, bank.icon:GetPoint(1))) == 0
             and not under.folder:IsShown() and not under.up:IsShown() and not under.down:IsShown()
             and bank.folder:IsShown() and bank.up:IsShown() and bank.down:IsShown()
             and prof.id == "professions" and mat.id == "materialer" and mat.child == true and not mat.up:IsShown()
-            and settings.orderRows[5].id == "tactics" and settings.orderRows[5].child == true and wheelRow.id == "raidwheel" and wheelRow.child == true and not wheelRow.up:IsShown()
-            and settings.orderRows[8].id == "rp" and settings.orderRows[8].up:IsShown() and settings.orderRows[9].id == "rpwheel" and settings.orderRows[9].child == true
-            and settings.orderRows[10].id == "rpvoices" and settings.orderRows[10].child == true,
+            and settings.orderRows[7].id == "tactics" and settings.orderRows[7].child == true and wheelRow.id == "raidwheel" and wheelRow.child == true and not wheelRow.up:IsShown()
+            and settings.orderRows[10].id == "rp" and settings.orderRows[10].up:IsShown() and settings.orderRows[11].id == "rpwheel" and settings.orderRows[11].child == true
+            and settings.orderRows[12].id == "rpvoices" and settings.orderRows[12].child == true,
             tostring(under.id) .. " " .. tostring(mat.id))
     end
     check("the arrows use the game's own arrow pictures", settings.orderRows[1].up.normalTexture == "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up"
@@ -6163,14 +6168,14 @@ end)()
 
     rowFor("roster").down.scripts.OnClick(rowFor("roster").down)
     check("moving Members down swaps it with Guild chat in the sidebar at once",
-        chipY("home") == 0 and chipY("guildchat") == -25 and chipY("roster") == -50 and chipY("dungeons") == -75 and orderNames():find("^home,guildchat,roster,dungeons,") ~= nil, orderNames())
+        chipY("home") == 0 and chipY("guildchat") == -24 and chipY("roster") == -48 and chipY("events") == -72 and orderNames():find("^home,guildchat,roster,events,") ~= nil, orderNames())
     check("...and the order is saved, the Raid wheel right after Tactics, Guild Bank right after Bank and Materials right after Professions",
         DragonworldDB.tabOrder[1] == "home" and DragonworldDB.tabOrder[2] == "guildchat" and DragonworldDB.tabOrder[3] == "roster" and #DragonworldDB.tabOrder == 21
-        and DragonworldDB.tabOrder[5] == "tactics" and DragonworldDB.tabOrder[6] == "raidwheel"
-        and DragonworldDB.tabOrder[8] == "rp" and DragonworldDB.tabOrder[9] == "rpwheel" and DragonworldDB.tabOrder[10] == "rpvoices"
-        and DragonworldDB.tabOrder[11] == "bank" and DragonworldDB.tabOrder[12] == "guildbank"
+        and DragonworldDB.tabOrder[7] == "tactics" and DragonworldDB.tabOrder[8] == "raidwheel"
+        and DragonworldDB.tabOrder[10] == "rp" and DragonworldDB.tabOrder[11] == "rpwheel" and DragonworldDB.tabOrder[12] == "rpvoices"
+        and DragonworldDB.tabOrder[13] == "bank" and DragonworldDB.tabOrder[14] == "guildbank"
         and DragonworldDB.tabOrder[15] == "professions" and DragonworldDB.tabOrder[16] == "materialer", table.concat(DragonworldDB.tabOrder, ","))
-    -- Forslag is 13th of 15 now: click its up arrow for as long as it can move.
+    -- Forslag is 5th of 15 now: click its up arrow for as long as it can move.
     local row = rowFor("forslag")
     while row.up:IsEnabled() do
         row.up.scripts.OnClick(row.up)
@@ -6182,13 +6187,13 @@ end)()
     DragonworldDB.tabOrder = { "guildbank", "nothing-here", 42, "guildbank", "forslag" }
     ns.MoveModule("forslag", 1)
     check("a saved order with unknown or repeated names still works; tabs missing from it get their default place, others come last",
-        orderNames() == "home,roster,guildchat,dungeons,quest,rp,bank,events,achievements,professions,ryddesekk,keybinds,etter,forslag,kaputt"
-        and chipY("home") == 0 and chipY("roster") == -25 and chipY("kaputt") == -14 * 25, orderNames())
+        orderNames() == "home,roster,guildchat,events,bank,professions,achievements,ryddesekk,keybinds,dungeons,forslag,quest,rp,etter,kaputt"
+        and chipY("home") == 0 and chipY("roster") == -24 and chipY("kaputt") == -(14 * 24 + 2 * 11), orderNames())
     DragonworldDB.tabOrder = { "guildbank", "home", "roster", "guildchat", "dungeons", "quest", "events" }
     ns.MoveModule("etter", 1)
     check("an order saved before Bank existed: Bank takes the place the player had given Guild Bank, which now lies under it",
-        orderNames():find("^bank,home,roster,guildchat,dungeons,quest,rp,events,") ~= nil
-        and table.concat(DragonworldDB.tabOrder, ","):find("^bank,guildbank,home,roster,") ~= nil, orderNames())
+        orderNames():find("^bank,professions,achievements,ryddesekk,keybinds,home,roster,guildchat,dungeons,quest,rp,events,") ~= nil
+        and table.concat(DragonworldDB.tabOrder, ","):find("^bank,guildbank,professions,materialer,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "forslag", "roster", "dungeons", "guildbank", "events", "professions", "materialer", "ryddesekk", "keybinds" }
     ns.MoveModule("etter", 1)
     check("a tab that is new since the order was saved lands right under the one before it by default (Guild chat under Members)",
@@ -6200,12 +6205,12 @@ end)()
 
     DragonworldDB.tabOrder = nil
     check("a tab that lies under another one cannot be moved by itself", ns.MoveModule("materialer", -1) == false and DragonworldDB.tabOrder == nil)
-    ns.MoveModule("ryddesekk", -1)
+    ns.MoveModule("achievements", -1)
     check("...it goes with its tab: Professions moved down takes Materials along",
-        orderNames():find(",achievements,ryddesekk,professions,keybinds,", 1, true) ~= nil
-        and table.concat(DragonworldDB.tabOrder, ","):find(",ryddesekk,professions,materialer,keybinds,", 1, true) ~= nil, table.concat(DragonworldDB.tabOrder, ","))
-    ns.MoveModule("ryddesekk", 1)
-    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -25, orderNames())
+        orderNames():find(",bank,achievements,professions,ryddesekk,", 1, true) ~= nil
+        and table.concat(DragonworldDB.tabOrder, ","):find(",guildbank,achievements,professions,materialer,ryddesekk,", 1, true) ~= nil, table.concat(DragonworldDB.tabOrder, ","))
+    ns.MoveModule("achievements", 1)
+    check("back to the default order", orderNames() == DEFAULT_ORDER and chipY("home") == 0 and chipY("roster") == -24, orderNames())
 
     -- Forslag ---------------------------------------------------------------------
     local SUG_PREFIX = "DragonworldSug"
@@ -9722,7 +9727,7 @@ rsChip.scripts.OnClick(rsChip)
             return np == "TOPLEFT" and nx == 224 and ny == -50 and np2 == "RIGHT" and nx2 == -14
                 and dp == "TOPRIGHT" and dx == -14 and dy == -72 and dy <= ny - 20
                 and pp == "RIGHT" and prel == gc.whisperDelete and prelPoint == "LEFT"
-                and cp == "TOPLEFT" and cx == 224 and cy == -126 and cy <= dy - gc.whisperDelete:GetHeight() -- under the read-aloud row at -98
+                and cp == "TOPLEFT" and cx == 224 and cy == -132 and cy <= dy - gc.whisperDelete:GetHeight() -- under the read-aloud row at -98
         end)())
     gc.whisperPopout:Fire("OnEnter")
     check("...which explains itself", GameTooltip.lines[2] == ns.strings.nb.GC_POPOUT_TIP)
@@ -15418,7 +15423,7 @@ end)()
         return table.concat(names, ",")
     end
     DragonworldDB.tabOrder = nil
-    check("quest: with no saved order it comes after Dungeons (Tactics lies under it)", orderNames():find("^home,roster,guildchat,dungeons,quest,rp,bank,") ~= nil, orderNames())
+    check("quest: with no saved order it comes after Dungeons (Tactics lies under it)", orderNames():find("^home,roster,guildchat,events,forslag,dungeons,quest,rp,bank,") ~= nil, orderNames())
     DragonworldDB.tabOrder = { "roster", "guildchat", "dungeons", "guildbank", "events", "achievements", "professions", "materialer", "ryddesekk", "keybinds", "forslag" }
     check("quest: an order saved before it and Tactics existed gets it right after Dungeons",
         orderNames():find("^home,roster,guildchat,dungeons,quest,rp,bank,") ~= nil, orderNames())
@@ -18825,13 +18830,14 @@ end
     dw("tactics")
     local tab = DragonworldTacticsScroll and DragonworldTacticsScroll.parent
     local d = tab.detail
-    -- (With Tactics and the Raid wheel under Dungeons, seventeen chips stand floor(386 / 17) = 22 apart.)
+    -- (With Tactics and the Raid wheel under Dungeons, seventeen chips and two lines between the
+    -- groups stand floor((434 - 30 - 11 - 2 * 11) / 17) = 21 apart.)
     check("tactics tab: /dw tactics opens the tab on a member, its chip lit, under Dungeons in the list of tabs, the Raid wheel's chip right under it, both a step in",
         win:IsShown() and tab:IsVisible() and tab.parent == win.content and chipByID.tactics.selected and chipByID.tactics.label.text == "Taktikk"
         and chipByID.tactics.icon.texture == "Interface\\Icons\\INV_Misc_Map_01" and ns.modules.tactics.CreatePanel ~= nil
-        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 22
+        and select(5, chipByID.tactics:GetPoint(1)) == select(5, chipByID.dungeons:GetPoint(1)) - 21
         and chipByID.raidwheel:IsShown() and not chipByID.raidwheel.selected and chipByID.raidwheel.label.text == "Raidhjul"
-        and select(5, chipByID.raidwheel:GetPoint(1)) == select(5, chipByID.tactics:GetPoint(1)) - 22 and chipByID.dungeons.more.text == "-"
+        and select(5, chipByID.raidwheel:GetPoint(1)) == select(5, chipByID.tactics:GetPoint(1)) - 21 and chipByID.dungeons.more.text == "-"
         and select(4, chipByID.tactics:GetPoint(1)) == select(4, chipByID.raidwheel:GetPoint(1)) and select(4, chipByID.tactics:GetPoint(1)) > 0)
     check("tactics tab: with no tactics it says what the tab is for and how to start",
         tab.empty:IsShown() and tab.empty.text == N.TAC_EMPTY and not d:IsShown() and tab.hint:IsShown() and tab.hint.text == N.TAC_HINT
@@ -22551,12 +22557,12 @@ end)()
     names, count = menu()
     check("under: with Professions open, Materials stands right below it, a little to the right, and the plus is a minus",
         ns.IsModuleShown("professions") and mat:IsShown() and prof.more:IsShown() and prof.more.text == "-" and count == closedCount + 1
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil and mat:GetWidth() == 190 - 14 and prof:GetWidth() == 190, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil and mat:GetWidth() == 190 - 14 and prof:GetWidth() == 190, names)
     click(mat)
     names = menu()
     check("under: a click on it opens Materials, lit, and it stays where it is",
         ns.IsModuleShown("materialer") and mat.selected and not prof.selected and mat:IsShown()
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil, names)
     click(prof)
     check("under: ...and back to Professions the same way", ns.IsModuleShown("professions") and prof.selected and not mat.selected and mat:IsShown())
     click(chipByID.home)
@@ -22575,7 +22581,7 @@ end)()
     names, count = menu()
     check("under: ...and a third opens them again",
         ns.IsModuleShown("professions") and prof.selected and mat:IsShown() and prof.more.text == "-" and count == closedCount + 1
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil, names)
     click(mat)
     click(prof)
     check("under: coming back from the tab under it is not a second click: both still stand there",
@@ -22590,7 +22596,7 @@ end)()
     names = menu()
     check("under: with its tabs closed, the tab under it still opens from elsewhere, and shows",
         ns.IsModuleShown("materialer") and mat:IsShown() and mat.selected and prof.more.text == "-"
-        and names:find(",professions,materialer>,forslag,", 1, true) ~= nil, names)
+        and names:find(",professions,materialer>,achievements,", 1, true) ~= nil, names)
     click(chipByID.home)
     check("under: a tab with no tabs under it has no mark, and a second click on it changes nothing",
         chipByID.home.more == nil and chipByID.home.hasOwnTabs == nil and (function() click(chipByID.home) return ns.IsModuleShown("home") end)())
@@ -22644,7 +22650,7 @@ end)()
         end
         local l = lines()
         check("folder: in the list the folder has a line of its own, last as in the menu, with the tabs that lie in it under it, a step in",
-            l:sub(-51) == ",forslag,etter,kaputt,[Ekstra],ryddesekk>,keybinds>" and l:find(",bank,guildbank>,", 1, true) ~= nil
+            l:sub(-56) == ",achievements,etter,kaputt,[Ekstra],ryddesekk>,keybinds>" and l:find(",bank,guildbank>,", 1, true) ~= nil
             and l:find(",professions,materialer>,", 1, true) ~= nil, l)
         local header
         for _, row in ipairs(settings.orderRows) do if row:IsShown() and row.heading then header = row end end
@@ -22658,18 +22664,18 @@ end)()
         click(rowFor("keybinds").up)
         l = lines()
         check("folder: a tab moved up inside the folder changes places with the one above it there, in the list and in the menu",
-            l:sub(-51) == ",forslag,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", l)
-        click(rowFor("forslag").up)
+            l:sub(-56) == ",achievements,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", l)
+        click(rowFor("etter").up)
         l = lines()
         check("folder: a tab outside it steps past the one above it outside, never into the folder",
-            l:find(",achievements,forslag,professions,materialer>,etter,kaputt,[Ekstra],keybinds>,ryddesekk>", 1, true) ~= nil, l)
+            l:find(",professions,materialer>,etter,achievements,kaputt,[Ekstra],keybinds>,ryddesekk>", 1, true) ~= nil, l)
         click(rowFor("kaputt").down)
         check("folder: ...and the last one outside it stays where it is", lines() == l, lines())
         DragonworldDB.tabOrder = saved
         ns.ToggleFolder()
         ns.ToggleFolder()
         settings:Refresh()
-        check("folder: (the order as it was)", lines():sub(-51) == ",forslag,etter,kaputt,[Ekstra],ryddesekk>,keybinds>", lines())
+        check("folder: (the order as it was)", lines():sub(-56) == ",achievements,etter,kaputt,[Ekstra],ryddesekk>,keybinds>", lines())
     end
     rowFor("home").folder:Fire("OnEnter")
     check("folder: ...and the box explains itself", GameTooltip.lines[1] == "Ekstra" and GameTooltip.lines[2] == nb.FOLDER_CHECK_TIP:format("Ekstra"),
@@ -22794,10 +22800,10 @@ end)()
     local panel = scroll and scroll.parent
     local _, _, _, bx, by = bankChip:GetPoint(1)
     local _, _, _, gx, gy = gbChip:GetPoint(1)
-    -- One chip more in the menu: sixteen stand floor(386 / 16) = 24 apart.
+    -- One chip more in the menu: sixteen and two lines stand floor((434 - 30 - 11 - 2 * 11) / 16) = 23 apart.
     check("bank: a click opens it, and Guild Bank stands right below it, a little to the right",
         ns.IsModuleShown("bank") and bankChip.selected and panel ~= nil and panel:IsVisible() and gbChip:IsShown() and not gbChip.selected
-        and bankChip.more:IsShown() and bankChip.more.text == "-" and bx == 0 and gx == 14 and gy == by - 24
+        and bankChip.more:IsShown() and bankChip.more.text == "-" and bx == 0 and gx == 14 and gy == by - 23
         and bankChip:GetWidth() == 190 and gbChip:GetWidth() == 190 - 14
         and gbChip.label.text == "Guildbank", tostring(gx) .. " " .. tostring(gy) .. " " .. tostring(by))
     click(gbChip)
@@ -25928,7 +25934,7 @@ end)()
     check("read chat: the conversation you look at has a Read aloud button, the voice it is read with and a box for reading at once",
         gc.whisperRead:IsShown() and gc.whisperRead.label.text == E.GC_SPEAK and gc.whisperVoice:IsShown()
         and gc.whisperVoice.label.text == E.GC_VOICE:format(E.GC_VOICE_AUTO) and gc.whisperAuto:IsShown() and not gc.whisperAuto:GetChecked()
-        and gc.whisperAuto.label.text == E.GC_SPEAK_AUTO and select(5, gc.whisperChat:GetPoint()) == -126 and select(5, gc.whisperRead:GetPoint()) == -98)
+        and gc.whisperAuto.label.text == E.GC_SPEAK_AUTO and select(5, gc.whisperChat:GetPoint()) == -132 and select(5, gc.whisperRead:GetPoint()) == -98)
     check("read chat: a whisper is not read by itself while the box is not ticked, and the character's ID is kept for later",
         #spoken == before and quill ~= nil and quill.guid == "Player-9-Quill" and quill.speak == nil and quill.voice == nil)
     gc.whisperRead:Fire("OnEnter")
