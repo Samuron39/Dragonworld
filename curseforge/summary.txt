@@ -1,1 +1,1 @@
-A guild addon for any guild: roster with professions, dungeon groups, boss tactics on a board, events, profession leveling routes, and your items across all characters.
+A guild addon for any guild: roster with professions, dungeon groups, boss tactics and a raid wheel, roleplay, events, profession leveling routes, and your items across all characters.

@@ -628,6 +628,8 @@ local RIGHT, RIGHT_WIDTH = 509, 284
 local GENDERS = { { code = "", key = "RP_VOICE_NONE" }, { code = "M", key = "RP_VOICE_MALE" }, { code = "F", key = "RP_VOICE_FEMALE" } }
 local PITCHES = { { code = "L", key = "RP_PITCH_LOW" }, { code = "N", key = "RP_PITCH_NORMAL" }, { code = "H", key = "RP_PITCH_HIGH" } }
 local STATUSES = { { code = "I", key = "RP_IN" }, { code = "O", key = "RP_OUT" } }
+-- For the RP tab (Modules\RP.lua), which has the same choices.
+DW.RP_GENDERS, DW.RP_PITCHES, DW.RP_STATUSES = GENDERS, PITCHES, STATUSES
 
 -- The text for a status code, or nil when none is chosen.
 function DW.RPStatusText(code)

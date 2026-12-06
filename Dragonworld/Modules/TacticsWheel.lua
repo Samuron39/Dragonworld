@@ -57,13 +57,16 @@
 -- work while the wheel is on the screen, folded too (the buttons' attribute
 -- "onscreen", W.KeysOn), also in a fight.
 --
--- The Raid wheel tab in the main window, under Tactics (not secure, so it
+-- The Raid wheel tab in the main window, under Dungeons beside Tactics (not secure, so it
 -- opens and closes at any time; the gear on the wheel opens it too), is where
 -- a set is written: which fight it is for, the eight callouts and where each
 -- goes, and the speech: one of the ready ones in Locales.lua (TAC_SPEECH_n)
 -- with the boss and the guild filled in, or lines of your own. At its bottom
 -- every member can turn on reading the leader's lines aloud, and choose the
 -- size of the wheel.
+--
+-- The RP tab has a wheel tab of its own, the RP wheel, for sets of another
+-- kind on the same wheel: scenes (see "The RP wheel" at the bottom).
 --
 -- Saved in DragonworldDB.modules.tactics.wheel (for the account, like the plans):
 --   sets[key] = { inst, instName, boss,                 the fight (as in a plan)
@@ -72,7 +75,9 @@
 --                 own = { "line", ... },                 your own speech, W.OWN_LINES lines
 --                 sch = "group" }                        where the speech goes
 --     key = W.Key(instName, boss); W.GENERAL is the set for all fights
+--   sets[W.RP .. scene] = { rp = true, instName = the scene, ... }   an RP set (W.RP alone: every scene)
 --   current = the key of the set on the wheel
+--   fight, scene = the key of the set of each kind that was on the wheel last
 --   shown   = true while the wheel is on the screen (it comes back after a reload)
 --   folded  = true while only its medallion shows (the wedges come out under the mouse)
 --   scale   = the wheel's size, one of W.SCALES (1 = as drawn)
@@ -87,7 +92,7 @@
 --                      with no plan, on the set the wheel has
 --   T.ToggleWheel()    shows or hides the wheel ("/dw tactics wheel")
 --
--- All text is in Locales.lua (the names that start with TAC_WHEEL_ and TAC_SPEECH_).
+-- All text is in Locales.lua (the names that start with TAC_WHEEL_, TAC_SPEECH_ and RPW_).
 
 local ADDON_NAME, DW = ...
 local L = DW.L
@@ -104,6 +109,7 @@ T.Wheel = W
 
 W.NAME = "DragonworldRaidWheel"
 S.NAME = "DragonworldRaidWheelTab"
+S.RP_NAME = "DragonworldRPWheelTab"
 
 W.SLOTS = 8        -- callouts on the wheel
 W.MAX_CALL = 90    -- letters in a callout
@@ -118,7 +124,20 @@ W.GENERAL = "\t"   -- the key of the set for all fights: no dungeon or raid, no 
 -- Where a line can be sent, in the order a click on the choice steps through them.
 W.CHANNELS = { "group", "rw", "yell", "say" }
 W.SPEECH_CHANNELS = { "group", "yell", "say" } -- (a speech is too long for a raid warning)
-W.CHANNEL_KEYS = { group = "TAC_WHEEL_CH_GROUP", rw = "TAC_WHEEL_CH_RW", yell = "TAC_WHEEL_CH_YELL", say = "TAC_WHEEL_CH_SAY" }
+W.CHANNEL_KEYS = {
+    group = "TAC_WHEEL_CH_GROUP", rw = "TAC_WHEEL_CH_RW", yell = "TAC_WHEEL_CH_YELL", say = "TAC_WHEEL_CH_SAY", emote = "TAC_WHEEL_CH_EMOTE",
+}
+
+-- The RP wheel (the RP tab's own, see "The RP wheel" below) is the same wheel
+-- with sets of another kind: one per scene instead of per fight. Its lines go
+-- to say, emote or yell first.
+W.RP_MODULE_ID = "rpwheel"
+W.RP = "rp:" -- the start of an RP set's key; W.RP alone is the set for every scene
+W.RP_ICON = "Interface\\Icons\\Spell_Shadow_SoothingKiss"
+W.RP_CHANNELS = { "say", "emote", "yell", "group" }
+W.RP_SPEECH_CHANNELS = { "say", "emote", "yell" }
+-- The channel of each RP example (RPW_EX_1 to RPW_EX_8).
+W.RP_EXAMPLES = { "emote", "say", "emote", "say", "emote", "say", "yell", "emote" }
 
 -- What a channel turns into when the buttons are set (W.Where): the chat
 -- command in the macro, its name in the tooltips, the colour the game's own
@@ -131,6 +150,7 @@ W.TARGETS = {
     instance = { slash = "/i", key = "TAC_WHEEL_TO_INSTANCE", colour = { 1.00, 0.50, 0.00 }, chat = "INSTANCE_CHAT" },
     say = { slash = "/s", key = "TAC_WHEEL_TO_SAY", colour = { 1.00, 1.00, 1.00 }, chat = "SAY" },
     yell = { slash = "/y", key = "TAC_WHEEL_TO_YELL", colour = { 1.00, 0.25, 0.25 }, chat = "YELL" },
+    emote = { slash = "/e", key = "TAC_WHEEL_TO_EMOTE", colour = { 1.00, 0.50, 0.25 }, chat = "EMOTE" },
 }
 
 -- The ready speeches (Locales.lua); each line of the text is one line in
@@ -147,6 +167,15 @@ W.SPEECHES = {
     { key = "TAC_SPEECH_6" },
     { key = "TAC_SPEECH_7" },
     { key = "TAC_SPEECH_8" },
+}
+
+-- The ready introductions of an RP set (the medallion): {name} is the RP name
+-- (or the character's), {title} the title from the RP page.
+W.RP_SPEECHES = {
+    { key = "RPW_INTRO_1" },
+    { key = "RPW_INTRO_2" },
+    { key = "RPW_INTRO_3" },
+    { key = "RPW_INTRO_4" },
 }
 
 -- The words after "/dw tactics" that show or hide the wheel, in every language.
@@ -263,6 +292,7 @@ W.SCALES = { 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5 } -- the sizes to choose from
 
 W.MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Tactics\\"
 W.ICON = "Interface\\Icons\\Ability_Warrior_BattleShout" -- on the medallion
+W.RP_HUB_ICON = "Interface\\Icons\\INV_Misc_Book_09" -- on the medallion of an RP set (the RP tab's book)
 W.WEDGE_COLOUR = { 0.30, 0.21, 0.12 } -- a wedge with a callout
 W.EMPTY_COLOUR = { 0.10, 0.08, 0.06 } -- one without
 W.LIGHT_COLOUR = { 1.00, 0.76, 0.28 } -- the wedge under the mouse (added on top)
@@ -407,35 +437,63 @@ function W.Key(instName, boss)
     return (instName or ""):lower() .. "\t" .. (boss or ""):lower()
 end
 
--- A set as saved data may hold it, checked and filled in; nil for what is no set.
+-- The key of a saved set: by its fight, or for an RP set W.RP and its scene.
+function W.SetKey(set)
+    if set.rp then
+        return W.RP .. set.instName:lower()
+    end
+    return W.Key(set.instName, set.boss)
+end
+
+-- What a kind of set may use: its ready speeches, the channels of its lines
+-- and of its speech, and the channel a new line starts on.
+function W.Speeches(set)
+    return set.rp and W.RP_SPEECHES or W.SPEECHES
+end
+
+function W.ChannelsOf(set)
+    return set.rp and W.RP_CHANNELS or W.CHANNELS
+end
+
+function W.SpeechChannelsOf(set)
+    return set.rp and W.RP_SPEECH_CHANNELS or W.SPEECH_CHANNELS
+end
+
+-- A set as saved data may hold it, checked and filled in; nil for what is no
+-- set. An RP set ("rp" true) has its scene where a fight's set has its
+-- dungeon or raid (instName), and no boss.
 function W.CleanSet(set)
     if not W.IsTable(set) then
         return nil
     end
+    local rp = not DW.IsSecret(set.rp) and set.rp == true
     local inst = set.inst
-    if DW.IsSecret(inst) or type(inst) ~= "number" or inst ~= inst or inst < 0 or inst > 9999 then
+    if rp or DW.IsSecret(inst) or type(inst) ~= "number" or inst ~= inst or inst < 0 or inst > 9999 then
         inst = 0
     end
     local speech = set.speech
-    if DW.IsSecret(speech) or type(speech) ~= "number" or speech ~= floor(speech) or speech < 0 or speech > #W.SPEECHES then
+    if DW.IsSecret(speech) or type(speech) ~= "number" or speech ~= floor(speech) or speech < 0
+        or speech > #(rp and W.RP_SPEECHES or W.SPEECHES) then
         speech = 1
     end
     local clean = {
+        rp = rp or nil,
         inst = floor(inst),
         instName = T.CleanText(set.instName, T.MAX_NAME),
-        boss = T.CleanText(set.boss, T.MAX_NAME),
+        boss = rp and "" or T.CleanText(set.boss, T.MAX_NAME),
         calls = {},
         speech = speech,
         own = {},
-        sch = W.CleanChannel(set.sch, W.SPEECH_CHANNELS, "group"),
     }
+    clean.sch = W.CleanChannel(set.sch, W.SpeechChannelsOf(clean), rp and "say" or "group")
+    local channels, first = W.ChannelsOf(clean), rp and "say" or "rw"
     local calls = W.IsTable(set.calls) and set.calls or {}
     for slot = 1, W.SLOTS do
         local call = calls[slot]
         if W.IsTable(call) then
-            clean.calls[slot] = { t = T.CleanText(call.t, W.MAX_CALL), ch = W.CleanChannel(call.ch, W.CHANNELS, "rw") }
+            clean.calls[slot] = { t = T.CleanText(call.t, W.MAX_CALL), ch = W.CleanChannel(call.ch, channels, first) }
         else
-            clean.calls[slot] = { t = "", ch = "rw" }
+            clean.calls[slot] = { t = "", ch = first }
         end
     end
     local own = W.IsTable(set.own) and set.own or {}
@@ -453,24 +511,25 @@ function W.FillExamples(set)
         have[call.t] = true
     end
     for n = 1, W.SLOTS do
-        local text = T.CleanText(L["TAC_WHEEL_EX_" .. n], W.MAX_CALL)
+        local text = T.CleanText(L[(set.rp and "RPW_EX_" or "TAC_WHEEL_EX_") .. n], W.MAX_CALL)
         if text ~= "" and not have[text] then
-            examples[#examples + 1] = text
+            examples[#examples + 1] = { t = text, ch = set.rp and W.RP_EXAMPLES[n] or "rw" }
         end
     end
     local used = 0
     for _, call in ipairs(set.calls) do
         if call.t == "" and examples[used + 1] then
             used = used + 1
-            call.t, call.ch = examples[used], "rw"
+            call.t, call.ch = examples[used].t, examples[used].ch
         end
     end
     return used > 0
 end
 
--- A new set for a fight, with the example callouts and the first speech that suits it.
-function W.NewSet(inst, instName, boss)
-    local set = W.CleanSet({ inst = inst, instName = instName, boss = boss })
+-- A new set for a fight, or for a scene (rp true), with the examples and the
+-- first speech that suits it.
+function W.NewSet(inst, instName, boss, rp)
+    local set = W.CleanSet({ inst = inst, instName = instName, boss = boss, rp = rp })
     W.FillExamples(set)
     set.speech = W.SpeechChoices(set)[1]
     return set
@@ -493,7 +552,7 @@ function W.DB()
         if W.IsTable(wheel.sets) then
             for _, set in pairs(wheel.sets) do
                 local clean = W.CleanSet(set)
-                local key = clean and W.Key(clean.instName, clean.boss)
+                local key = clean and W.SetKey(clean)
                 if clean and not sets[key] and count < W.MAX_SETS then
                     sets[key] = clean
                     count = count + 1
@@ -503,6 +562,12 @@ function W.DB()
         wheel.sets = sets
         if DW.IsSecret(wheel.current) or type(wheel.current) ~= "string" or not sets[wheel.current] then
             wheel.current = W.GENERAL
+        end
+        -- The set each kind had last (W.UseKind).
+        for _, kind in ipairs({ "fight", "scene" }) do
+            if DW.IsSecret(wheel[kind]) or type(wheel[kind]) ~= "string" or not sets[wheel[kind]] then
+                wheel[kind] = nil
+            end
         end
         wheel.shown = not DW.IsSecret(wheel.shown) and wheel.shown == true
         wheel.folded = not DW.IsSecret(wheel.folded) and wheel.folded == true
@@ -569,8 +634,69 @@ function W.ChooseKey(key)
     end
 end
 
--- Deletes the set on the wheel, which goes back to the set for all fights.
--- That set is never deleted: it starts again with the examples.
+-- Puts the set for a scene on the wheel (the RP wheel), made with the RP
+-- examples when it is new; "" is the set for every scene. Returns the set, or
+-- nil and why (the name of a text).
+function W.ChooseScene(name)
+    local wheel = W.DB()
+    if not wheel then
+        return nil
+    end
+    name = T.CleanText(name, T.MAX_NAME)
+    local key = W.RP .. name:lower()
+    local set = wheel.sets[key]
+    if not set then
+        local count = 0
+        for _ in pairs(wheel.sets) do
+            count = count + 1
+        end
+        if count >= W.MAX_SETS then
+            return nil, "TAC_WHEEL_ERR_FULL"
+        end
+        set = W.NewSet(0, name, "", true)
+        wheel.sets[key] = set
+    end
+    wheel.current = key
+    S.problem = nil
+    W.Changed()
+    return set
+end
+
+-- Is the set on the wheel an RP set?
+function W.IsRPKey(key)
+    return type(key) == "string" and key:sub(1, #W.RP) == W.RP
+end
+
+-- Makes the wheel show a set of the kind a tab is for (rp true: the RP
+-- wheel's; false: the Raid wheel's). When it has the other kind, that set is
+-- remembered, and the set this kind had last comes back (or the one for all
+-- fights or every scene).
+function W.UseKind(rp)
+    local wheel = W.DB()
+    if not wheel then
+        return
+    end
+    rp = rp and true or false
+    if W.IsRPKey(wheel.current) == rp and wheel.sets[wheel.current] then
+        return
+    end
+    if wheel.sets[wheel.current] then
+        wheel[rp and "fight" or "scene"] = wheel.current
+    end
+    local key = wheel[rp and "scene" or "fight"]
+    if key and wheel.sets[key] then
+        W.ChooseKey(key)
+    elseif rp then
+        W.ChooseScene("")
+    else
+        wheel.current = W.GENERAL
+        W.Current()
+        W.Changed()
+    end
+end
+
+-- Deletes the set on the wheel, which goes back to the set for all fights (or
+-- for every scene). That set is never deleted: it starts again with the examples.
 function W.DeleteCurrent()
     local wheel = W.DB()
     if not wheel then
@@ -578,6 +704,14 @@ function W.DeleteCurrent()
     end
     if wheel.current == W.GENERAL then
         wheel.sets[W.GENERAL] = W.NewSet(0, "", "")
+    elseif wheel.current == W.RP then
+        wheel.sets[W.RP] = W.NewSet(0, "", "", true)
+    elseif W.IsRPKey(wheel.current) then
+        wheel.sets[wheel.current] = nil
+        wheel.current = W.RP
+        if not wheel.sets[W.RP] then
+            wheel.sets[W.RP] = W.NewSet(0, "", "", true)
+        end
     else
         wheel.sets[wheel.current] = nil
         wheel.current = W.GENERAL
@@ -586,8 +720,12 @@ function W.DeleteCurrent()
     W.Changed()
 end
 
--- The name of a set: its boss, or its dungeon or raid, or "All fights".
+-- The name of a set: its boss, or its dungeon or raid, or "All fights". An
+-- RP set's is its scene, or "Every scene".
 function W.SetName(set)
+    if set.rp then
+        return set.instName ~= "" and set.instName or L.RPW_ALL
+    end
     if set.boss ~= "" then
         return set.boss
     end
@@ -605,17 +743,21 @@ function W.SetPlace(set)
     return W.SetName(set)
 end
 
--- The saved sets, the one for all fights first and the rest by what they
--- are for: { { key = key, set = set }, ... }.
-function W.Sets()
+-- The saved sets of one kind (rp true: the RP sets), the one for all fights
+-- (or every scene) first and the rest by what they are for:
+-- { { key = key, set = set }, ... }.
+function W.Sets(rp)
     local wheel = W.DB()
     local list = {}
+    local general = rp and W.RP or W.GENERAL
     for key, set in pairs(wheel and wheel.sets or {}) do
-        list[#list + 1] = { key = key, set = set, name = W.SetPlace(set):lower() }
+        if (set.rp == true) == (rp == true) then
+            list[#list + 1] = { key = key, set = set, name = W.SetPlace(set):lower() }
+        end
     end
     table.sort(list, function(a, b)
-        if (a.key == W.GENERAL) ~= (b.key == W.GENERAL) then
-            return a.key == W.GENERAL
+        if (a.key == general) ~= (b.key == general) then
+            return a.key == general
         end
         if a.name ~= b.name then
             return a.name < b.name
@@ -639,7 +781,7 @@ end
 function W.SpeechChoices(set)
     local list = {}
     local named = W.Target(set) ~= ""
-    for index, speech in ipairs(W.SPEECHES) do
+    for index, speech in ipairs(W.Speeches(set)) do
         if named or not speech.boss then
             list[#list + 1] = index
         end
@@ -698,9 +840,12 @@ function W.SpeechLines(set)
             raw[#raw + 1] = line
         end
     else
-        for line in (L[W.SPEECHES[speech].key] .. "\n"):gmatch("(.-)\n") do
+        for line in (L[W.Speeches(set)[speech].key] .. "\n"):gmatch("(.-)\n") do
             raw[#raw + 1] = line
         end
+    end
+    if set.rp then
+        return W.FitLines(W.RPLines(raw))
     end
     local target = W.Target(set)
     if target == "" then
@@ -710,9 +855,36 @@ function W.SpeechLines(set)
     if DW.IsSecret(guild) or type(guild) ~= "string" or guild == "" then
         guild = L.TAC_SPEECH_US
     end
+    for index, line in ipairs(raw) do
+        raw[index] = W.Fill(W.Fill(line, "boss", target), "guild", guild)
+    end
+    return W.FitLines(raw)
+end
+
+-- An RP set's lines, with {name} and {title} filled in from your RP page.
+function W.RPLines(raw)
+    local rp = DW.GetMyRP and DW.GetMyRP() or {}
+    local name = type(rp.name) == "string" and rp.name or ""
+    if name == "" then
+        name = W.Plain(UnitName and UnitName("player")) or ""
+    end
+    local title = type(rp.title) == "string" and rp.title or ""
+    local lines = {}
+    for _, line in ipairs(raw) do
+        -- A line that names your title is left out while you have none.
+        if title ~= "" or W.Fill(line, "title", "") == line then
+            lines[#lines + 1] = W.Fill(W.Fill(line, "name", name), "title", title)
+        end
+    end
+    return lines
+end
+
+-- Lines as they go to chat: at most W.MAX_BYTES each, empty ones left out,
+-- and no more than the speech's button can hold.
+function W.FitLines(raw)
     local lines, size = {}, 0
     for _, line in ipairs(raw) do
-        line = W.Fit(T.CleanText(W.Fill(W.Fill(line, "boss", target), "guild", guild), 400))
+        line = W.Fit(T.CleanText(line, 400))
         if line ~= "" then
             -- Each line costs its chat command ("/raid " at most) and a line
             -- break. What does not fit is left out, from there to the end.
@@ -728,9 +900,14 @@ end
 
 -- Where the lines go -----------------------------------------------------------------
 
+-- A line that is one of the game's emotes: "/" and a single word ("/bow").
+function W.IsGameEmote(line)
+    return type(line) == "string" and line:find("^/%a+$") ~= nil
+end
+
 -- Where a line on a channel goes now (a key of W.TARGETS).
 function W.Where(channel)
-    if channel == "yell" or channel == "say" then
+    if channel == "yell" or channel == "say" or channel == "emote" then
         return channel
     end
     if not W.Yes(IsInGroup) then
@@ -746,12 +923,18 @@ function W.Where(channel)
     return raid and "raid" or "party"
 end
 
--- The macro a button runs: the chat command and the line, one per line.
+-- The macro a button runs: the chat command and the line, one per line. An
+-- emote that is one of the game's own (a single word after "/", such as
+-- "/bow") is that command alone.
 function W.Macro(where, lines)
     local slash = W.TARGETS[where].slash
     local out = {}
     for index, line in ipairs(lines) do
-        out[index] = slash .. " " .. W.Fit(line)
+        if where == "emote" and W.IsGameEmote(line) then
+            out[index] = line
+        else
+            out[index] = slash .. " " .. W.Fit(line)
+        end
     end
     return table.concat(out, "\n")
 end
@@ -891,6 +1074,16 @@ function W.KeyText(slot)
         end
     end
     return key
+end
+
+-- Puts a grey hint at x on the line of a heading, or further right when the
+-- heading is longer than the room before x (the RP wheel's headings are), so
+-- that the two never overlap. The hint ends at right.
+function S.Beside(hint, heading, x, y, right)
+    local left = math.max(x, 12 + (heading:GetStringWidth() or 0) + 14)
+    hint:ClearAllPoints()
+    hint:SetPoint("TOPLEFT", left, y)
+    hint:SetWidth(math.max(20, right - left))
 end
 
 -- The name of the game's own page of keys, as the game writes it.
@@ -1213,6 +1406,7 @@ function W.Apply()
     end
     W.Light(pie, nil) -- (the wedge under the mouse is lit again as it moves)
     local speech = f.speech
+    speech.icon:SetTexture(set and set.rp and W.RP_HUB_ICON or W.ICON)
     local lines = set and W.SpeechLines(set) or {}
     local where = #lines > 0 and W.Where(set.sch) or nil
     local macros = {}
@@ -1624,6 +1818,8 @@ function T.OpenWheel(plan)
         if not set then
             S.problem = reason
         end
+    else
+        W.UseKind(false) -- (not a scene of the RP wheel's)
     end
     S.Open()
     W.ShowBeside()
@@ -1685,7 +1881,7 @@ end
 -- The Raid wheel tab ------------------------------------------------------------------------
 --
 -- Where a set is written: a tab of its own in the main window, which lies
--- under Tactics (its chip shows under that tab's while one of the two is
+-- under Dungeons (its chip shows under that tab's while one of the two is
 -- open, as Guild Bank's does under Bank; MainWindow.lua). The gear on the
 -- wheel's bar opens it too. It is the pane every tab has, 612 x 434. From
 -- the top: what the wheel does (y 8); the fight, with Delete on the right
@@ -1720,15 +1916,23 @@ function S.Refresh()
     if not set then
         return
     end
-    f.hint:SetText(L.TAC_WHEEL_HINT)
-    f.instLabel:SetText(L.TAC_ED_INSTANCE)
-    f.instChip.label:SetText(set.instName ~= "" and set.instName or L.TAC_WHEEL_ALL)
-    f.bossLabel:SetText(L.TAC_ED_BOSS)
-    if not f.bossBox:HasFocus() then
-        U.SetBox(f.bossBox, set.boss)
+    local rp = f.rp
+    f.hint:SetText(rp and L.RPW_HINT or L.TAC_WHEEL_HINT)
+    f.instLabel:SetText(rp and L.RPW_SCENE or L.TAC_ED_INSTANCE)
+    if rp then
+        f.instChip.label:SetText(W.SetName(set))
+    else
+        f.instChip.label:SetText(set.instName ~= "" and set.instName or L.TAC_WHEEL_ALL)
     end
-    f.callsLabel:SetText(L.TAC_WHEEL_CALLS)
+    -- The RP wheel's box is for the name of a new scene, and empty.
+    f.bossLabel:SetText(rp and L.RPW_NEW or L.TAC_ED_BOSS)
+    if not f.bossBox:HasFocus() then
+        U.SetBox(f.bossBox, rp and "" or set.boss)
+    end
+    f.bossMenu:SetShown(not rp)
+    f.callsLabel:SetText(rp and L.RPW_CALLS or L.TAC_WHEEL_CALLS)
     f.keys:SetText(L.TAC_WHEEL_KEYS:format(W.KeysPage()))
+    S.Beside(f.keys, f.callsLabel, S.KEYS_X, S.ROW_Y + 20, S.KEYS_END)
     for slot, row in ipairs(f.rows) do
         local call = set.calls[slot]
         if not row.box:HasFocus() then
@@ -1738,11 +1942,12 @@ function S.Refresh()
         row.chip.label:SetText(W.ChannelName(call.ch))
     end
 
-    f.speechLabel:SetText(L.TAC_WHEEL_SPEECH_HEAD)
-    f.fillTip:SetText(L.TAC_WHEEL_FILL_TIP)
+    f.speechLabel:SetText(rp and L.RPW_SPEECH_HEAD or L.TAC_WHEEL_SPEECH_HEAD)
+    f.fillTip:SetText(rp and L.RPW_FILL_TIP or L.TAC_WHEEL_FILL_TIP)
+    S.Beside(f.fillTip, f.speechLabel, 200, S.SPEECH_Y - 2, f:GetWidth() - 12)
     local speech, choices = W.SpeechOf(set), W.SpeechChoices(set)
     if speech == 0 then
-        f.speechName:SetText(L.TAC_WHEEL_OWN)
+        f.speechName:SetText(rp and L.RPW_OWN or L.TAC_WHEEL_OWN)
     else
         local number = 0
         for index, choice in ipairs(choices) do
@@ -1750,7 +1955,7 @@ function S.Refresh()
                 number = index
             end
         end
-        f.speechName:SetText(L.TAC_WHEEL_SPEECH_N:format(number, #choices - 1))
+        f.speechName:SetText((rp and L.RPW_INTRO_N or L.TAC_WHEEL_SPEECH_N):format(number, #choices - 1))
     end
     f.random.label:SetText(L.TAC_WHEEL_RANDOM)
     U.SetChipOn(f.random, #choices > 2)
@@ -1806,10 +2011,23 @@ function S.Typed()
     S.RefreshState()
 end
 
--- A boss name typed and finished (Enter, or the field left): that fight's set.
+-- A boss name typed and finished (Enter, or the field left): that fight's
+-- set. On the RP wheel's tab the name of a new scene: that scene's set.
 function S.CommitBoss()
     local f, set = S.frame, W.Current()
     if not f or not set then
+        return
+    end
+    if f.rp then
+        local name = T.CleanText(f.bossBox:GetText(), T.MAX_NAME)
+        U.SetBox(f.bossBox, "")
+        if name ~= "" then
+            local chosen, reason = W.ChooseScene(name)
+            if not chosen then
+                S.problem = reason
+                S.Refresh()
+            end
+        end
         return
     end
     local boss = T.CleanText(f.bossBox:GetText(), T.MAX_NAME)
@@ -1830,7 +2048,8 @@ function S.OpenInstanceMenu(owner)
         return
     end
     local current = W.Current()
-    local instances, sets = T.Instances(), W.Sets()
+    local rp = S.frame ~= nil and S.frame.rp
+    local instances, sets = T.Instances(), W.Sets(rp)
     MenuUtil.CreateContextMenu(owner, function(_, root)
         if root.SetScrollMode then
             root:SetScrollMode(480)
@@ -1842,6 +2061,14 @@ function S.OpenInstanceMenu(owner)
         local function ChooseSet(key)
             W.ChooseKey(key)
             return U.CloseMenu()
+        end
+        -- The RP wheel: its scenes (a new one is typed in the box beside).
+        if rp then
+            root:CreateTitle(L.RPW_SAVED)
+            for _, entry in ipairs(sets) do
+                root:CreateRadio(W.SetName(entry.set), IsCurrent, ChooseSet, entry.key)
+            end
+            return
         end
         if #sets > 1 then
             root:CreateTitle(L.TAC_WHEEL_SAVED)
@@ -1959,11 +2186,13 @@ function S.CreateRow(f, slot)
         local set = W.Current()
         if set then
             local call = set.calls[slot]
-            call.ch = W.NextChannel(W.CHANNELS, call.ch)
+            call.ch = W.NextChannel(W.ChannelsOf(set), call.ch)
             W.Changed()
         end
     end)
-    U.AddTip(row.chip, "TAC_WHEEL_WHERE", "TAC_WHEEL_CHANNEL_TIP", "ANCHOR_TOP")
+    U.AddTip(row.chip, "TAC_WHEEL_WHERE", function()
+        return f.rp and L.RPW_CHANNEL_TIP or L.TAC_WHEEL_CHANNEL_TIP
+    end, "ANCHOR_TOP")
     return row
 end
 
@@ -2011,11 +2240,13 @@ function S.CreateSpeech(f)
     f.speechChannel:SetScript("OnClick", function()
         local set = W.Current()
         if set then
-            set.sch = W.NextChannel(W.SPEECH_CHANNELS, set.sch)
+            set.sch = W.NextChannel(W.SpeechChannelsOf(set), set.sch)
             W.Changed()
         end
     end)
-    U.AddTip(f.speechChannel, "TAC_WHEEL_WHERE", "TAC_WHEEL_SPEECH_CHANNEL_TIP", "ANCHOR_TOP")
+    U.AddTip(f.speechChannel, "TAC_WHEEL_WHERE", function()
+        return f.rp and L.RPW_SPEECH_CHANNEL_TIP or L.TAC_WHEEL_SPEECH_CHANNEL_TIP
+    end, "ANCHOR_TOP")
 
     -- The speech as it will be sent, or the lines of your own.
     f.preview = U.Label(f, "GameFontHighlightSmall", 12, S.OWN_Y - 2)
@@ -2033,7 +2264,11 @@ function S.CreateSpeech(f)
         end)
         box:SetPoint("TOPLEFT", 18, S.OWN_Y - (line - 1) * S.OWN_H) -- 18 to the right edge; the last ends at 376
         box:HookScript("OnEditFocusLost", S.ShowStart)
-        U.AddTip(box, "TAC_WHEEL_OWN", "TAC_WHEEL_OWN_TIP", "ANCHOR_TOP")
+        U.AddTip(box, function()
+            return f.rp and L.RPW_OWN or L.TAC_WHEEL_OWN
+        end, function()
+            return f.rp and L.RPW_OWN_TIP or L.TAC_WHEEL_OWN_TIP
+        end, "ANCHOR_TOP")
         f.own[line] = box
     end
 end
@@ -2108,7 +2343,9 @@ function S.CreateButtons(f)
             S.RefreshState()
         end
     end)
-    U.AddTip(f.examples, "TAC_WHEEL_EXAMPLES", "TAC_WHEEL_EXAMPLES_TIP", "ANCHOR_TOP")
+    U.AddTip(f.examples, "TAC_WHEEL_EXAMPLES", function()
+        return f.rp and L.RPW_EXAMPLES_TIP or L.TAC_WHEEL_EXAMPLES_TIP
+    end, "ANCHOR_TOP")
 
     -- Red, and needs a second click, as elsewhere in the addon.
     f.delete = DW.CreateButton(f, 90, 26, "red")
@@ -2122,12 +2359,18 @@ function S.CreateButtons(f)
     f.delete:HookScript("OnLeave", function(self)
         U.Disarm(self, "TAC_WHEEL_DELETE")
     end)
-    U.AddTip(f.delete, "TAC_WHEEL_DELETE", "TAC_WHEEL_DELETE_TIP", "ANCHOR_TOP")
+    U.AddTip(f.delete, "TAC_WHEEL_DELETE", function()
+        return f.rp and L.RPW_DELETE_TIP or L.TAC_WHEEL_DELETE_TIP
+    end, "ANCHOR_TOP")
 end
 
--- Called by the main window the first time the tab is chosen.
-function S.Create(parent)
-    local f = CreateFrame("Frame", S.NAME, parent)
+-- Called by the main window the first time the tab is chosen: the Raid
+-- wheel's tab, or with rp the RP wheel's (the RP tab's), which writes the RP
+-- sets on the same wheel. Each has a frame of its own; S.frame is the one
+-- shown last, and showing one puts a set of its kind on the wheel.
+function S.Create(parent, rp)
+    local f = CreateFrame("Frame", rp and S.RP_NAME or S.NAME, parent)
+    f.rp = rp and true or false
     S.frame = f
     f:SetAllPoints(parent)
     local width = parent:GetWidth()
@@ -2147,9 +2390,18 @@ function S.Create(parent)
         GameTooltip:Hide()
         S.OpenInstanceMenu(self)
     end)
-    U.AddTip(f.instChip, "TAC_ED_INSTANCE", "TAC_WHEEL_INSTANCE_TIP", "ANCHOR_BOTTOM")
+    U.AddTip(f.instChip, function()
+        return f.rp and L.RPW_SCENE or L.TAC_ED_INSTANCE
+    end, function()
+        return f.rp and L.RPW_SCENE_TIP or L.TAC_WHEEL_INSTANCE_TIP
+    end, "ANCHOR_BOTTOM")
     f.bossLabel = U.Label(f, "GameFontNormalSmall", 222, -28)
     f.bossBox = U.Box(f, 170, T.MAX_NAME)
+    U.AddTip(f.bossBox, function()
+        return f.rp and L.RPW_NEW or nil
+    end, function()
+        return f.rp and L.RPW_NEW_TIP or nil
+    end, "ANCHOR_BOTTOM")
     f.bossBox:SetPoint("TOPLEFT", 228, -42) -- 228 to 398
     f.bossBox:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
@@ -2187,7 +2439,10 @@ function S.Create(parent)
     S.CreateRead(f)
     S.CreateButtons(f)
 
-    f:SetScript("OnShow", function()
+    f:SetScript("OnShow", function(self)
+        S.frame = self
+        S.problem = nil
+        W.UseKind(self.rp)
         S.Refresh()
     end)
     f:SetScript("OnHide", function(self)
@@ -2202,10 +2457,16 @@ function S.Create(parent)
     return f
 end
 
+-- The tab for the set on the wheel: the RP wheel's for an RP set.
+function S.TabFor()
+    local wheel = W.DB()
+    return wheel and W.IsRPKey(wheel.current) and W.RP_MODULE_ID or W.MODULE_ID
+end
+
 -- Opens the main window on the tab.
 function S.Open()
     if W.DB() and DW.OpenModule then
-        DW.OpenModule(W.MODULE_ID)
+        DW.OpenModule(S.TabFor())
     end
 end
 
@@ -2213,7 +2474,7 @@ end
 -- the tab is what it shows.
 function S.Toggle()
     if W.DB() and DW.ToggleModule then
-        DW.ToggleModule(W.MODULE_ID)
+        DW.ToggleModule(S.TabFor())
     end
 end
 
@@ -2358,7 +2619,7 @@ function W.ReadOwn(where, text)
     if not (wheel and wheel.read and DW.HasAccess() and W.CanRead()) then
         return
     end
-    if type(text) ~= "string" or text == "" or not W.TARGETS[where] or W.ReadByEvent(where) then
+    if type(text) ~= "string" or text == "" or not W.TARGETS[where] or W.ReadByEvent(where) or W.IsGameEmote(text) then
         return
     end
     if W.GameReads(W.TARGETS[where].chat, true) then
@@ -2539,7 +2800,7 @@ T.module.OnSlash = function(self, rest)
     end
 end
 
--- The Raid wheel tab, under Tactics in the menu. Its saved data is Tactics'
+-- The Raid wheel tab, under Dungeons in the menu, beside Tactics. Its saved data is Tactics'
 -- (DragonworldDB.modules.tactics.wheel), for the account like the plans.
 W.module = DW.RegisterModule({
     id = W.MODULE_ID,
@@ -2547,10 +2808,32 @@ W.module = DW.RegisterModule({
     notesKey = "TAC_WHEEL_HINT",
     icon = W.ICON,
     personal = true, -- as Tactics: the callouts go to the group, not the guild
-    under = T.module.id, -- in the menu its chip lies under that tab's (MainWindow.lua)
+    under = "dungeons", -- in the menu its chip lies under that tab's, beside Tactics (MainWindow.lua)
 
     CreatePanel = function(self, parent)
         return S.Create(parent)
+    end,
+})
+
+-- The RP wheel ------------------------------------------------------------------------------------
+--
+-- The same wheel for roleplay: a tab of its own under the RP tab (Modules\RP.lua),
+-- laid out as the Raid wheel's. Its sets are scenes ("Tavern", "Travel"), each
+-- with eight lines or emotes that go to say, emote or yell (or the group), and
+-- an introduction in the medallion with {name} and {title} from your RP page.
+-- An emote that is a single word after "/" ("/bow") is the game's own emote.
+-- Opening the tab puts the scene you had last on the wheel; opening the Raid
+-- wheel's puts the fight back (W.UseKind).
+W.rpModule = DW.RegisterModule({
+    id = W.RP_MODULE_ID,
+    titleKey = "RPW_TITLE",
+    notesKey = "RPW_HINT",
+    icon = W.RP_ICON,
+    personal = true, -- as the Raid wheel: what it sends is your own, not the guild's
+    under = "rp", -- in the menu its chip lies under the RP tab's (MainWindow.lua)
+
+    CreatePanel = function(self, parent)
+        return S.Create(parent, true)
     end,
 })
 
