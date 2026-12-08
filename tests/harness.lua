@@ -7133,8 +7133,8 @@ end)()
     check("the Dungeons pill opens a window to choose dungeons, without turning the status on yet",
         picker ~= nil and picker:IsVisible() and picker.strata == "DIALOG" and ns.GetMyStatus() == nil and not pills[2].selected
         and picker.title.text == "Hvilke dungeons vil du ta?" and picker.hint.text == "Velg rolle (én eller to), dungeons og hvorfor. De hvite passer leveln din (60).")
-    check("every dungeon from DungeonJournal is listed with its levels, and the two raids",
-        #picker.dungeonChecks == 37 and checkFor("Hall of Thanes").label.text == "Hall of Thanes (13-20)"
+    check("every dungeon from DungeonJournal is listed with its levels, and the raids",
+        #picker.dungeonChecks == 39 and checkFor("Barrow Deeps").label.text == "Barrow Deeps (raid, 60)" and checkFor("Hyjal Summit") ~= nil and checkFor("Hall of Thanes").label.text == "Hall of Thanes (13-20)"
         and checkFor("Molten Core").label.text == "Molten Core (raid, 60)" and checkFor("Shaper's Terrace").label.text == "Shaper's Terrace (58-60)")
     check("the ones that fit your level are white, the others grey",
         colour(checkFor("Scholomance").label.color, 1, 1, 1) and colour(checkFor("Hall of Thanes").label.color, 0.55, 0.55, 0.55))
@@ -7155,7 +7155,7 @@ end)()
     click(picker.fitting)
     local fitting = 0
     for _, check in ipairs(picker.dungeonChecks) do if check:GetChecked() then fitting = fitting + 1 end end
-    check("'pick all that fit me' ticks every dungeon for level 60", fitting == 14 and checkFor("Molten Core"):GetChecked() and not checkFor("Uldaman"):GetChecked(), fitting)
+    check("'pick all that fit me' ticks every dungeon for level 60", fitting == 16 and checkFor("Molten Core"):GetChecked() and not checkFor("Uldaman"):GetChecked(), fitting)
     picker.purposeChecks[2]:SetChecked(true); click(picker.purposeChecks[2])
     picker.purposeChecks[3]:SetChecked(true); click(picker.purposeChecks[3])
     local scholo = checkFor("Scholomance")
@@ -7184,7 +7184,7 @@ end)()
         ns.GetMyStatus() == "D" and entry.dungeons[25] and entry.dungeons[101] and not entry.dungeons[34] and entry.purposes.L and entry.purposes.X and not entry.purposes.Q
         and entry.roles.T and entry.roles.H and not entry.roles.D and pills[2].selected and not picker:IsShown())
     check("...sent to the guild in one message, the roles last",
-        #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\tD\t%d+\t24,25,26,27,28,29,30,31,32,33,35,101,102\tLX\tTH$") ~= nil, all(sent))
+        #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\tD\t%d+\t24,25,26,27,28,29,30,31,32,33,35,101,102,103,104\tLX\tTH$") ~= nil, all(sent))
 
     local dgChip = chipByID.dungeons
     local dg = DragonworldDungeonsScroll.parent
@@ -7244,7 +7244,7 @@ end)()
     local names = {}
     for _, radio in ipairs(lastMenu.radios) do names[#names + 1] = radio.text end
     check("the filter offers only dungeons someone has picked", lastMenu.titles[1] == "Dungeon" and names[1] == "Alle" and names[2] == "The Deadmines"
-        and #names == 1 + 14, table.concat(names, ","))
+        and #names == 1 + 16, table.concat(names, ","))
     for _, radio in ipairs(lastMenu.radios) do if radio.text == "The Deadmines" then radio.click() end end
     check("filtering on The Deadmines shows only Altine", #dgRows() == 1 and dgRows()[1].name.text == "Altine" and dg.filter.label.text == "Dungeon: The Deadmines")
     for _, radio in ipairs(lastMenu.radios) do if radio.text == "Molten Core" then radio.click() end end
@@ -7435,7 +7435,7 @@ end)()
             if radio.text == "Blackrock Depths (52-60)" then brd = radio end
         end
         check("...the dungeon menu lists 'Other group' first and then every dungeon, those outside your level in grey",
-            menu.titles[1] == nb.DG_FILTER_TITLE and #menu.radios == 38 and menu.radios[1].text == nb.DG_OTHER_GROUP_MENU
+            menu.titles[1] == nb.DG_FILTER_TITLE and #menu.radios == 40 and menu.radios[1].text == nb.DG_OTHER_GROUP_MENU
             and hall.text == "|cff808080Hall of Thanes (13-20)|r" and brd ~= nil, hall and hall.text)
         brd.click()
     end
@@ -17616,15 +17616,19 @@ end
         check("tactics: the instances are the ones in DW.DUNGEONS, in the same order", inOrder)
         check("tactics: every dungeon has its bosses, with the game's names", withBosses and #found[4].bosses == 7 and found[4].bosses[6] == "Edwin VanCleef"
             and #found[25].bosses == 20 and found[25].bosses[20] == "Emperor Dagran Thaurissan" and same(found[16].bosses, { "Herod" }) and found[35].bosses[9] == "Izha'Rel and Tor'Rel")
-        check("tactics: a raid has no bosses when the game's journal gives none", found[101].raid and same(found[101].bosses, {}) and same(found[102].bosses, {}))
+        check("tactics: a raid has no bosses when the game's journal gives none", found[101].raid and same(found[101].bosses, {}))
+        check("tactics: the new raids have their own lists until the journal has them", same(found[102].bosses, { "Onyxia" })
+            and #found[103].bosses == 8 and found[103].bosses[8] == "Sonya Darkhallow" and #found[104].bosses == 13 and found[104].bosses[13] == "Nythus the Dreambound"
+            and found[103].raid and found[104].raid)
         found[4].bosses[1] = "changed"
         check("tactics: the list handed out is a copy", T.Instances()[4].bosses[1] == "Rhahk'Zor")
 
         -- The game's journal: two tiers, Molten Core in the first.
         local tier, journalCalls = 2, 0
         local JOURNAL = {
-            [1] = { [true] = { { 741, "Molten Core", { "Lucifron", "Magmadar", "Ragnaros", SECRET, "Never" } } }, [false] = { { 63, "The Deadmines", { "Wrong" } } } },
-            [2] = { [true] = {}, [false] = {} },
+            [1] = { [true] = { { 741, "Molten Core", { "Lucifron", "Magmadar", "Ragnaros", SECRET, "Never" } }, { 750, "Hyjal Summit", { "Rage Winterchill", "Archimonde" } } },
+                    [false] = { { 63, "The Deadmines", { "Wrong" } } } },
+            [2] = { [true] = { { 900, "The Barrow Deeps", { "Deepscar Matriarch", "Amethrax", "A New Name" } } }, [false] = {} },
         }
         EJ_GetNumTiers = function() return 2 end
         EJ_GetCurrentTier = function() return tier end
@@ -17649,7 +17653,10 @@ end
         clock = clock + 61
         found = byId(T.Instances())
         check("tactics: a raid's bosses come from the game's journal when it has them, and the journal is left on the page it was",
-            same(found[101].bosses, { "Lucifron", "Magmadar", "Ragnaros" }) and same(found[102].bosses, {}) and tier == 2 and #found[4].bosses == 7, table.concat(found[101].bosses, ";"))
+            same(found[101].bosses, { "Lucifron", "Magmadar", "Ragnaros" }) and same(found[102].bosses, { "Onyxia" }) and tier == 2 and #found[4].bosses == 7, table.concat(found[101].bosses, ";"))
+        check("tactics: the journal's list replaces a new raid's own list (a leading The does not matter)",
+            same(found[103].bosses, { "Deepscar Matriarch", "Amethrax", "A New Name" }), table.concat(found[103].bosses, ";"))
+        check("tactics: ...but not an older raid of the same name with none of its bosses", #found[104].bosses == 13 and found[104].bosses[1] == "Bandalar")
         local calls = journalCalls
         T.Instances()
         check("tactics: ...and what it gave is remembered", journalCalls == calls and #byId(T.Instances())[101].bosses == 3)
@@ -19310,7 +19317,7 @@ end)()
     check("tactics editor: the dungeon or raid is chosen in a menu: Other first, then the dungeons, then the raids",
         lastMenu ~= nil and lastMenu.owner == ed.instChip and #lastMenu.radios == 1 + #ns.DUNGEONS and lastMenu.radios[1].text == N.TAC_ED_OTHER
         and same(lastMenu.titles, { "Dungeons", "Raids" }) and lastMenu.radios[2].text == "Hall of Thanes" and lastMenu.radios[5].text == "The Deadmines"
-        and lastMenu.radios[36].text == "Shaper's Terrace" and lastMenu.radios[37].text == "Molten Core" and lastMenu.radios[38].text == "Onyxia's Lair"
+        and lastMenu.radios[36].text == "Shaper's Terrace" and lastMenu.radios[37].text == "Barrow Deeps" and lastMenu.radios[38].text == "Hyjal Summit" and lastMenu.radios[39].text == "Molten Core" and lastMenu.radios[40].text == "Onyxia's Lair"
         and not lastMenu.radios[1].selected() and not lastMenu.radios[5].selected(), lastMenu and #lastMenu.radios)
     lastMenu.radios[5].click()
     check("tactics editor: choosing one writes it into the tactic and on the button",

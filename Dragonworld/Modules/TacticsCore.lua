@@ -1295,9 +1295,11 @@ end
 -- names, and the game's maps of its floors (uiMapID). The map ids are the ones
 -- that had map art on build 1.60.1; they can differ between builds, so they
 -- are checked before use, and a dungeon with none is looked up by name.
--- Forever's own new dungeons have no map art. The raids have no boss list
+-- Forever's own new dungeons have no map art. Most raids have no boss list
 -- here: the game's journal is asked instead, and the leader can always type
--- a boss name.
+-- a boss name. The raids opened on 2026-12-09 have a list (journal = true)
+-- from before the game had them, with the names Blizzard showed and Warcraft
+-- Wiki gives; the game's journal replaces it as soon as it has the raid.
 
 local CATALOGUE = {
     [1] = { bosses = "Faldrim Anvilmar;Magmatus;Plunder;Durgen Dirgehammer" },
@@ -1340,6 +1342,11 @@ local CATALOGUE = {
     [33] = { maps = { 318 }, bosses = "Nerub'enkan;Baroness Anastari;Maleki the Pallid;Magistrate Barthilas;Ramstein the Gorger;Baron Rivendare" },
     [34] = { maps = { 306, 307, 308, 309 }, bosses = "Kirtonos the Herald;Jandice Barov;Rattlegore;Marduk Blackpool;Vectus;Ras Frostwhisper;"
         .. "Instructor Malicia;Doctor Theolen Krastinov;Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov;Darkmaster Gandling" },
+    [102] = { journal = true, bosses = "Onyxia" },
+    [103] = { journal = true, bosses = "Deepscar Matriarch;Khalith the Dreadspinner;Amethrax;Ravus and Darlissa;Elder Tangleclaw;"
+        .. "Well of Sorrow;Del'lynar Songwood;Sonya Darkhallow" },
+    [104] = { journal = true, bosses = "Bandalar;Time-Lost Battalion;Old Gloomlurker;Kathris the Haunted;Elder Minderel;Council of Thorns;"
+        .. "The Wild King;Ancient of Decay;Sylvestris Dusksong;Gharalis the Abyssal;Anara Chillwind;Tracker Stillwind;Nythus the Dreambound" },
     [35] = { bosses = "Titanosaur;Venomridge;Thunderhoof;Direhorn Matriarch;Cinder;Bolt;Snowtalon;Vitrix;Izha'Rel and Tor'Rel;Nanaya" },
 }
 
@@ -1347,9 +1354,10 @@ local MAP_DUNGEON = (Enum and Enum.UIMapType and Enum.UIMapType.Dungeon) or 4
 local MAP_SCAN_TO = 3000  -- the highest map id looked at when a dungeon's maps are found by name
 local JOURNAL_RETRY = 60  -- seconds before the journal is asked again after it gave nothing
 
--- A name without capitals, spaces and punctuation, for comparing.
+-- A name without capitals, spaces, punctuation and a leading "The", for
+-- comparing ("The Barrow Deeps" is "Barrow Deeps").
 local function Norm(text)
-    return (text:lower():gsub("[^%w\128-\255]", ""))
+    return (text:lower():gsub("^%s*the%s+", ""):gsub("[^%w\128-\255]", ""))
 end
 
 -- The bosses the game's journal has for the instances with no list above:
@@ -1375,11 +1383,32 @@ local function JournalBosses(instanceID)
     return bosses
 end
 
+-- Whether the journal's bosses can stand in for a raid's own list: they must
+-- share at least one name with it, so that an older raid of the same name in
+-- another tier of the journal (Hyjal Summit) is not taken. True when the raid
+-- has no list of its own.
+local function SharesBoss(dungeonID, bosses)
+    local entry = CATALOGUE[dungeonID]
+    if not (entry and entry.bosses) then
+        return true
+    end
+    local known = {}
+    for _, name in ipairs(Split(entry.bosses, ";")) do
+        known[Norm(name)] = true
+    end
+    for _, name in ipairs(bosses) do
+        if known[Norm(name)] then
+            return true
+        end
+    end
+    return false
+end
+
 local function ReadJournal()
     local wanted, any = {}, false
     for _, dungeon in ipairs(DW.DUNGEONS or {}) do
         local entry = CATALOGUE[dungeon.id]
-        if not (entry and entry.bosses) and not journal[dungeon.id] then
+        if not (entry and entry.bosses and not entry.journal) and not journal[dungeon.id] then
             wanted[Norm(dungeon.name)] = dungeon
             any = true
         end
@@ -1420,7 +1449,7 @@ local function ReadJournal()
                 local dungeon = PlainString(name) and wanted[Norm(name)]
                 if dungeon and not journal[dungeon.id] and (dungeon.raid == true) == raids then
                     local bosses = JournalBosses(instanceID)
-                    if #bosses > 0 then
+                    if #bosses > 0 and SharesBoss(dungeon.id, bosses) then
                         journal[dungeon.id] = bosses
                     end
                 end
@@ -1441,7 +1470,7 @@ function T.Instances()
     for _, dungeon in ipairs(DW.DUNGEONS or {}) do
         local entry = CATALOGUE[dungeon.id]
         local bosses
-        if entry and entry.bosses then
+        if entry and entry.bosses and not (entry.journal and journal[dungeon.id]) then
             bosses = Split(entry.bosses, ";")
         else
             bosses = Copy(journal[dungeon.id] or {})
