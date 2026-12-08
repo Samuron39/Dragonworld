@@ -568,6 +568,8 @@ function Tab.Refresh()
     end
     Tab.RefreshBar()
     f.newButton.label:SetText(L.TAC_NEW)
+    f.importButton.label:SetText(L.TAC_IMPORT)
+    f.detail.export.label:SetText(L.TAC_EXPORT)
     f.wheelButton.label:SetText(L.TAC_WHEEL)
 
     -- The chosen plan is the one chosen before when it is still there, and
@@ -698,11 +700,21 @@ function Tab.Create(parent)
     scroll:SetScrollChild(f.content)
     f.heads, f.subs, f.rows = {}, {}, {}
 
-    f.newButton = DW.CreateButton(f, Tab.LIST_W, 30, "gold")
+    -- Under the list: New tactic, and Import beside it (212 = 124 + 4 + 84).
+    f.newButton = DW.CreateButton(f, Tab.LIST_W - 88, 30, "gold")
     f.newButton:SetPoint("BOTTOMLEFT", Tab.LIST_X, 12)
     f.newButton:SetScript("OnClick", function()
         T.OpenEditor()
     end)
+    f.importButton = U.Chip(f, 84, 30)
+    f.importButton:SetPoint("BOTTOMLEFT", Tab.LIST_X + Tab.LIST_W - 84, 12)
+    f.importButton:SetScript("OnClick", function()
+        U.HideTip()
+        if type(T.OpenImport) == "function" then
+            T.OpenImport()
+        end
+    end)
+    U.AddTip(f.importButton, "TAC_IMPORT", "TAC_IMPORT_TIP", "ANCHOR_TOP")
 
     -- With no plans at all: what the tab is for and how to start.
     f.empty = U.Label(f, "GameFontHighlight", Tab.DETAIL_X, -Tab.TOP - 20)
@@ -718,7 +730,18 @@ function Tab.Create(parent)
     f.detail = d
 
     d.name = U.Label(d, "GameFontNormalLarge", 0, 0)
-    d.name:SetWidth(detailW)
+    d.name:SetWidth(detailW - 92)
+    -- Export, at the top right: any tactic in the list can be shared as a text.
+    d.export = U.Chip(d, 86, 22, true)
+    d.export:SetPoint("TOPRIGHT", 0, 3)
+    d.export:SetScript("OnClick", function()
+        U.HideTip()
+        local entry = Tab.entry
+        if entry and type(T.OpenExport) == "function" then
+            T.OpenExport(T.Sanitize(entry.plan) or entry.plan)
+        end
+    end)
+    U.AddTip(d.export, "TAC_EXPORT", "TAC_EXPORT_TIP", "ANCHOR_TOP")
     d.name:SetWordWrap(false)
     d.place = U.Label(d, "GameFontHighlightSmall", 0, -20)
     d.place:SetWidth(detailW)

@@ -1,0 +1,63 @@
+{
+  "name": "Onyxia, 3 phases",
+  "instName": "Onyxia's Lair",
+  "boss": "Onyxia",
+  "author": "Dragonworks",
+  "scenes": [
+    {
+      "title": "Phase 1: on the ground",
+      "notes": [
+        "Main tank turns her to face the back wall.",
+        "Nobody stands in front of her (breath) or behind her (tail swipe).",
+        "Ranged and healers on the sides; stop dps at 65% until the tank has threat."
+      ],
+      "bg": "round",
+      "items": [
+        { "k": "m", "i": "boss", "x": 500, "y": 170, "s": 3 },
+        { "k": "m", "i": "tank", "x": 500, "y": 250, "t": "MT" },
+        { "k": "z", "x": 500, "y": 70, "r": 90, "c": "red" },
+        { "k": "t", "x": 500, "y": 40, "t": "Breath", "c": "red" },
+        { "k": "z", "x": 500, "y": 330, "r": 60, "c": "red" },
+        { "k": "t", "x": 500, "y": 400, "t": "Tail", "c": "red" },
+        { "k": "g", "g": [1, 2], "x": 250, "y": 250, "t": "Left" },
+        { "k": "g", "g": [3, 4], "x": 750, "y": 250, "t": "Right" },
+        { "k": "m", "i": "heal", "x": 330, "y": 420, "t": "Heal" },
+        { "k": "m", "i": "heal", "x": 670, "y": 420, "t": "Heal" }
+      ]
+    },
+    {
+      "title": "Phase 2: in the air",
+      "notes": [
+        "Spread out and kill the whelps; ranged dps on Onyxia.",
+        "Deep Breath: run out of her line, to the sides."
+      ],
+      "bg": "round",
+      "items": [
+        { "k": "m", "i": "boss", "x": 500, "y": 312, "s": 3 },
+        { "k": "m", "i": "spread", "x": 260, "y": 200 },
+        { "k": "m", "i": "spread", "x": 740, "y": 200 },
+        { "k": "m", "i": "spread", "x": 260, "y": 440 },
+        { "k": "m", "i": "spread", "x": 740, "y": 440 },
+        { "k": "m", "i": "add", "x": 120, "y": 312, "t": "Whelps" },
+        { "k": "m", "i": "add", "x": 880, "y": 312, "t": "Whelps" },
+        { "k": "a", "x": 500, "y": 312, "x2": 500, "y2": 590, "c": "orange", "s": 3 }
+      ]
+    },
+    {
+      "title": "Phase 3: back down (40%)",
+      "notes": [
+        "Same places as phase 1. Fear: tremor totems, and the tank keeps her facing the wall.",
+        "Stay off the floor cracks: lava erupts there."
+      ],
+      "bg": "round",
+      "items": [
+        { "k": "m", "i": "boss", "x": 500, "y": 170, "s": 3 },
+        { "k": "m", "i": "tank", "x": 500, "y": 250, "t": "MT" },
+        { "k": "m", "i": "fire", "x": 380, "y": 330, "c": "orange" },
+        { "k": "m", "i": "fire", "x": 620, "y": 330, "c": "orange" },
+        { "k": "g", "g": [1, 2], "x": 250, "y": 250 },
+        { "k": "g", "g": [3, 4], "x": 750, "y": 250 }
+      ]
+    }
+  ]
+}

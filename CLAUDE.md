@@ -21,6 +21,10 @@ The addon has three names to keep apart:
 
 `docs/forever-api.md` lists what is known about the Forever client: where Blizzard's Forever UI source is, how names work (first and last name, no realms: compare people with `DW.SameCharacter`, never `DW.NameKey`), protected calls, and API facts that differ from retail and classic. Read it before using an API the addon does not already use, and add to it when you learn something new in the game.
 
+## Tactic texts
+
+The Tactics tab exports and imports a tactic as one line of text (`!DWT1!...`). `docs/tactic-strings.md` describes the format and how to make a tactic outside the game, for example from a guide the user links: write it as JSON and turn it into a text with `node tools/tactic_string.js encode <plan.json>`.
+
 ## Tests
 
 - `node tests\run.js Dragonworld` runs the addon against a fake WoW API (`tests\harness.lua`). It must pass with 0 failures.
