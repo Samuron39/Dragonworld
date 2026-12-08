@@ -81,7 +81,7 @@ C_Item = {
         if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
         local it = ITEMS[id]
         if not it or it.unloaded then return nil end
-        return it.name, link(id), it.quality, 1, 1, "Type", "Sub", 1, "", 1000 + id, 0, it.classID, 0, it.bind, 0, nil, it.reagent or false
+        return it.name, link(id), it.quality, 1, 1, "Type", "Sub", 1, "", 1000 + id, it.sell or 0, it.classID, 0, it.bind, 0, nil, it.reagent or false
     end,
     -- Works without the item being loaded, like in the game.
     GetItemInfoInstant = function(id)
@@ -2431,6 +2431,97 @@ clearChat()
 BAGS = { [0] = { false, 2, false, 4 }, [1] = { 5, 6, 7, 11, 9 }, [2] = { 10, 11, 12 } }
 redraw()
 check("list restored for the remaining tests", describe() == "Faded Letter=Kan trolig kastes | Qiraji Bindings=Sjekk før du kaster", describe())
+
+-- ======================== Ryddesekk: cheapest first ============================
+;(function()
+    local questBags = BAGS
+    ITEMS[40] = { name = "Broken Tooth", quality = 0, classID = 15, bind = 0, sell = 5 }
+    ITEMS[41] = { name = "Ragged Cloak", quality = 0, classID = 4, bind = 0, sell = 3 }
+    ITEMS[7].sell = 250
+    -- Two stacks of grey teeth, a grey cloak, a sword that sells, the Kobold
+    -- Candle a quest needs, a map that starts a quest, and an Old Journal that
+    -- can go but a vendor will not buy.
+    BAGS = { [0] = { 40, 7, 41, 2 }, [1] = { 40, false, 4, 3 }, [2] = {} }
+    STACKS = {}
+    redraw()
+
+    local junkChip, questChip = rsPanel.viewChips.junk, rsPanel.viewChips.quest
+    local view = rsPanel.junkView
+    check("Ryddesekk has two view tabs, the quest view chosen", questChip.selected and not junkChip.selected
+        and questChip.label.text == ns.strings.nb.RS_VIEW_QUEST and junkChip.label.text == "Billigst først"
+        and DragonworldRyddesekkScroll:IsShown() and not view:IsShown())
+
+    junkChip.scripts.OnClick(junkChip)
+    check("choosing Billigst først shows that view and remembers it", saved().view == "junk" and junkChip.selected and not questChip.selected
+        and view:IsShown() and not DragonworldRyddesekkScroll:IsShown() and not rsPanel.nextButton:IsShown()
+        and rsPanel.title.text == ns.strings.nb.RS_JUNK_TITLE)
+
+    local function junkRows()
+        local out = {}
+        for _, row in ipairs(DragonworldRyddesekkJunkScroll.scrollChild.children) do
+            if row:IsShown() then out[#out + 1] = row end
+        end
+        return out
+    end
+    local function junkDescribe()
+        local parts = {}
+        for _, row in ipairs(junkRows()) do
+            local text = row.name.text
+            parts[#parts + 1] = (text:match("%[(.-)%]") or text) .. (text:match("|r( x%d+)$") or "")
+                .. "=" .. row.value.text .. (row.discard:IsShown() and "" or "#")
+        end
+        return table.concat(parts, " | ")
+    end
+    local function junkRow(name)
+        for _, row in ipairs(junkRows()) do
+            if row.name.text:find("[" .. name .. "]", 1, true) then return row end
+        end
+    end
+
+    check("grey junk first and cheapest at the top, then what sells, then what cannot be sold; protected rows have no Discard",
+        junkDescribe() == "Ragged Cloak=3c | Broken Tooth x2=10c | Iron Sword=2s 50c | Kobold Candle=Behold# | Mysterious Map=Behold# | Old Journal=Kan ikke selges#",
+        junkDescribe())
+    check("free bag slots are counted", view.freeLabel.text == "Ledige plasser i baggene: 1 av 8", view.freeLabel.text)
+    check("the gold button counts the grey stacks and names the cheapest",
+        view.nextButton:IsEnabled() and view.nextButton.label.text == "Kast billigste søppel (3)" and view.nextLabel.text == "Neste: " .. link(41),
+        view.nextButton.label.text .. " / " .. tostring(view.nextLabel.text))
+
+    clearChat()
+    press(view.nextButton)
+    check("one click on the gold button discards the cheapest grey item, and logs it", deleted[#deleted] == 41 and BAGS[0][3] == false and has("Kastet " .. link(41)), chatText())
+    check("...and moves on to the next", view.nextButton.label.text == "Kast billigste søppel (2)" and view.nextLabel.text == "Neste: " .. link(40))
+
+    local before = #deleted
+    press(junkRow("Iron Sword").discard)
+    check("what is not grey asks first", #deleted == before and junkRow("Iron Sword").discard.label.text == "Sikker?" and BAGS[0][2] == 7)
+    press(junkRow("Iron Sword").discard)
+    check("...and goes at the second click", deleted[#deleted] == 7 and BAGS[0][2] == false and junkRow("Iron Sword") == nil)
+
+    press(junkRow("Broken Tooth").discard)
+    check("a grey item goes at the first click, one stack at a time", deleted[#deleted] == 40 and junkDescribe():find("Broken Tooth=5c", 1, true) ~= nil, junkDescribe())
+
+    kast("behold " .. link(40))
+    redraw()
+    check("an item ticked to keep has no Discard here, and the gold button leaves it", junkRow("Broken Tooth").value.text == "Behold"
+        and not junkRow("Broken Tooth").discard:IsShown() and not view.nextButton:IsEnabled()
+        and view.nextLabel.text == ns.strings.nb.RS_JUNK_NONE, junkDescribe())
+    kast("fjern " .. link(40))
+
+    BAGS = {}
+    redraw()
+    check("empty bags: the empty text shows", #junkRows() == 0 and view.empty:IsShown() and view.empty.text == "Baggene er tomme.")
+
+    questChip.scripts.OnClick(questChip)
+    check("back to the quest view", saved().view == nil and DragonworldRyddesekkScroll:IsShown() and not view:IsShown() and rsPanel.nextButton:IsShown()
+        and rsPanel.title.text == ns.strings.nb.RS_PANEL_TITLE)
+
+    ITEMS[40], ITEMS[41], ITEMS[7].sell = nil, nil, nil
+    BAGS = questBags
+    STACKS = {}
+    clearChat()
+    redraw()
+    check("quest list unchanged afterwards", describe() == "Faded Letter=Kan trolig kastes | Qiraji Bindings=Sjekk før du kaster", describe())
+end)()
 
 -- ================================ Materialer ====================================
 local function matDB() return DragonworldDB.modules.materialer end

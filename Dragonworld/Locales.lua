@@ -1132,7 +1132,7 @@ strings.en = {
 
     -- Ryddesekk
     RS_TITLE = "Tidy Bag",
-    RS_NOTES = "shows which quest items in your bags can be discarded",
+    RS_NOTES = "shows which quest items in your bags can be discarded, and the cheapest things when you need room",
     RS_SLASH = "/tidybag",
 
     RS_STATUS_TRASH = "Safe to discard",
@@ -1157,6 +1157,17 @@ strings.en = {
     RS_HEADER_ITEM = "Item",
     RS_HEADER_KEEP = "Keep",
     RS_EMPTY = "Nothing in your bags looks safe to discard.",
+
+    RS_VIEW_QUEST = "Quest items",
+    RS_VIEW_JUNK = "Cheapest first",
+    RS_JUNK_TITLE = "Make room in your bags",
+    RS_JUNK_HINT = "Everything in your bags: grey junk first, then the rest, cheapest at the top (what a vendor pays for all of it). Grey items go at the first click, anything else asks first. Discarding cannot be undone.",
+    RS_HEADER_VALUE = "Vendor value",
+    RS_JUNK_EMPTY = "Your bags are empty.",
+    RS_NO_VALUE = "Can't be sold",
+    RS_FREE_SLOTS = "Free bag slots: %d of %d",
+    RS_JUNK_BUTTON = "Discard cheapest junk (%d)",
+    RS_JUNK_NONE = "No grey junk in your bags.",
 
     RS_DISCARD = "Discard",
     RS_CONFIRM = "Sure?",
@@ -2884,7 +2895,7 @@ strings.nb = {
     CS_ONLINE_AS = "pålogget som %s",
 
     RS_TITLE = "Ryddesekk",
-    RS_NOTES = "viser hvilke quest-gjenstander i baggene som kan kastes",
+    RS_NOTES = "viser hvilke quest-gjenstander i baggene som kan kastes, og det billigste når du trenger plass",
     RS_SLASH = "/kast",
 
     RS_STATUS_TRASH = "Kan kastes",
@@ -2909,6 +2920,17 @@ strings.nb = {
     RS_HEADER_ITEM = "Gjenstand",
     RS_HEADER_KEEP = "Behold",
     RS_EMPTY = "Ingenting i baggene ser ut til å kunne kastes.",
+
+    RS_VIEW_QUEST = "Quest-gjenstander",
+    RS_VIEW_JUNK = "Billigst først",
+    RS_JUNK_TITLE = "Lag plass i baggene",
+    RS_JUNK_HINT = "Alt i baggene: grått søppel (junk) først, så resten, billigst øverst (det en vendor betaler for alt du har av det). Grå ting kastes ved første klikk, alt annet spør først. Det kan ikke angres.",
+    RS_HEADER_VALUE = "Vendor-verdi",
+    RS_JUNK_EMPTY = "Baggene er tomme.",
+    RS_NO_VALUE = "Kan ikke selges",
+    RS_FREE_SLOTS = "Ledige plasser i baggene: %d av %d",
+    RS_JUNK_BUTTON = "Kast billigste søppel (%d)",
+    RS_JUNK_NONE = "Ikke noe grått søppel i baggene.",
 
     RS_DISCARD = "Kast",
     RS_CONFIRM = "Sikker?",
@@ -4629,7 +4651,7 @@ strings.nl = {
     CS_ONLINE_AS = "online als %s",
 
     RS_TITLE = "Opruimtas",
-    RS_NOTES = "laat zien welke quest-voorwerpen in je tassen weg kunnen",
+    RS_NOTES = "laat zien welke quest-voorwerpen in je tassen weg kunnen, en het goedkoopste als je ruimte nodig hebt",
     RS_SLASH = "/opruimtas",
 
     RS_STATUS_TRASH = "Kan weg",
@@ -4654,6 +4676,17 @@ strings.nl = {
     RS_HEADER_ITEM = "Voorwerp",
     RS_HEADER_KEEP = "Bewaren",
     RS_EMPTY = "Niets in je tassen lijkt weg te kunnen.",
+
+    RS_VIEW_QUEST = "Quest-voorwerpen",
+    RS_VIEW_JUNK = "Goedkoopste eerst",
+    RS_JUNK_TITLE = "Maak ruimte in je tassen",
+    RS_JUNK_HINT = "Alles in je tassen: grijze junk eerst, daarna de rest, goedkoopste bovenaan (wat een vendor betaalt voor alles wat je ervan hebt). Grijs gaat bij de eerste klik weg, al het andere vraagt eerst. Dit kan niet ongedaan worden.",
+    RS_HEADER_VALUE = "Vendorwaarde",
+    RS_JUNK_EMPTY = "Je tassen zijn leeg.",
+    RS_NO_VALUE = "Niet te verkopen",
+    RS_FREE_SLOTS = "Vrije plekken in je tassen: %d van %d",
+    RS_JUNK_BUTTON = "Goedkoopste junk weg (%d)",
+    RS_JUNK_NONE = "Geen grijze junk in je tassen.",
 
     RS_DISCARD = "Weg",
     RS_CONFIRM = "Zeker?",
@@ -6386,7 +6419,7 @@ strings.de = {
 
     -- Ryddesekk
     RS_TITLE = "Taschenputz",
-    RS_NOTES = "zeigt, welche Questgegenstände in deinen Taschen weg können",
+    RS_NOTES = "zeigt, welche Questgegenstände in deinen Taschen weg können, und das Billigste, wenn du Platz brauchst",
     RS_SLASH = "/tidybag",
 
     RS_STATUS_TRASH = "Kann weg",
@@ -6411,6 +6444,17 @@ strings.de = {
     RS_HEADER_ITEM = "Gegenstand",
     RS_HEADER_KEEP = "Behalten",
     RS_EMPTY = "Nichts in deinen Taschen sieht so aus, als könnte es weg.",
+
+    RS_VIEW_QUEST = "Questgegenstände",
+    RS_VIEW_JUNK = "Billigstes zuerst",
+    RS_JUNK_TITLE = "Platz in den Taschen schaffen",
+    RS_JUNK_HINT = "Alles in deinen Taschen: grauer Plunder zuerst, dann der Rest, das Billigste oben (was ein Händler für alles davon zahlt). Graues ist beim ersten Klick weg, alles andere fragt erst nach. Das lässt sich nicht rückgängig machen.",
+    RS_HEADER_VALUE = "Händlerwert",
+    RS_JUNK_EMPTY = "Deine Taschen sind leer.",
+    RS_NO_VALUE = "Unverkäuflich",
+    RS_FREE_SLOTS = "Freie Taschenplätze: %d von %d",
+    RS_JUNK_BUTTON = "Billigsten Plunder wegwerfen (%d)",
+    RS_JUNK_NONE = "Kein grauer Plunder in deinen Taschen.",
 
     RS_DISCARD = "Wegwerfen",
     RS_CONFIRM = "Sicher?",
@@ -8143,7 +8187,7 @@ strings.da = {
 
     -- Ryddesekk
     RS_TITLE = "Oprydning",
-    RS_NOTES = "viser hvilke quest-genstande i dine tasker der kan smides ud",
+    RS_NOTES = "viser hvilke quest-genstande i dine tasker der kan smides ud, og det billigste når du mangler plads",
     RS_SLASH = "/tidybag",
 
     RS_STATUS_TRASH = "Kan smides ud",
@@ -8168,6 +8212,17 @@ strings.da = {
     RS_HEADER_ITEM = "Genstand",
     RS_HEADER_KEEP = "Behold",
     RS_EMPTY = "Intet i dine tasker ser ud til at kunne smides ud.",
+
+    RS_VIEW_QUEST = "Quest-genstande",
+    RS_VIEW_JUNK = "Billigst først",
+    RS_JUNK_TITLE = "Skab plads i taskerne",
+    RS_JUNK_HINT = "Alt i dine tasker: gråt skrald (junk) først, så resten, billigst øverst (det en vendor betaler for alt du har af det). Grå ting smides ud ved første klik, alt andet spørger først. Det kan ikke fortrydes.",
+    RS_HEADER_VALUE = "Vendor-værdi",
+    RS_JUNK_EMPTY = "Dine tasker er tomme.",
+    RS_NO_VALUE = "Kan ikke sælges",
+    RS_FREE_SLOTS = "Ledige pladser i taskerne: %d af %d",
+    RS_JUNK_BUTTON = "Smid billigste skrald ud (%d)",
+    RS_JUNK_NONE = "Intet gråt skrald i dine tasker.",
 
     RS_DISCARD = "Smid ud",
     RS_CONFIRM = "Sikker?",
@@ -9900,7 +9955,7 @@ strings.sv = {
 
     -- Ryddesekk
     RS_TITLE = "Städsäck",
-    RS_NOTES = "visar vilka questföremål i väskorna som kan kastas",
+    RS_NOTES = "visar vilka questföremål i väskorna som kan kastas, och det billigaste när du behöver plats",
     RS_SLASH = "/tidybag",
 
     RS_STATUS_TRASH = "Kan kastas",
@@ -9925,6 +9980,17 @@ strings.sv = {
     RS_HEADER_ITEM = "Föremål",
     RS_HEADER_KEEP = "Behåll",
     RS_EMPTY = "Inget i väskorna ser ut att kunna kastas.",
+
+    RS_VIEW_QUEST = "Questföremål",
+    RS_VIEW_JUNK = "Billigast först",
+    RS_JUNK_TITLE = "Gör plats i väskorna",
+    RS_JUNK_HINT = "Allt i dina väskor: grått skräp (junk) först, sedan resten, billigast överst (det en vendor betalar för allt du har av det). Grått kastas vid första klicket, allt annat frågar först. Det går inte att ångra.",
+    RS_HEADER_VALUE = "Vendor-värde",
+    RS_JUNK_EMPTY = "Dina väskor är tomma.",
+    RS_NO_VALUE = "Kan inte säljas",
+    RS_FREE_SLOTS = "Lediga platser i väskorna: %d av %d",
+    RS_JUNK_BUTTON = "Kasta billigaste skräpet (%d)",
+    RS_JUNK_NONE = "Inget grått skräp i väskorna.",
 
     RS_DISCARD = "Kasta",
     RS_CONFIRM = "Säker?",
@@ -11657,7 +11723,7 @@ strings.fr = {
 
     -- Ryddesekk
     RS_TITLE = "Vide-sac",
-    RS_NOTES = "montre quels objets de quête dans tes sacs peuvent être jetés",
+    RS_NOTES = "montre quels objets de quête dans tes sacs peuvent être jetés, et le moins cher quand il te faut de la place",
     RS_SLASH = "/tidybag",
 
     RS_STATUS_TRASH = "À jeter sans risque",
@@ -11682,6 +11748,17 @@ strings.fr = {
     RS_HEADER_ITEM = "Objet",
     RS_HEADER_KEEP = "Garder",
     RS_EMPTY = "Rien dans tes sacs ne semble pouvoir être jeté sans risque.",
+
+    RS_VIEW_QUEST = "Objets de quête",
+    RS_VIEW_JUNK = "Le moins cher d'abord",
+    RS_JUNK_TITLE = "Faire de la place dans les sacs",
+    RS_JUNK_HINT = "Tout ce qui est dans tes sacs : les objets gris d'abord, puis le reste, le moins cher en haut (ce qu'un marchand paie pour le tout). Le gris part au premier clic, le reste demande d'abord. Impossible d'annuler.",
+    RS_HEADER_VALUE = "Valeur marchand",
+    RS_JUNK_EMPTY = "Tes sacs sont vides.",
+    RS_NO_VALUE = "Invendable",
+    RS_FREE_SLOTS = "Emplacements libres : %d sur %d",
+    RS_JUNK_BUTTON = "Jeter le gris le moins cher (%d)",
+    RS_JUNK_NONE = "Aucun objet gris dans tes sacs.",
 
     RS_DISCARD = "Jeter",
     RS_CONFIRM = "Sûr ?",
