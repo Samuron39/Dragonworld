@@ -86,8 +86,9 @@
 --                  T.Sanitize(plan), T.SanitizeScene(scene), T.CleanText(text, letters)
 --   Packing       T.EncodeScene / T.DecodeScene, T.EncodeHeader / T.DecodeHeader,
 --                  T.PlanBytes(plan), T.MAX_BYTES
+--   Sharing        T.ExportString(plan), T.ImportString(text) (a plan as one line of text)
 --   The library    T.Plans(), T.GetPlan(id), T.SavePlan(plan), T.DeletePlan(id),
---                  T.Received(), T.KeepReceived(id)
+--                  T.Received(), T.KeepReceived(id), T.ImportPlan(plan)
 --   The catalogue  T.Instances(), T.InstanceMaps(instID), T.MapArt(uiMapID)
 --   The group      T.Roster(), T.CanPresent(), T.IsMine(item)
 --   The slideshow  T.Present(plan), T.ShowScene(n), T.Ping(x, y), T.StopPresenting(),
@@ -920,6 +921,191 @@ function T.PlanBytes(plan)
     return bytes
 end
 
+-- Sharing as a text ------------------------------------------------------------------
+--
+-- A plan can be copied out of the game as one line of text, and pasted in
+-- again by someone else (in another guild, from a web page, or made outside
+-- the game by a tool: tools/tactic_string.js, described in docs/tactic-strings.md).
+-- The game gives an addon no clipboard, so the text is shown in a text field
+-- where the player presses Ctrl+C or Ctrl+V.
+--
+--   !DWT1!<base64 of the packed plan>!<check>
+--
+-- The packed plan is the header (T.EncodeHeader) and each scene (T.EncodeScene),
+-- joined by line breaks; neither ever holds one. Base64 keeps it to letters,
+-- digits, "+" and "/" (no "~", "|" or "*" that chat programs and the game's
+-- text would change), and is read with "-" and "_" as well. The check is the
+-- packed plan's checksum (Checksum below) as 6 digits in base 36: a text that
+-- lost a piece on the way is turned away, not read wrong. Spaces and line
+-- breaks anywhere in a pasted text are left out first, since forums break
+-- long lines. The 1 is the version of the format: a later format gets a new
+-- number, and this version says it is too new for it.
+
+T.SHARE_PREFIX = "!DWT"
+T.SHARE_VERSION = 1
+T.MAX_SHARE = 40000 -- characters in a pasted text that are looked at
+
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local B64_VALUE = {}
+for index = 1, 64 do
+    B64_VALUE[B64:byte(index)] = index - 1
+end
+B64_VALUE[("-"):byte()] = 62
+B64_VALUE[("_"):byte()] = 63
+
+-- Plain arithmetic: the game's Lua 5.1 has no operators for bits.
+local function ToBase64(text)
+    local out = {}
+    for index = 1, #text, 3 do
+        local a, b, c = text:byte(index, index + 2)
+        local number = a * 65536 + (b or 0) * 256 + (c or 0)
+        local d1, d2 = floor(number / 262144), floor(number / 4096) % 64
+        local d3, d4 = floor(number / 64) % 64, number % 64
+        out[#out + 1] = B64:sub(d1 + 1, d1 + 1) .. B64:sub(d2 + 1, d2 + 1)
+            .. (b and B64:sub(d3 + 1, d3 + 1) or "=") .. (c and B64:sub(d4 + 1, d4 + 1) or "=")
+    end
+    return table.concat(out)
+end
+
+-- The text, or nil when this is no base64.
+local function FromBase64(text)
+    text = text:gsub("=+$", "")
+    if #text % 4 == 1 then
+        return nil
+    end
+    local out = {}
+    for index = 1, #text, 4 do
+        local number, count = 0, 0
+        for at = index, min(index + 3, #text) do
+            local value = B64_VALUE[text:byte(at)]
+            if not value then
+                return nil
+            end
+            number = number * 64 + value
+            count = count + 1
+        end
+        for _ = count + 1, 4 do
+            number = number * 64
+        end
+        local a, b, c = floor(number / 65536), floor(number / 256) % 256, number % 256
+        out[#out + 1] = string.char(a)
+        if count >= 3 then
+            out[#out + 1] = string.char(b)
+        end
+        if count == 4 then
+            out[#out + 1] = string.char(c)
+        end
+    end
+    return table.concat(out)
+end
+
+-- A number from every byte of a text, so that a change shows. It stays below
+-- 2^31, and below 2^53 while it is worked out, so a double holds it exactly.
+-- (31.0: worked out with doubles also in a Lua whose whole numbers have 32
+-- bits, like the one the tests run in; the game's Lua 5.1 has only doubles.)
+local CHECK_MOD = 2147483629
+local function Checksum(text)
+    local sum = #text % CHECK_MOD
+    for index = 1, #text do
+        sum = (sum * 31.0 + text:byte(index)) % CHECK_MOD
+    end
+    return Base36(floor(sum), 6)
+end
+
+-- A plan as a text to share, or nil and why (TAC_ERR_BAD_PLAN).
+function T.ExportString(plan)
+    local clean = T.Sanitize(plan)
+    if not clean then
+        return nil, "TAC_ERR_BAD_PLAN"
+    end
+    local header, scenes = PackPlan(clean)
+    local packed = header .. "\n" .. table.concat(scenes, "\n")
+    return T.SHARE_PREFIX .. T.SHARE_VERSION .. "!" .. ToBase64(packed) .. "!" .. Checksum(packed)
+end
+
+-- The dungeon or raid with this name in DW.DUNGEONS (any case), or nil.
+local function Squashed(text)
+    return (text:lower():gsub("[%s%p]+", ""))
+end
+
+local function InstanceNamed(name)
+    local wanted = Squashed(name)
+    if wanted == "" then
+        return nil
+    end
+    for _, dungeon in ipairs(DW.DUNGEONS or {}) do
+        if type(dungeon.name) == "string" and Squashed(dungeon.name) == wanted then
+            return dungeon
+        end
+    end
+    return nil
+end
+
+local function ReadShare(text)
+    if not PlainString(text) then
+        return nil, "TAC_ERR_IMPORT_EMPTY"
+    end
+    text = text:sub(1, T.MAX_SHARE):gsub("%s+", "")
+    if text == "" then
+        return nil, "TAC_ERR_IMPORT_EMPTY"
+    end
+    local version, body, check = text:match("^!DWT(%d+)!([^!]*)!(%w+)$")
+    if not version then
+        return nil, "TAC_ERR_IMPORT_NOT_OURS"
+    end
+    if tonumber(version) ~= T.SHARE_VERSION then
+        return nil, tonumber(version) > T.SHARE_VERSION and "TAC_ERR_IMPORT_NEWER" or "TAC_ERR_IMPORT_NOT_OURS"
+    end
+    local packed = FromBase64(body)
+    if not packed or Checksum(packed) ~= check:lower() then
+        return nil, "TAC_ERR_IMPORT_DAMAGED"
+    end
+    local parts = Split(packed, "\n")
+    local header = T.DecodeHeader(parts[1])
+    if not header or #parts - 1 ~= header.count then
+        return nil, "TAC_ERR_IMPORT_DAMAGED"
+    end
+    local plan = {
+        id = NewId(), name = header.name, inst = header.inst, instName = header.instName,
+        boss = header.boss, author = header.author, updated = header.updated, scenes = {},
+    }
+    for index = 2, #parts do
+        local scene = T.DecodeScene(parts[index])
+        if not scene then
+            return nil, "TAC_ERR_IMPORT_DAMAGED"
+        end
+        plan.scenes[#plan.scenes + 1] = scene
+    end
+    -- A text made outside the game may name the place without its number, or
+    -- with a number this version does not know: find it by its name.
+    local dungeons = DW.DUNGEON_BY_ID or {}
+    if not dungeons[plan.inst] then
+        local dungeon = InstanceNamed(plan.instName)
+        plan.inst = dungeon and dungeon.id or 0
+    end
+    plan = T.Sanitize(plan)
+    if not plan then
+        return nil, "TAC_ERR_IMPORT_DAMAGED"
+    end
+    if plan.name == "" then
+        plan.name = (plan.boss ~= "" and plan.boss) or (plan.instName ~= "" and plan.instName) or L.TAC_TITLE
+    end
+    return plan
+end
+
+-- The plan a shared text stands for, checked and under a new id, but not
+-- saved; or nil and why: TAC_ERR_IMPORT_EMPTY (nothing pasted),
+-- TAC_ERR_IMPORT_NOT_OURS (no tactic text), TAC_ERR_IMPORT_NEWER (from a
+-- newer version of the addon), TAC_ERR_IMPORT_DAMAGED (a piece is missing or
+-- changed).
+function T.ImportString(text)
+    local ok, plan, reason = pcall(ReadShare, text)
+    if not ok then
+        return nil, "TAC_ERR_IMPORT_DAMAGED"
+    end
+    return plan, reason
+end
+
 -- Names and the group ---------------------------------------------------------------
 
 local function Squash(text)
@@ -1266,6 +1452,33 @@ function T.KeepReceived(id)
     return nil, "TAC_ERR_BAD_PLAN"
 end
 
+-- Saves a plan from T.ImportString in your own library as it is, with the
+-- author and time it came with. Returns a copy of what was saved, or nil and
+-- why (TAC_ERR_BAD_PLAN, TAC_ERR_FULL).
+function T.ImportPlan(plan)
+    local library = Library()
+    local clean = library and T.Sanitize(plan)
+    if not clean then
+        return nil, "TAC_ERR_BAD_PLAN"
+    end
+    local count = 0
+    for _ in pairs(library.plans) do
+        count = count + 1
+    end
+    if count >= T.MAX_PLANS then
+        return nil, "TAC_ERR_FULL"
+    end
+    if library.plans[clean.id] then
+        clean.id = NewId()
+    end
+    if clean.name == "" then
+        clean.name = (clean.boss ~= "" and clean.boss) or (clean.instName ~= "" and clean.instName) or L.TAC_TITLE
+    end
+    library.plans[clean.id] = clean
+    Emit("plans")
+    return Copy(clean)
+end
+
 -- Puts a plan that was shown to us first in the received list.
 local function AddReceived(plan, from)
     local library = Library()
@@ -1295,9 +1508,11 @@ end
 -- names, and the game's maps of its floors (uiMapID). The map ids are the ones
 -- that had map art on build 1.60.1; they can differ between builds, so they
 -- are checked before use, and a dungeon with none is looked up by name.
--- Forever's own new dungeons have no map art. The raids have no boss list
+-- Forever's own new dungeons have no map art. Most raids have no boss list
 -- here: the game's journal is asked instead, and the leader can always type
--- a boss name.
+-- a boss name. The raids opened on 2026-12-09 have a list (journal = true)
+-- from before the game had them, with the names Blizzard showed and Warcraft
+-- Wiki gives; the game's journal replaces it as soon as it has the raid.
 
 local CATALOGUE = {
     [1] = { bosses = "Faldrim Anvilmar;Magmatus;Plunder;Durgen Dirgehammer" },
@@ -1340,6 +1555,11 @@ local CATALOGUE = {
     [33] = { maps = { 318 }, bosses = "Nerub'enkan;Baroness Anastari;Maleki the Pallid;Magistrate Barthilas;Ramstein the Gorger;Baron Rivendare" },
     [34] = { maps = { 306, 307, 308, 309 }, bosses = "Kirtonos the Herald;Jandice Barov;Rattlegore;Marduk Blackpool;Vectus;Ras Frostwhisper;"
         .. "Instructor Malicia;Doctor Theolen Krastinov;Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov;Darkmaster Gandling" },
+    [102] = { journal = true, bosses = "Onyxia" },
+    [103] = { journal = true, bosses = "Deepscar Matriarch;Khalith the Dreadspinner;Amethrax;Ravus and Darlissa;Elder Tangleclaw;"
+        .. "Well of Sorrow;Del'lynar Songwood;Sonya Darkhallow" },
+    [104] = { journal = true, bosses = "Bandalar;Time-Lost Battalion;Old Gloomlurker;Kathris the Haunted;Elder Minderel;Council of Thorns;"
+        .. "The Wild King;Ancient of Decay;Sylvestris Dusksong;Gharalis the Abyssal;Anara Chillwind;Tracker Stillwind;Nythus the Dreambound" },
     [35] = { bosses = "Titanosaur;Venomridge;Thunderhoof;Direhorn Matriarch;Cinder;Bolt;Snowtalon;Vitrix;Izha'Rel and Tor'Rel;Nanaya" },
 }
 
@@ -1347,9 +1567,10 @@ local MAP_DUNGEON = (Enum and Enum.UIMapType and Enum.UIMapType.Dungeon) or 4
 local MAP_SCAN_TO = 3000  -- the highest map id looked at when a dungeon's maps are found by name
 local JOURNAL_RETRY = 60  -- seconds before the journal is asked again after it gave nothing
 
--- A name without capitals, spaces and punctuation, for comparing.
+-- A name without capitals, spaces, punctuation and a leading "The", for
+-- comparing ("The Barrow Deeps" is "Barrow Deeps").
 local function Norm(text)
-    return (text:lower():gsub("[^%w\128-\255]", ""))
+    return (text:lower():gsub("^%s*the%s+", ""):gsub("[^%w\128-\255]", ""))
 end
 
 -- The bosses the game's journal has for the instances with no list above:
@@ -1375,11 +1596,32 @@ local function JournalBosses(instanceID)
     return bosses
 end
 
+-- Whether the journal's bosses can stand in for a raid's own list: they must
+-- share at least one name with it, so that an older raid of the same name in
+-- another tier of the journal (Hyjal Summit) is not taken. True when the raid
+-- has no list of its own.
+local function SharesBoss(dungeonID, bosses)
+    local entry = CATALOGUE[dungeonID]
+    if not (entry and entry.bosses) then
+        return true
+    end
+    local known = {}
+    for _, name in ipairs(Split(entry.bosses, ";")) do
+        known[Norm(name)] = true
+    end
+    for _, name in ipairs(bosses) do
+        if known[Norm(name)] then
+            return true
+        end
+    end
+    return false
+end
+
 local function ReadJournal()
     local wanted, any = {}, false
     for _, dungeon in ipairs(DW.DUNGEONS or {}) do
         local entry = CATALOGUE[dungeon.id]
-        if not (entry and entry.bosses) and not journal[dungeon.id] then
+        if not (entry and entry.bosses and not entry.journal) and not journal[dungeon.id] then
             wanted[Norm(dungeon.name)] = dungeon
             any = true
         end
@@ -1420,7 +1662,7 @@ local function ReadJournal()
                 local dungeon = PlainString(name) and wanted[Norm(name)]
                 if dungeon and not journal[dungeon.id] and (dungeon.raid == true) == raids then
                     local bosses = JournalBosses(instanceID)
-                    if #bosses > 0 then
+                    if #bosses > 0 and SharesBoss(dungeon.id, bosses) then
                         journal[dungeon.id] = bosses
                     end
                 end
@@ -1441,7 +1683,7 @@ function T.Instances()
     for _, dungeon in ipairs(DW.DUNGEONS or {}) do
         local entry = CATALOGUE[dungeon.id]
         local bosses
-        if entry and entry.bosses then
+        if entry and entry.bosses and not (entry.journal and journal[dungeon.id]) then
             bosses = Split(entry.bosses, ";")
         else
             bosses = Copy(journal[dungeon.id] or {})

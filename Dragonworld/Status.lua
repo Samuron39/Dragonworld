@@ -86,7 +86,9 @@ end
 
 -- Dungeons and raids. The levels are the ones DungeonJournal gives (the game's
 -- "Looking For Group" levels where it has them). The raids are not in
--- DungeonJournal yet; the two here are the ones the game's quests refer to.
+-- DungeonJournal yet. Barrow Deeps (10 players) and Hyjal Summit (20) are
+-- Forever's own first raids, opened with Onyxia's Lair on 2026-12-09; Molten
+-- Core is here because the game's quests refer to it.
 -- size is the group size a "Lead a group" post starts with: 5 for a dungeon
 -- and 40 for a raid when it is left out. Use one of the sizes the form
 -- offers (5, 10, 20, 25 or 40), e.g. size = 20 for a 20-man raid.
@@ -126,6 +128,8 @@ DW.DUNGEONS = {
     { id = 33, name = "Stratholme: Undead", min = 58, max = 60 },
     { id = 34, name = "Scholomance", min = 58, max = 60 },
     { id = 35, name = "Shaper's Terrace", min = 58, max = 60 },
+    { id = 103, name = "Barrow Deeps", min = 60, max = 60, raid = true, size = 10 },
+    { id = 104, name = "Hyjal Summit", min = 60, max = 60, raid = true, size = 20 },
     { id = 101, name = "Molten Core", min = 60, max = 60, raid = true, size = 40 },
     { id = 102, name = "Onyxia's Lair", min = 60, max = 60, raid = true, size = 40 },
 }

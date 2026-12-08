@@ -7133,8 +7133,8 @@ end)()
     check("the Dungeons pill opens a window to choose dungeons, without turning the status on yet",
         picker ~= nil and picker:IsVisible() and picker.strata == "DIALOG" and ns.GetMyStatus() == nil and not pills[2].selected
         and picker.title.text == "Hvilke dungeons vil du ta?" and picker.hint.text == "Velg rolle (én eller to), dungeons og hvorfor. De hvite passer leveln din (60).")
-    check("every dungeon from DungeonJournal is listed with its levels, and the two raids",
-        #picker.dungeonChecks == 37 and checkFor("Hall of Thanes").label.text == "Hall of Thanes (13-20)"
+    check("every dungeon from DungeonJournal is listed with its levels, and the raids",
+        #picker.dungeonChecks == 39 and checkFor("Barrow Deeps").label.text == "Barrow Deeps (raid, 60)" and checkFor("Hyjal Summit") ~= nil and checkFor("Hall of Thanes").label.text == "Hall of Thanes (13-20)"
         and checkFor("Molten Core").label.text == "Molten Core (raid, 60)" and checkFor("Shaper's Terrace").label.text == "Shaper's Terrace (58-60)")
     check("the ones that fit your level are white, the others grey",
         colour(checkFor("Scholomance").label.color, 1, 1, 1) and colour(checkFor("Hall of Thanes").label.color, 0.55, 0.55, 0.55))
@@ -7155,7 +7155,7 @@ end)()
     click(picker.fitting)
     local fitting = 0
     for _, check in ipairs(picker.dungeonChecks) do if check:GetChecked() then fitting = fitting + 1 end end
-    check("'pick all that fit me' ticks every dungeon for level 60", fitting == 14 and checkFor("Molten Core"):GetChecked() and not checkFor("Uldaman"):GetChecked(), fitting)
+    check("'pick all that fit me' ticks every dungeon for level 60", fitting == 16 and checkFor("Molten Core"):GetChecked() and not checkFor("Uldaman"):GetChecked(), fitting)
     picker.purposeChecks[2]:SetChecked(true); click(picker.purposeChecks[2])
     picker.purposeChecks[3]:SetChecked(true); click(picker.purposeChecks[3])
     local scholo = checkFor("Scholomance")
@@ -7184,7 +7184,7 @@ end)()
         ns.GetMyStatus() == "D" and entry.dungeons[25] and entry.dungeons[101] and not entry.dungeons[34] and entry.purposes.L and entry.purposes.X and not entry.purposes.Q
         and entry.roles.T and entry.roles.H and not entry.roles.D and pills[2].selected and not picker:IsShown())
     check("...sent to the guild in one message, the roles last",
-        #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\tD\t%d+\t24,25,26,27,28,29,30,31,32,33,35,101,102\tLX\tTH$") ~= nil, all(sent))
+        #sent == 1 and sent[1]:find("^S\tPlayer%-1%-Tester\tD\t%d+\t24,25,26,27,28,29,30,31,32,33,35,101,102,103,104\tLX\tTH$") ~= nil, all(sent))
 
     local dgChip = chipByID.dungeons
     local dg = DragonworldDungeonsScroll.parent
@@ -7244,7 +7244,7 @@ end)()
     local names = {}
     for _, radio in ipairs(lastMenu.radios) do names[#names + 1] = radio.text end
     check("the filter offers only dungeons someone has picked", lastMenu.titles[1] == "Dungeon" and names[1] == "Alle" and names[2] == "The Deadmines"
-        and #names == 1 + 14, table.concat(names, ","))
+        and #names == 1 + 16, table.concat(names, ","))
     for _, radio in ipairs(lastMenu.radios) do if radio.text == "The Deadmines" then radio.click() end end
     check("filtering on The Deadmines shows only Altine", #dgRows() == 1 and dgRows()[1].name.text == "Altine" and dg.filter.label.text == "Dungeon: The Deadmines")
     for _, radio in ipairs(lastMenu.radios) do if radio.text == "Molten Core" then radio.click() end end
@@ -7435,7 +7435,7 @@ end)()
             if radio.text == "Blackrock Depths (52-60)" then brd = radio end
         end
         check("...the dungeon menu lists 'Other group' first and then every dungeon, those outside your level in grey",
-            menu.titles[1] == nb.DG_FILTER_TITLE and #menu.radios == 38 and menu.radios[1].text == nb.DG_OTHER_GROUP_MENU
+            menu.titles[1] == nb.DG_FILTER_TITLE and #menu.radios == 40 and menu.radios[1].text == nb.DG_OTHER_GROUP_MENU
             and hall.text == "|cff808080Hall of Thanes (13-20)|r" and brd ~= nil, hall and hall.text)
         brd.click()
     end
@@ -17616,15 +17616,19 @@ end
         check("tactics: the instances are the ones in DW.DUNGEONS, in the same order", inOrder)
         check("tactics: every dungeon has its bosses, with the game's names", withBosses and #found[4].bosses == 7 and found[4].bosses[6] == "Edwin VanCleef"
             and #found[25].bosses == 20 and found[25].bosses[20] == "Emperor Dagran Thaurissan" and same(found[16].bosses, { "Herod" }) and found[35].bosses[9] == "Izha'Rel and Tor'Rel")
-        check("tactics: a raid has no bosses when the game's journal gives none", found[101].raid and same(found[101].bosses, {}) and same(found[102].bosses, {}))
+        check("tactics: a raid has no bosses when the game's journal gives none", found[101].raid and same(found[101].bosses, {}))
+        check("tactics: the new raids have their own lists until the journal has them", same(found[102].bosses, { "Onyxia" })
+            and #found[103].bosses == 8 and found[103].bosses[8] == "Sonya Darkhallow" and #found[104].bosses == 13 and found[104].bosses[13] == "Nythus the Dreambound"
+            and found[103].raid and found[104].raid)
         found[4].bosses[1] = "changed"
         check("tactics: the list handed out is a copy", T.Instances()[4].bosses[1] == "Rhahk'Zor")
 
         -- The game's journal: two tiers, Molten Core in the first.
         local tier, journalCalls = 2, 0
         local JOURNAL = {
-            [1] = { [true] = { { 741, "Molten Core", { "Lucifron", "Magmadar", "Ragnaros", SECRET, "Never" } } }, [false] = { { 63, "The Deadmines", { "Wrong" } } } },
-            [2] = { [true] = {}, [false] = {} },
+            [1] = { [true] = { { 741, "Molten Core", { "Lucifron", "Magmadar", "Ragnaros", SECRET, "Never" } }, { 750, "Hyjal Summit", { "Rage Winterchill", "Archimonde" } } },
+                    [false] = { { 63, "The Deadmines", { "Wrong" } } } },
+            [2] = { [true] = { { 900, "The Barrow Deeps", { "Deepscar Matriarch", "Amethrax", "A New Name" } } }, [false] = {} },
         }
         EJ_GetNumTiers = function() return 2 end
         EJ_GetCurrentTier = function() return tier end
@@ -17649,7 +17653,10 @@ end
         clock = clock + 61
         found = byId(T.Instances())
         check("tactics: a raid's bosses come from the game's journal when it has them, and the journal is left on the page it was",
-            same(found[101].bosses, { "Lucifron", "Magmadar", "Ragnaros" }) and same(found[102].bosses, {}) and tier == 2 and #found[4].bosses == 7, table.concat(found[101].bosses, ";"))
+            same(found[101].bosses, { "Lucifron", "Magmadar", "Ragnaros" }) and same(found[102].bosses, { "Onyxia" }) and tier == 2 and #found[4].bosses == 7, table.concat(found[101].bosses, ";"))
+        check("tactics: the journal's list replaces a new raid's own list (a leading The does not matter)",
+            same(found[103].bosses, { "Deepscar Matriarch", "Amethrax", "A New Name" }), table.concat(found[103].bosses, ";"))
+        check("tactics: ...but not an older raid of the same name with none of its bosses", #found[104].bosses == 13 and found[104].bosses[1] == "Bandalar")
         local calls = journalCalls
         T.Instances()
         check("tactics: ...and what it gave is remembered", journalCalls == calls and #byId(T.Instances())[101].bosses == 3)
@@ -19211,16 +19218,17 @@ end
         check("tactics tab: ...and back in the guild it opens again", ns.IsMember() and tab:IsVisible() and row("To tanks") ~= nil)
     end
 
-    -- The list, "New tactic", "Raid wheel", the board, the two arrows and five buttons; for a tactic shown to you two buttons.
+    -- The list, "New tactic", "Import", "Raid wheel", the board, the two arrows, "Export" and five buttons; for a
+    -- tactic shown to you two buttons.
     press(row("To tanks"))
     local problems, count = TAC.layoutProblems(tab, 4)
-    check("tactics tab: the list, the board and the buttons lie inside the tab's 612 x 434, none over another", #problems == 0 and count == 11
+    check("tactics tab: the list, the board and the buttons lie inside the tab's 612 x 434, none over another", #problems == 0 and count == 13
         and tab:GetWidth() == 612 and tab:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
     for _, candidate in ipairs(tab.rows) do
         if candidate:IsShown() and candidate.type == "received" then press(candidate) end
     end
     problems, count = TAC.layoutProblems(tab, 4)
-    check("tactics tab: ...also for a tactic that was shown to you", #problems == 0 and count == 8, table.concat(problems, "; ") .. " (" .. count .. ")")
+    check("tactics tab: ...also for a tactic that was shown to you", #problems == 0 and count == 10, table.concat(problems, "; ") .. " (" .. count .. ")")
     do
         -- The board ends above the line that steps through the scenes, that above the buttons.
         local _, _, _, boardBottom = TAC.box(d.board, tab)
@@ -19230,6 +19238,103 @@ end
         check("tactics tab: from the top: the board, the scenes, room for two lines of what went wrong, the buttons",
             boardBottom < navTop and navBottom < messageTop and messageTop + 24 <= buttonsTop, boardBottom .. " " .. navTop .. " " .. messageTop .. " " .. buttonsTop)
     end
+    TAC.windowsDone()
+end)()
+
+-- 6b. Sharing a tactic as a text: Export and Import (TacticsShare.lua, and the
+-- packing in TacticsCore.lua).
+;(function()
+    local T = ns.Tactics
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    TAC.windowsStart()
+    TAC.kept.preview, TAC.kept.showSlideshow = T.Preview, T.ShowSlideshow -- (TAC.windowsDone puts them back)
+
+    -- The text itself.
+    local plan = T.Sanitize(TAC.plan())
+    local text = T.ExportString(plan)
+    check("share: a tactic becomes one line of text that starts with !DWT1! and holds only letters, digits, + / = and its check",
+        type(text) == "string" and text:find("^!DWT1![%w+/=]+![%da-z]+$") ~= nil, text)
+    local back, why = T.ImportString(text)
+    local expected = T.Sanitize(TAC.plan())
+    expected.id = back and back.id
+    check("share: the text gives the same tactic back, under a new id, with its author and time",
+        back ~= nil and why == nil and back.id ~= plan.id and same(back, expected) and back.author == "Altine" and back.updated == 123456)
+    -- Forums break long lines, and people copy a space too many.
+    local broken = "  " .. text:sub(1, 50) .. "\r\n" .. text:sub(51, 120) .. " \n\t" .. text:sub(121) .. "\n"
+    local again = T.ImportString(broken)
+    if again then again.id = back.id end
+    check("share: line breaks and spaces in a pasted text do not matter", same(again, back))
+    local urlSafe = text:gsub("%+", "-"):gsub("/", "_")
+    check("share: ...nor - and _ in place of + and /", T.ImportString(urlSafe) ~= nil)
+    local function reason(input) return select(2, T.ImportString(input)) end
+    local body = text:match("^!DWT1!(.-)!")
+    local changed = body:sub(1, 30) .. (body:sub(31, 31) == "A" and "B" or "A") .. body:sub(32)
+    check("share: a text with a letter changed, or a piece missing, is turned away as damaged",
+        reason("!DWT1!" .. changed .. "!" .. text:match("!(%w+)$")) == "TAC_ERR_IMPORT_DAMAGED"
+        and reason(text:sub(1, #text - 60) .. text:sub(-7)) == "TAC_ERR_IMPORT_DAMAGED"
+        and reason("!DWT1!" .. body .. "!000000") == "TAC_ERR_IMPORT_DAMAGED")
+    check("share: nothing pasted, some other text, and a text from a newer version each say so",
+        reason("") == "TAC_ERR_IMPORT_EMPTY" and reason("   \n ") == "TAC_ERR_IMPORT_EMPTY" and reason(nil) == "TAC_ERR_IMPORT_EMPTY"
+        and reason("hello there") == "TAC_ERR_IMPORT_NOT_OURS" and reason("!WA:2!abc") == "TAC_ERR_IMPORT_NOT_OURS"
+        and reason("!DWT2!" .. body .. "!abcdef") == "TAC_ERR_IMPORT_NEWER")
+    check("share: a big tactic still fits in a text a few thousand letters long",
+        #T.ExportString({ name = "Stor", scenes = { TAC.scene1(), TAC.scene1(), TAC.scene1(), TAC.scene2(), TAC.scene1() } }) < 4000)
+
+    -- A text made outside the game by tools/tactic_string.js (from tools/tactic_example.json).
+    local made = "!DWT1!cGVsbGhuaCxPbnl4aWF+MiAzIHBoYXNlcywwLE9ueXhpYSdzIExhaXIsT255eGlhLERyYWdvbndvcmtzLDE3OTY3NjQzMDQsMwpQaGFzZSAxOiBvbiB0aGUgZ3JvdW5kO3Jyb3VuZDtNYWluIHRhbmsgdHVybnMgaGVyIHRvIGZhY2UgdGhlIGJhY2sgd2FsbC4sTm9ib2R5IHN0YW5kcyBpbiBmcm9udCBvZiBoZXIgKGJyZWF0aCkgb3IgYmVoaW5kIGhlciAodGFpbCBzd2lwZSkuLFJhbmdlZCBhbmQgaGVhbGVycyBvbiB0aGUgc2lkZXN+MSBzdG9wIGRwcyBhdCA2NSUgdW50aWwgdGhlIHRhbmsgaGFzIHRocmVhdC47bWR3NHFib3NzLCwsMzttZHc2eXRhbmssTVQ7emR3MXkyaSwyO3RkdzE0QnJlYXRoLDI7emR3OTYxbywyO3Rkd2I0VGFpbCwyO2c2eTZ5MTIsTGVmdDtna3U2eTM0LFJpZ2h0O205NmJvaGVhbCxIZWFsO21pbWJvaGVhbCxIZWFsClBoYXNlIDI6IGluIHRoZSBhaXI7cnJvdW5kO1NwcmVhZCBvdXQgYW5kIGtpbGwgdGhlIHdoZWxwc34xIHJhbmdlZCBkcHMgb24gT255eGlhLixEZWVwIEJyZWF0aDogcnVuIG91dCBvZiBoZXIgbGluZX4yIHRvIHRoZSBzaWRlcy47bWR3OG9ib3NzLCwsMzttNzg1a3NwcmVhZDtta2s1a3NwcmVhZDttNzhjOHNwcmVhZDtta2tjOHNwcmVhZDttM2M4b2FkZCxXaGVscHM7bW9nOG9hZGQsV2hlbHBzO2FkdzhvZHdnZSwzLDMKUGhhc2UgMzogYmFjayBkb3duICg0MCUpO3Jyb3VuZDtTYW1lIHBsYWNlcyBhcyBwaGFzZSAxLiBGZWFyOiB0cmVtb3IgdG90ZW1zfjIgYW5kIHRoZSB0YW5rIGtlZXBzIGhlciBmYWNpbmcgdGhlIHdhbGwuLFN0YXkgb2ZmIHRoZSBmbG9vciBjcmFja3M6IGxhdmEgZXJ1cHRzIHRoZXJlLjttZHc0cWJvc3MsLCwzO21kdzZ5dGFuayxNVDttYWs5NmZpcmUsLDM7bWg4OTZmaXJlLCwzO2c2eTZ5MTI7Z2t1NnkzNA==!rh487u"
+    local onyxia = T.ImportString(made)
+    check("share: a text made by tools/tactic_string.js is read: the raid is found by its name, colours by number, all three scenes",
+        onyxia ~= nil and onyxia.name == "Onyxia, 3 phases" and onyxia.inst == 102 and onyxia.instName == "Onyxia's Lair" and onyxia.boss == "Onyxia"
+        and #onyxia.scenes == 3 and onyxia.scenes[1].title == "Phase 1: on the ground" and #onyxia.scenes[1].notes == 3 and #onyxia.scenes[1].items == 10
+        and onyxia.scenes[1].items[3].k == "z" and onyxia.scenes[1].items[3].c == 2 and onyxia.scenes[1].items[3].r == 90
+        and same(onyxia.scenes[2].items[8], { k = "a", x = 500, y = 312, x2 = 500, y2 = 590, c = 3, s = 3 }) and T.ExportString(onyxia) ~= nil,
+        onyxia and (onyxia.inst .. " " .. #onyxia.scenes[1].items .. " " .. #onyxia.scenes[1].notes) or tostring(select(2, T.ImportString(made))))
+    local unnamed = T.ExportString({ name = "", inst = 4321, instName = "the  deadmines", boss = "VanCleef", scenes = { {} } })
+    local read = T.ImportString(unnamed)
+    check("share: a place number this version does not know is found by the name, and a tactic with no name is named after its boss",
+        read.inst == 4 and read.name == "VanCleef", read.inst .. " " .. read.name)
+
+    -- The windows.
+    ns.OpenModule("ryddesekk")
+    dw("tactics")
+    local tab = DragonworldTacticsScroll and DragonworldTacticsScroll.parent
+    local d = tab.detail
+    T.SavePlan(TAC.plan())
+    flush()
+    local share = T.Share
+    check("share: the tab has Import beside New tactic, with a tooltip, and Export at the top of the chosen tactic",
+        tab.importButton:IsShown() and tab.importButton.label.text == N.TAC_IMPORT and tip(tab.importButton) == N.TAC_IMPORT .. " / " .. N.TAC_IMPORT_TIP
+        and d.export:IsShown() and d.export.label.text == N.TAC_EXPORT and tip(d.export) == N.TAC_EXPORT .. " / " .. N.TAC_EXPORT_TIP)
+    press(d.export)
+    local f = share.frame
+    local shown = T.ExportString(T.GetPlan("ptest1"))
+    check("share: Export opens a window with the tactic's text in a field, all of it selected for Ctrl+C",
+        f:IsShown() and f.title.text == N.TAC_EXPORT_TITLE and f.hint.text == N.TAC_EXPORT_HINT and f.box:GetText() == shown
+        and f.box.highlighted and f.box.focused and not f.save:IsShown() and f.close.label.text == N.TAC_SHARE_CLOSE)
+    f.box.highlighted = false
+    f.box:TypeText("oops")
+    check("share: typing in the exported text puts it back, still selected", f.box:GetText() == shown and f.box.highlighted)
+    press(f.close)
+    check("share: Close closes the window", not f:IsShown())
+
+    local before = #T.Plans()
+    press(tab.importButton)
+    check("share: Import opens the window empty, ready for Ctrl+V, and Save waits for a text",
+        f:IsShown() and f.title.text == N.TAC_IMPORT_TITLE and f.hint.text == N.TAC_IMPORT_HINT and f.box:GetText() == "" and f.box.focused
+        and f.save:IsShown() and not f.save:IsEnabled() and f.status.text == N.TAC_ERR_IMPORT_EMPTY and f.save.label.text == N.TAC_IMPORT_SAVE)
+    f.box:TypeText("something else")
+    check("share: a text that is not a tactic says so, and cannot be saved", f.status.text == N.TAC_ERR_IMPORT_NOT_OURS and not f.save:IsEnabled())
+    f.box:TypeText(made)
+    check("share: a tactic text shows what it is: the name, the place, the scenes and who made it",
+        f.status.text == N.TAC_IMPORT_READY:format("Onyxia, 3 phases", "Onyxia's Lair - Onyxia", 3, "Dragonworks") and f.save:IsEnabled(), f.status.text)
+    press(f.save)
+    check("share: Save puts it among your own tactics, closes the window and chooses it in the list",
+        #T.Plans() == before + 1 and not f:IsShown() and d.name.text == "Onyxia, 3 phases")
+    ns.SetLanguage("en", true)
+    press(tab.importButton)
+    check("share: ...in the chosen language", f.title.text == ns.strings.en.TAC_IMPORT_TITLE and tab.importButton.label.text == "Import" and d.export.label.text == "Export")
+    press(f.close)
     TAC.windowsDone()
 end)()
 
@@ -19310,7 +19415,7 @@ end)()
     check("tactics editor: the dungeon or raid is chosen in a menu: Other first, then the dungeons, then the raids",
         lastMenu ~= nil and lastMenu.owner == ed.instChip and #lastMenu.radios == 1 + #ns.DUNGEONS and lastMenu.radios[1].text == N.TAC_ED_OTHER
         and same(lastMenu.titles, { "Dungeons", "Raids" }) and lastMenu.radios[2].text == "Hall of Thanes" and lastMenu.radios[5].text == "The Deadmines"
-        and lastMenu.radios[36].text == "Shaper's Terrace" and lastMenu.radios[37].text == "Molten Core" and lastMenu.radios[38].text == "Onyxia's Lair"
+        and lastMenu.radios[36].text == "Shaper's Terrace" and lastMenu.radios[37].text == "Barrow Deeps" and lastMenu.radios[38].text == "Hyjal Summit" and lastMenu.radios[39].text == "Molten Core" and lastMenu.radios[40].text == "Onyxia's Lair"
         and not lastMenu.radios[1].selected() and not lastMenu.radios[5].selected(), lastMenu and #lastMenu.radios)
     lastMenu.radios[5].click()
     check("tactics editor: choosing one writes it into the tactic and on the button",
