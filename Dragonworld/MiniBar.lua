@@ -45,7 +45,7 @@
 --            nil: wide for a player who has not chosen yet (asked is nil),
 --            narrow for one who had the bar before wide became the default
 --   xpAbove  true when the XP line is over the bar, not under it
---   session  { char, start, money, seen, xp, xpLast, xpLastMax }: where gold
+--   session  { char, start, money, seen, xp, xpLast, xpLastMax, v }: where gold
 --            and XP per hour count from (xp = XP gained, also over level-ups).
 --            A /reload, or logging in again within 10 minutes on the same
 --            character, goes on with the same session.
@@ -291,6 +291,9 @@ end
 -- PLAYER_ENTERING_WORLD the game may still say 0, and a session that began
 -- there would count all the gold in the bags as earned.
 local worldEntered = false
+-- Sessions saved before the gold waited for the world may have begun at 0
+-- gold: one without this version starts again once.
+local SESSION_VERSION = 2
 local MONEY_LATE = 15 -- seconds: a session that began at 0 gold is moved to the real amount
 
 local function Money()
@@ -315,12 +318,12 @@ local function Session()
     local now = time()
     local session = saved.session
     local stale = type(session) ~= "table" or session.char ~= MyKey() or type(session.start) ~= "number"
-        or type(session.money) ~= "number"
+        or type(session.money) ~= "number" or session.v ~= SESSION_VERSION
     if not stale and not sessionChecked and now - (tonumber(session.seen) or 0) > SESSION_GAP then
         stale = true
     end
     if stale then
-        session = { char = MyKey(), start = now, money = money, xp = 0 }
+        session = { char = MyKey(), start = now, money = money, xp = 0, v = SESSION_VERSION }
         local xp, max = DW.ReadXP()
         session.xpLast, session.xpLastMax = xp, max
         saved.session = session

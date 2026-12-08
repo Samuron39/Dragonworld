@@ -27431,6 +27431,11 @@ end
         local earnedNow = ns.GoldPerHour()
         check("mini bar: gold the bags had at login is not counted as earned", earnedNow == 0 and session.money == fakeMoney, earnedNow)
         press(bar.gold)
+        -- A session saved by an older version (no v) starts again once.
+        DragonworldDB.miniBar.session.v = nil
+        DragonworldDB.miniBar.session.money, DragonworldDB.miniBar.session.start = 0, time() - 600
+        local earnedOld = ns.GoldPerHour()
+        check("mini bar: a session saved by an older version starts again", earnedOld == 0 and DragonworldDB.miniBar.session.v ~= nil, earnedOld)
     end
 
     -- New whispers and guild chat are counted on the bar.
