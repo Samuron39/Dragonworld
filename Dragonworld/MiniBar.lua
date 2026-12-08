@@ -287,7 +287,16 @@ local function MyKey()
     return type(key) == "string" and key or "?"
 end
 
+-- The gold is read only once the character is in the world: before
+-- PLAYER_ENTERING_WORLD the game may still say 0, and a session that began
+-- there would count all the gold in the bags as earned.
+local worldEntered = false
+local MONEY_LATE = 15 -- seconds: a session that began at 0 gold is moved to the real amount
+
 local function Money()
+    if not worldEntered then
+        return nil
+    end
     local money = GetMoney and GetMoney()
     return type(money) == "number" and money or nil
 end
@@ -315,6 +324,11 @@ local function Session()
         local xp, max = DW.ReadXP()
         session.xpLast, session.xpLastMax = xp, max
         saved.session = session
+    end
+    -- Began at 0 just as the game came up, and the gold came after: the gold
+    -- was there all along, not earned.
+    if session.money == 0 and money > 0 and now - session.start <= MONEY_LATE then
+        session.money = money
     end
     sessionChecked = true
     session.seen = now
@@ -506,6 +520,60 @@ local function CreatePart(key, icon)
         bar:GetScript("OnDragStop")(bar)
     end)
     return part
+end
+
+-- The chat part's glow ------------------------------------------------------------------
+
+local GLOW_PERIOD = 2.4 -- seconds per glow, as the minimap button blinks
+local GLOW_ALPHA = 0.45
+local GLOW_COLORS = {
+    whisper = { 1.00, 0.45, 1.00 },
+    guildchat = { 0.40, 0.85, 1.00 },
+}
+
+local function GlowUpdate(part, elapsed)
+    part.pulse = part.pulse + elapsed
+    local colors = part.glowColors
+    if not colors or #colors == 0 then
+        return
+    end
+    local cycle = math.floor(part.pulse / GLOW_PERIOD)
+    local phase = (part.pulse - cycle * GLOW_PERIOD) / GLOW_PERIOD
+    local strength = 0.5 - 0.5 * math.cos(phase * 2 * math.pi)
+    local color = colors[cycle % #colors + 1]
+    part.glow:SetVertexColor(color[1], color[2], color[3])
+    part.glow:SetAlpha(GLOW_ALPHA * strength)
+end
+
+-- Starts or stops the glow on whispers and guild chat. Which kinds glow now
+-- is returned (for the tests).
+function DW.MiniBarChatGlow()
+    local part = bar and bar.chat
+    if not part then
+        return {}
+    end
+    local kinds, colors = {}, {}
+    if part.wanted and DW.IsAlertBlinking then
+        for _, kind in ipairs({ "whisper", "guildchat" }) do
+            if DW.IsAlertBlinking(kind) then
+                kinds[#kinds + 1] = kind
+                colors[#colors + 1] = GLOW_COLORS[kind]
+            end
+        end
+    end
+    part.glowColors = colors
+    if #colors > 0 then
+        if not part.glow:IsShown() then
+            part.pulse = 0
+            part.glow:SetAlpha(0)
+            part.glow:Show()
+            part:SetScript("OnUpdate", GlowUpdate)
+        end
+    elseif part.glow:IsShown() then
+        part.glow:Hide()
+        part:SetScript("OnUpdate", nil)
+    end
+    return kinds
 end
 
 -- Fits a part to its text (at most maxWidth for the text).
@@ -910,6 +978,15 @@ local function CreateBar()
         end
     end)
     f.chat.Tooltip = ChatTooltip
+    -- It glows, softly up and down, while the minimap button blinks for new
+    -- whispers (pink) or guild chat (blue): the same settings (Alerts.lua).
+    f.chat.glow = f.chat:CreateTexture(nil, "BACKGROUND")
+    f.chat.glow:SetPoint("TOPLEFT", 1, -1)
+    f.chat.glow:SetPoint("BOTTOMRIGHT", -1, 1)
+    f.chat.glow:SetTexture("Interface\\Buttons\\WHITE8X8")
+    f.chat.glow:SetBlendMode("ADD")
+    f.chat.glow:Hide()
+    f.chat.pulse = 0
 
     f.wheels = {}
     for index, info in ipairs({ { module = "raidwheel", rp = false }, { module = "rpwheel", rp = true } }) do
@@ -1197,6 +1274,7 @@ Refresh = function()
         bar.chat.label:SetText(L.MB_WHISPERS:format(number(counts.whispers, "ff73ff")))
     end
     Fit(bar.chat)
+    DW.MiniBarChatGlow()
 
     -- The wheels.
     for _, button in ipairs(bar.wheels) do
@@ -1541,7 +1619,11 @@ end
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_LOGOUT" then
+        worldEntered = true
         Session()
+        if DW.IsMiniBarShown() then
+            Refresh()
+        end
     elseif event == "PLAYER_MONEY" then
         Session()
     elseif event == "BAG_UPDATE_DELAYED" or event == "UPDATE_EXHAUSTION" then

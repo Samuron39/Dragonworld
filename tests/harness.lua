@@ -27381,6 +27381,21 @@ end
         and MBAtTop(bar))
     check("mini bar: the first time it is wide", DragonworldDB.miniBar.wide == true and bar.status[1]:IsShown())
     ns.SetMiniBarWide(false) -- the checks below begin on the narrow bar
+    do
+        check("mini bar: whispers and guild chat do not glow when nothing is new", not bar.chat.glow:IsShown() and #ns.MiniBarChatGlow() == 0)
+        ns.TestBlink(15) -- everything blinks, as with something new of each kind
+        local kinds = ns.MiniBarChatGlow()
+        check("mini bar: ...and glow while the minimap button blinks for them",
+            bar.chat.glow:IsShown() and #kinds == 2 and kinds[1] == "whisper" and kinds[2] == "guildchat"
+            and bar.chat.scripts.OnUpdate ~= nil, table.concat(kinds, ","))
+        bar.chat.scripts.OnUpdate(bar.chat, 1.2)
+        local vc = bar.chat.glow.vertexColor or {}
+        local r, g, b = vc[1] or 0, vc[2] or 0, vc[3] or 0
+        check("mini bar: ...first in pink for the whispers", ("%.2f,%.2f,%.2f"):format(r, g, b) == "1.00,0.45,1.00"
+            and (bar.chat.glow.alpha or 0) > 0.4, ("%.2f,%.2f,%.2f"):format(r, g, b))
+        ns.TestBlink(0)
+        check("mini bar: ...and stop with the blinking", not bar.chat.glow:IsShown() and bar.chat.scripts.OnUpdate == nil)
+    end
     check("mini bar: it shows every part for a member",
         bar.logo:IsShown() and bar.event:IsShown() and bar.gold:IsShown() and bar.online:IsShown() and bar.chat:IsShown()
         and bar.wheels[1]:IsShown() and bar.wheels[2]:IsShown() and bar.gear:IsShown() and bar.close:IsShown())
@@ -27409,6 +27424,36 @@ end
     check("mini bar: coins as the game writes them", ns.MiniBarCoins(123456) == "12|cffffd100g|r 34|cffc7c7cfs|r" and ns.MiniBarCoins(56) == "56|cffeda55fc|r")
     press(bar.gold)
     check("mini bar: a click starts counting again", (ns.GoldPerHour()) == 0)
+    do
+        -- A session that began while the game still said 0 gold (just at login).
+        local session = DragonworldDB.miniBar.session
+        session.money, session.start = 0, time() - 5
+        local earnedNow = ns.GoldPerHour()
+        check("mini bar: gold the bags had at login is not counted as earned", earnedNow == 0 and session.money == fakeMoney, earnedNow)
+        press(bar.gold)
+    end
+
+    -- New whispers and guild chat are counted on the bar.
+    do
+        for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+        local guildOn = ns.IsAlertOn("guildchat")
+        ns.SetAlertOn("guildchat", true)
+        CLOCK_SHIFT = CLOCK_SHIFT + 60
+        SERVER_NOW = SERVER_NOW + 60
+        fire("CHAT_MSG_WHISPER", "Hei, er du med i kveld?", "Borin-Stormrage")
+        fire("CHAT_MSG_GUILD", "Raid om ti minutter", "Altine-Stormrage")
+        fire("CHAT_MSG_GUILD", "Jeg kommer", "Borin-Stormrage")
+        flush()
+        for _ = 1, 5 do ns.MiniBarTick() end
+        check("mini bar: a new whisper and new guild chat lines are counted",
+            bar.chat.label.text == N.MB_CHAT:format("|cffff73ff1|r", "|cff66d9ff2|r"), bar.chat.label.text)
+        check("mini bar: ...and the part glows", bar.chat.glow:IsShown())
+        for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+        for _ = 1, 5 do ns.MiniBarTick() end
+        check("mini bar: ...back to 0 once seen, and the glow stops",
+            bar.chat.label.text == N.MB_CHAT:format("|cff9999990|r", "|cff9999990|r") and not bar.chat.glow:IsShown(), bar.chat.label.text)
+        ns.SetAlertOn("guildchat", guildOn)
+    end
 
     -- Who is online.
     local online = 0
