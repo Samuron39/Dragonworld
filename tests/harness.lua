@@ -2438,10 +2438,13 @@ check("list restored for the remaining tests", describe() == "Faded Letter=Kan t
     ITEMS[40] = { name = "Broken Tooth", quality = 0, classID = 15, bind = 0, sell = 5 }
     ITEMS[41] = { name = "Ragged Cloak", quality = 0, classID = 4, bind = 0, sell = 3 }
     ITEMS[7].sell = 250
+    ITEMS[6256] = { name = "Fishing Pole", quality = 1, classID = 2, sub = 20, bind = 0, sell = 4 }
+    ITEMS[2901] = { name = "Mining Pick", quality = 1, classID = 2, sub = 0, bind = 0, sell = 2 }
     -- Two stacks of grey teeth, a grey cloak, a sword that sells, the Kobold
     -- Candle a quest needs, a map that starts a quest, and an Old Journal that
     -- can go but a vendor will not buy.
-    BAGS = { [0] = { 40, 7, 41, 2 }, [1] = { 40, false, 4, 3 }, [2] = {} }
+    -- Also a fishing pole and a mining pick, which are left out by themselves.
+    BAGS = { [0] = { 40, 7, 41, 2 }, [1] = { 40, false, 4, 3 }, [2] = { 6256, 2901 } }
     STACKS = {}
     redraw()
 
@@ -2481,7 +2484,36 @@ check("list restored for the remaining tests", describe() == "Faded Letter=Kan t
     check("grey junk first and cheapest at the top, then what sells, then what cannot be sold; protected rows have no Discard",
         junkDescribe() == "Ragged Cloak=3c | Broken Tooth x2=10c | Iron Sword=2s 50c | Kobold Candle=Behold# | Mysterious Map=Behold# | Old Journal=Kan ikke selges#",
         junkDescribe())
-    check("free bag slots are counted", view.freeLabel.text == "Ledige plasser i baggene: 1 av 8", view.freeLabel.text)
+    check("free bag slots are counted", view.freeLabel.text == "Ledige plasser i baggene: 1 av 10", view.freeLabel.text)
+    check("profession tools and fishing poles are left out, and counted", view.showHiddenLabel.text == "Vis det som er skjult (2)"
+        and not view.showHiddenCheck.checked, view.showHiddenLabel.text)
+
+    local function tick(row, checked)
+        row.check.checked = checked
+        row.check.scripts.OnClick(row.check)
+    end
+    tick(junkRow("Iron Sword"), true)
+    check("ticking Skjul leaves an item out and remembers it", saved().junkHidden[7] == true and junkRow("Iron Sword") == nil
+        and view.showHiddenLabel.text == "Vis det som er skjult (3)", junkDescribe())
+
+    view.showHiddenCheck.checked = true
+    view.showHiddenCheck.scripts.OnClick(view.showHiddenCheck)
+    check("showing what is left out: ticked, no Discard", saved().showHidden == true
+        and junkDescribe() == "Ragged Cloak=3c | Broken Tooth x2=10c | Mining Pick=Skjult# | Fishing Pole=Skjult# | Iron Sword=Skjult# | Kobold Candle=Behold# | Mysterious Map=Behold# | Old Journal=Kan ikke selges#"
+        and junkRow("Fishing Pole").check.checked, junkDescribe())
+
+    tick(junkRow("Fishing Pole"), false)
+    tick(junkRow("Iron Sword"), false)
+    check("unticking a tool remembers to show it; unticking anything else just forgets", saved().junkHidden[6256] == false and saved().junkHidden[7] == nil
+        and junkRow("Fishing Pole").discard:IsShown() and junkRow("Fishing Pole").value.text == "4c", junkDescribe())
+
+    view.showHiddenCheck.checked = false
+    view.showHiddenCheck.scripts.OnClick(view.showHiddenCheck)
+    check("hiding again: the pick stays out, the pole you took back stays in", saved().showHidden == nil and junkRow("Mining Pick") == nil
+        and junkRow("Fishing Pole") ~= nil and view.showHiddenLabel.text == "Vis det som er skjult (1)", junkDescribe())
+    saved().junkHidden[6256] = nil
+    BAGS[2] = {}
+    redraw()
     check("the gold button counts the grey stacks and names the cheapest",
         view.nextButton:IsEnabled() and view.nextButton.label.text == "Kast billigste søppel (3)" and view.nextLabel.text == "Neste: " .. link(41),
         view.nextButton.label.text .. " / " .. tostring(view.nextLabel.text))
@@ -2515,7 +2547,7 @@ check("list restored for the remaining tests", describe() == "Faded Letter=Kan t
     check("back to the quest view", saved().view == nil and DragonworldRyddesekkScroll:IsShown() and not view:IsShown() and rsPanel.nextButton:IsShown()
         and rsPanel.title.text == ns.strings.nb.RS_PANEL_TITLE)
 
-    ITEMS[40], ITEMS[41], ITEMS[7].sell = nil, nil, nil
+    ITEMS[40], ITEMS[41], ITEMS[7].sell, ITEMS[6256], ITEMS[2901] = nil, nil, nil, nil, nil
     BAGS = questBags
     STACKS = {}
     clearChat()

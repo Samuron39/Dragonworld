@@ -519,10 +519,73 @@ local function Money(copper)
     return table.concat(parts, " ")
 end
 
+-- Profession tools and fishing poles: you carry them on purpose, so the
+-- cheapest list leaves them out unless you tick them back in. The tools the
+-- profession data knows are added at the first use (ProfessionData.lua).
+local TOOL_IDS = {
+    [2901] = true,  -- Mining Pick
+    [5956] = true,  -- Blacksmith Hammer
+    [7005] = true,  -- Skinning Knife
+    [6219] = true,  -- Arclight Spanner
+    [10498] = true, -- Gyromatic Micro-Adjustor
+    [6218] = true,  -- Runed Copper Rod
+    [6339] = true,  -- Runed Silver Rod
+    [11130] = true, -- Runed Golden Rod
+    [11145] = true, -- Runed Truesilver Rod
+    [16207] = true, -- Runed Arcanite Rod
+    [4471] = true,  -- Flint and Tinder
+    [5060] = true,  -- Thieves' Tools
+    [9149] = true,  -- Philosopher's Stone
+    [6256] = true,  -- Fishing Pole
+}
+local toolsMerged = false
+
+local ITEM_CLASS_WEAPON = 2
+local WEAPON_FISHING_POLE = 20
+
+local function IsTool(itemID)
+    if not toolsMerged then
+        toolsMerged = true
+        local data = DW.ProfessionData and DW.ProfessionData.tools
+        if type(data) == "table" then
+            for _, tool in pairs(data) do
+                for _, id in ipairs(type(tool[2]) == "table" and tool[2] or {}) do
+                    TOOL_IDS[id] = true
+                end
+            end
+        end
+    end
+    if TOOL_IDS[itemID] then
+        return true
+    end
+    -- Every fishing pole, also those not in the list above.
+    if C_Item and C_Item.GetItemInfoInstant then
+        local ok, _, _, _, _, _, classID, subClassID = pcall(C_Item.GetItemInfoInstant, itemID)
+        if ok and classID == ITEM_CLASS_WEAPON and subClassID == WEAPON_FISHING_POLE then
+            return true
+        end
+    end
+    return false
+end
+
+-- The player's own choices for the cheapest list. Set in OnLoad at the bottom.
+--   junkHidden[itemID] = true: left out of the list
+--                        false: shown, even though it is a tool
+local junkHidden = {}
+
+-- Is the item left out of the cheapest list?
+local function HiddenFromJunk(itemID)
+    local choice = junkHidden[itemID]
+    if choice ~= nil then
+        return choice
+    end
+    return IsTool(itemID)
+end
+
 -- Is the item kept out of the cheapest list's Discard buttons? What you have
 -- ticked to keep, and quest items a quest still needs.
 local function JunkProtected(itemID)
-    if marks[itemID] == "behold" then
+    if marks[itemID] == "behold" or HiddenFromJunk(itemID) then
         return true
     end
     local status = SafeEvaluate(itemID)
@@ -532,10 +595,12 @@ end
 -- Everything in the bags, one entry per item: first the grey junk, then what
 -- a vendor buys, each cheapest first (the value of all you have of it), and
 -- last what cannot be sold to a vendor at all.
--- Also returns the number of free and total bag slots.
+-- What you have left out of the list is skipped unless settings.showHidden.
+-- Also returns the number of free and total bag slots, and how many items
+-- are left out.
 local function CollectJunkEntries()
     local entries, seen = {}, {}
-    local free, total = 0, 0
+    local free, total, hiddenCount = 0, 0, 0
 
     for bag = 0, LAST_BAG do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
@@ -550,6 +615,11 @@ local function CollectJunkEntries()
                 if entry then
                     entry.count = entry.count + count
                     entry.stacks = entry.stacks + 1
+                elseif entry == false then
+                    -- left out of the list
+                elseif HiddenFromJunk(itemID) and not settings.showHidden then
+                    hiddenCount = hiddenCount + 1
+                    seen[itemID] = false
                 else
                     local name, link, quality, _, _, _, _, _, _, icon = GetItemInfo(itemID)
                     if type(name) ~= "string" then
@@ -570,6 +640,7 @@ local function CollectJunkEntries()
                         junk = quality == QUALITY_POOR,
                         price = SellPrice(itemID, info),
                         protected = JunkProtected(itemID),
+                        hidden = HiddenFromJunk(itemID),
                     }
                     entries[#entries + 1] = entry
                     seen[itemID] = entry
@@ -596,7 +667,7 @@ local function CollectJunkEntries()
         end
         return a.itemID < b.itemID
     end)
-    return entries, free, total
+    return entries, free, total, hiddenCount
 end
 
 -- Can the cheapest list discard this entry? Not what you keep, not what a
@@ -608,7 +679,7 @@ end
 
 -- Discards one stack from the cheapest list. Checked again at the click.
 local function DiscardJunk(entry)
-    if JunkProtected(entry.itemID) then
+    if JunkProtected(entry.itemID) then -- also covers what is left out
         return false
     end
     local ok = DeleteOneStack(entry.itemID)
@@ -819,9 +890,32 @@ local function GetJunkRow(index)
     row.icon:SetPoint("LEFT", 2, 0)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
+    -- Checkbox: on = leave the item out of this list.
+    row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+    row.check:SetSize(24, 24)
+    row.check:SetPoint("RIGHT", -8, 0)
+    row.check:SetScript("OnClick", function(self)
+        local entry = row.entry
+        if not entry then
+            return
+        end
+        if self:GetChecked() then
+            junkHidden[entry.itemID] = true
+        else
+            -- A tool is left out by itself, so showing it must be remembered.
+            if IsTool(entry.itemID) then
+                junkHidden[entry.itemID] = false
+            else
+                junkHidden[entry.itemID] = nil
+            end
+        end
+        junkArmed = nil
+        RefreshPanel()
+    end)
+
     -- Discard: grey junk goes at once, anything else asks "Sure?" first.
     row.discard = DW.CreateButton(row, 64, 20, "red")
-    row.discard:SetPoint("RIGHT", -8, 0)
+    row.discard:SetPoint("RIGHT", row.check, "LEFT", -10, 0)
     row.discard:SetScript("OnClick", function()
         local entry = row.entry
         if not entry or not JunkCanDiscard(entry) then
@@ -877,9 +971,10 @@ RefreshJunk = function()
     view.hint:SetText(L.RS_JUNK_HINT)
     view.headerItem:SetText(L.RS_HEADER_ITEM)
     view.headerValue:SetText(L.RS_HEADER_VALUE)
+    view.headerHide:SetText(L.RS_HEADER_HIDE)
     view.empty:SetText(L.RS_JUNK_EMPTY)
 
-    local entries, free, total = CollectJunkEntries()
+    local entries, free, total, hiddenCount = CollectJunkEntries()
     local nextJunk, junkCount = nil, 0
 
     for index, entry in ipairs(entries) do
@@ -887,7 +982,11 @@ RefreshJunk = function()
         row.entry = entry
         row.icon:SetTexture(entry.icon or FALLBACK_ICON)
         row.name:SetText(entry.count > 1 and (entry.link .. " x" .. entry.count) or entry.link)
-        if entry.protected then
+        row.check:SetChecked(entry.hidden)
+        if entry.hidden then
+            row.value:SetText(L.RS_HIDDEN)
+            row.value:SetTextColor(0.6, 0.6, 0.6)
+        elseif entry.protected then
             row.value:SetText(L.RS_STATUS_KEEP)
             row.value:SetTextColor(DISPLAY[STATUS_KEEP].r, DISPLAY[STATUS_KEEP].g, DISPLAY[STATUS_KEEP].b)
         elseif entry.value then
@@ -915,6 +1014,8 @@ RefreshJunk = function()
     view.empty:SetShown(#entries == 0)
 
     view.freeLabel:SetText(L.RS_FREE_SLOTS:format(free, total))
+    view.showHiddenLabel:SetText(L.RS_SHOW_HIDDEN:format(hiddenCount))
+    view.showHiddenCheck:SetChecked(settings.showHidden == true)
     view.nextButton.label:SetText(L.RS_JUNK_BUTTON:format(junkCount))
     view.nextButton:SetActive(nextJunk ~= nil)
     if nextJunk then
@@ -1047,8 +1148,12 @@ local function CreatePanel(parent)
 
     -- Over the value column, which ends left of the Discard buttons.
     j.headerValue = j:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    j.headerValue:SetPoint("TOPRIGHT", -30 - 8 - 64 - 10, -112)
+    j.headerValue:SetPoint("TOPRIGHT", -30 - 8 - 24 - 10 - 64 - 10, -112)
     j.headerValue:SetJustifyH("RIGHT")
+
+    -- Centered over the checkboxes, like Keep in the quest view.
+    j.headerHide = j:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    j.headerHide:SetPoint("TOP", j, "TOPRIGHT", -50, -112)
 
     local junkScroll = CreateFrame("ScrollFrame", "DragonworldRyddesekkJunkScroll", j, "ScrollFrameTemplate")
     junkScroll:SetPoint("TOPLEFT", 10, -128)
@@ -1062,10 +1167,23 @@ local function CreatePanel(parent)
     j.empty:SetPoint("TOP", junkScroll, "TOP", 0, -40)
     j.empty:SetWidth(320)
 
-    -- How full the bags are.
+    -- How full the bags are, beside the tabs.
     j.freeLabel = j:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    j.freeLabel:SetPoint("BOTTOMLEFT", 14, 52)
-    j.freeLabel:SetJustifyH("LEFT")
+    j.freeLabel:SetPoint("TOPRIGHT", -14, -48)
+    j.freeLabel:SetJustifyH("RIGHT")
+
+    -- Option: show what has been left out, to take it back in.
+    j.showHiddenCheck = CreateFrame("CheckButton", nil, j, "UICheckButtonTemplate")
+    j.showHiddenCheck:SetSize(24, 24)
+    j.showHiddenCheck:SetPoint("BOTTOMLEFT", 10, 46)
+    j.showHiddenCheck:SetScript("OnClick", function(self)
+        settings.showHidden = self:GetChecked() and true or nil
+        junkArmed = nil
+        RefreshPanel()
+    end)
+
+    j.showHiddenLabel = j:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    j.showHiddenLabel:SetPoint("LEFT", j.showHiddenCheck, "RIGHT", 2, 0)
 
     -- Discards the cheapest grey item, one per click (the game allows no more).
     j.nextButton = DW.CreateButton(j, 250, 32, "gold")
@@ -1231,6 +1349,10 @@ DW.RegisterModule({
             db.marks = {}
         end
         marks = db.marks
+        if type(db.junkHidden) ~= "table" then
+            db.junkHidden = {}
+        end
+        junkHidden = db.junkHidden
         settings = db
     end,
 
