@@ -81,7 +81,7 @@ C_Item = {
         if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
         local it = ITEMS[id]
         if not it or it.unloaded then return nil end
-        return it.name, link(id), it.quality, 1, 1, "Type", "Sub", 1, "", 1000 + id, 0, it.classID, 0, it.bind, 0, nil, it.reagent or false
+        return it.name, link(id), it.quality, 1, 1, "Type", "Sub", 1, "", 1000 + id, it.sell or 0, it.classID, 0, it.bind, 0, nil, it.reagent or false
     end,
     -- Works without the item being loaded, like in the game.
     GetItemInfoInstant = function(id)
@@ -2431,6 +2431,129 @@ clearChat()
 BAGS = { [0] = { false, 2, false, 4 }, [1] = { 5, 6, 7, 11, 9 }, [2] = { 10, 11, 12 } }
 redraw()
 check("list restored for the remaining tests", describe() == "Faded Letter=Kan trolig kastes | Qiraji Bindings=Sjekk før du kaster", describe())
+
+-- ======================== Ryddesekk: cheapest first ============================
+;(function()
+    local questBags = BAGS
+    ITEMS[40] = { name = "Broken Tooth", quality = 0, classID = 15, bind = 0, sell = 5 }
+    ITEMS[41] = { name = "Ragged Cloak", quality = 0, classID = 4, bind = 0, sell = 3 }
+    ITEMS[7].sell = 250
+    ITEMS[6256] = { name = "Fishing Pole", quality = 1, classID = 2, sub = 20, bind = 0, sell = 4 }
+    ITEMS[2901] = { name = "Mining Pick", quality = 1, classID = 2, sub = 0, bind = 0, sell = 2 }
+    -- Two stacks of grey teeth, a grey cloak, a sword that sells, the Kobold
+    -- Candle a quest needs, a map that starts a quest, and an Old Journal that
+    -- can go but a vendor will not buy.
+    -- Also a fishing pole and a mining pick, which are left out by themselves.
+    BAGS = { [0] = { 40, 7, 41, 2 }, [1] = { 40, false, 4, 3 }, [2] = { 6256, 2901 } }
+    STACKS = {}
+    redraw()
+
+    local junkChip, questChip = rsPanel.viewChips.junk, rsPanel.viewChips.quest
+    local view = rsPanel.junkView
+    check("Ryddesekk has two view tabs, the quest view chosen", questChip.selected and not junkChip.selected
+        and questChip.label.text == ns.strings.nb.RS_VIEW_QUEST and junkChip.label.text == "Billigst først"
+        and DragonworldRyddesekkScroll:IsShown() and not view:IsShown())
+
+    junkChip.scripts.OnClick(junkChip)
+    check("choosing Billigst først shows that view and remembers it", saved().view == "junk" and junkChip.selected and not questChip.selected
+        and view:IsShown() and not DragonworldRyddesekkScroll:IsShown() and not rsPanel.nextButton:IsShown()
+        and rsPanel.title.text == ns.strings.nb.RS_JUNK_TITLE)
+
+    local function junkRows()
+        local out = {}
+        for _, row in ipairs(DragonworldRyddesekkJunkScroll.scrollChild.children) do
+            if row:IsShown() then out[#out + 1] = row end
+        end
+        return out
+    end
+    local function junkDescribe()
+        local parts = {}
+        for _, row in ipairs(junkRows()) do
+            local text = row.name.text
+            parts[#parts + 1] = (text:match("%[(.-)%]") or text) .. (text:match("|r( x%d+)$") or "")
+                .. "=" .. row.value.text .. (row.discard:IsShown() and "" or "#")
+        end
+        return table.concat(parts, " | ")
+    end
+    local function junkRow(name)
+        for _, row in ipairs(junkRows()) do
+            if row.name.text:find("[" .. name .. "]", 1, true) then return row end
+        end
+    end
+
+    check("grey junk first and cheapest at the top, then what sells, then what cannot be sold; protected rows have no Discard",
+        junkDescribe() == "Ragged Cloak=3c | Broken Tooth x2=10c | Iron Sword=2s 50c | Kobold Candle=Behold# | Mysterious Map=Behold# | Old Journal=Kan ikke selges#",
+        junkDescribe())
+    check("free bag slots are counted", view.freeLabel.text == "Ledige plasser i baggene: 1 av 10", view.freeLabel.text)
+    check("profession tools and fishing poles are left out, and counted", view.showHiddenLabel.text == "Vis det som er skjult (2)"
+        and not view.showHiddenCheck.checked, view.showHiddenLabel.text)
+
+    local function tick(row, checked)
+        row.check.checked = checked
+        row.check.scripts.OnClick(row.check)
+    end
+    tick(junkRow("Iron Sword"), true)
+    check("ticking Skjul leaves an item out and remembers it", saved().junkHidden[7] == true and junkRow("Iron Sword") == nil
+        and view.showHiddenLabel.text == "Vis det som er skjult (3)", junkDescribe())
+
+    view.showHiddenCheck.checked = true
+    view.showHiddenCheck.scripts.OnClick(view.showHiddenCheck)
+    check("showing what is left out: ticked, no Discard", saved().showHidden == true
+        and junkDescribe() == "Ragged Cloak=3c | Broken Tooth x2=10c | Mining Pick=Skjult# | Fishing Pole=Skjult# | Iron Sword=Skjult# | Kobold Candle=Behold# | Mysterious Map=Behold# | Old Journal=Kan ikke selges#"
+        and junkRow("Fishing Pole").check.checked, junkDescribe())
+
+    tick(junkRow("Fishing Pole"), false)
+    tick(junkRow("Iron Sword"), false)
+    check("unticking a tool remembers to show it; unticking anything else just forgets", saved().junkHidden[6256] == false and saved().junkHidden[7] == nil
+        and junkRow("Fishing Pole").discard:IsShown() and junkRow("Fishing Pole").value.text == "4c", junkDescribe())
+
+    view.showHiddenCheck.checked = false
+    view.showHiddenCheck.scripts.OnClick(view.showHiddenCheck)
+    check("hiding again: the pick stays out, the pole you took back stays in", saved().showHidden == nil and junkRow("Mining Pick") == nil
+        and junkRow("Fishing Pole") ~= nil and view.showHiddenLabel.text == "Vis det som er skjult (1)", junkDescribe())
+    saved().junkHidden[6256] = nil
+    BAGS[2] = {}
+    redraw()
+    check("the gold button counts the grey stacks and names the cheapest",
+        view.nextButton:IsEnabled() and view.nextButton.label.text == "Kast billigste søppel (3)" and view.nextLabel.text == "Neste: " .. link(41),
+        view.nextButton.label.text .. " / " .. tostring(view.nextLabel.text))
+
+    clearChat()
+    press(view.nextButton)
+    check("one click on the gold button discards the cheapest grey item, and logs it", deleted[#deleted] == 41 and BAGS[0][3] == false and has("Kastet " .. link(41)), chatText())
+    check("...and moves on to the next", view.nextButton.label.text == "Kast billigste søppel (2)" and view.nextLabel.text == "Neste: " .. link(40))
+
+    local before = #deleted
+    press(junkRow("Iron Sword").discard)
+    check("what is not grey asks first", #deleted == before and junkRow("Iron Sword").discard.label.text == "Sikker?" and BAGS[0][2] == 7)
+    press(junkRow("Iron Sword").discard)
+    check("...and goes at the second click", deleted[#deleted] == 7 and BAGS[0][2] == false and junkRow("Iron Sword") == nil)
+
+    press(junkRow("Broken Tooth").discard)
+    check("a grey item goes at the first click, one stack at a time", deleted[#deleted] == 40 and junkDescribe():find("Broken Tooth=5c", 1, true) ~= nil, junkDescribe())
+
+    kast("behold " .. link(40))
+    redraw()
+    check("an item ticked to keep has no Discard here, and the gold button leaves it", junkRow("Broken Tooth").value.text == "Behold"
+        and not junkRow("Broken Tooth").discard:IsShown() and not view.nextButton:IsEnabled()
+        and view.nextLabel.text == ns.strings.nb.RS_JUNK_NONE, junkDescribe())
+    kast("fjern " .. link(40))
+
+    BAGS = {}
+    redraw()
+    check("empty bags: the empty text shows", #junkRows() == 0 and view.empty:IsShown() and view.empty.text == "Baggene er tomme.")
+
+    questChip.scripts.OnClick(questChip)
+    check("back to the quest view", saved().view == nil and DragonworldRyddesekkScroll:IsShown() and not view:IsShown() and rsPanel.nextButton:IsShown()
+        and rsPanel.title.text == ns.strings.nb.RS_PANEL_TITLE)
+
+    ITEMS[40], ITEMS[41], ITEMS[7].sell, ITEMS[6256], ITEMS[2901] = nil, nil, nil, nil, nil
+    BAGS = questBags
+    STACKS = {}
+    clearChat()
+    redraw()
+    check("quest list unchanged afterwards", describe() == "Faded Letter=Kan trolig kastes | Qiraji Bindings=Sjekk før du kaster", describe())
+end)()
 
 -- ================================ Materialer ====================================
 local function matDB() return DragonworldDB.modules.materialer end
@@ -27379,6 +27502,23 @@ end
     check("mini bar: a click puts the window away and shows the bar, at the top of the screen",
         not win:IsShown() and bar ~= nil and bar:IsShown() and DragonworldDB.miniBar.shown == true
         and MBAtTop(bar))
+    check("mini bar: the first time it is wide", DragonworldDB.miniBar.wide == true and bar.status[1]:IsShown())
+    ns.SetMiniBarWide(false) -- the checks below begin on the narrow bar
+    do
+        check("mini bar: whispers and guild chat do not glow when nothing is new", not bar.chat.glow:IsShown() and #ns.MiniBarChatGlow() == 0)
+        ns.TestBlink(15) -- everything blinks, as with something new of each kind
+        local kinds = ns.MiniBarChatGlow()
+        check("mini bar: ...and glow while the minimap button blinks for them",
+            bar.chat.glow:IsShown() and #kinds == 2 and kinds[1] == "whisper" and kinds[2] == "guildchat"
+            and bar.chat.scripts.OnUpdate ~= nil, table.concat(kinds, ","))
+        bar.chat.scripts.OnUpdate(bar.chat, 1.2)
+        local vc = bar.chat.glow.vertexColor or {}
+        local r, g, b = vc[1] or 0, vc[2] or 0, vc[3] or 0
+        check("mini bar: ...first in pink for the whispers", ("%.2f,%.2f,%.2f"):format(r, g, b) == "1.00,0.45,1.00"
+            and (bar.chat.glow.alpha or 0) > 0.4, ("%.2f,%.2f,%.2f"):format(r, g, b))
+        ns.TestBlink(0)
+        check("mini bar: ...and stop with the blinking", not bar.chat.glow:IsShown() and bar.chat.scripts.OnUpdate == nil)
+    end
     check("mini bar: it shows every part for a member",
         bar.logo:IsShown() and bar.event:IsShown() and bar.gold:IsShown() and bar.online:IsShown() and bar.chat:IsShown()
         and bar.wheels[1]:IsShown() and bar.wheels[2]:IsShown() and bar.gear:IsShown() and bar.close:IsShown())
@@ -27407,6 +27547,41 @@ end
     check("mini bar: coins as the game writes them", ns.MiniBarCoins(123456) == "12|cffffd100g|r 34|cffc7c7cfs|r" and ns.MiniBarCoins(56) == "56|cffeda55fc|r")
     press(bar.gold)
     check("mini bar: a click starts counting again", (ns.GoldPerHour()) == 0)
+    do
+        -- A session that began while the game still said 0 gold (just at login).
+        local session = DragonworldDB.miniBar.session
+        session.money, session.start = 0, time() - 5
+        local earnedNow = ns.GoldPerHour()
+        check("mini bar: gold the bags had at login is not counted as earned", earnedNow == 0 and session.money == fakeMoney, earnedNow)
+        press(bar.gold)
+        -- A session saved by an older version (no v) starts again once.
+        DragonworldDB.miniBar.session.v = nil
+        DragonworldDB.miniBar.session.money, DragonworldDB.miniBar.session.start = 0, time() - 600
+        local earnedOld = ns.GoldPerHour()
+        check("mini bar: a session saved by an older version starts again", earnedOld == 0 and DragonworldDB.miniBar.session.v ~= nil, earnedOld)
+    end
+
+    -- New whispers and guild chat are counted on the bar.
+    do
+        for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+        local guildOn = ns.IsAlertOn("guildchat")
+        ns.SetAlertOn("guildchat", true)
+        CLOCK_SHIFT = CLOCK_SHIFT + 60
+        SERVER_NOW = SERVER_NOW + 60
+        fire("CHAT_MSG_WHISPER", "Hei, er du med i kveld?", "Borin-Stormrage")
+        fire("CHAT_MSG_GUILD", "Raid om ti minutter", "Altine-Stormrage")
+        fire("CHAT_MSG_GUILD", "Jeg kommer", "Borin-Stormrage")
+        flush()
+        for _ = 1, 5 do ns.MiniBarTick() end
+        check("mini bar: a new whisper and new guild chat lines are counted",
+            bar.chat.label.text == N.MB_CHAT:format("|cffff73ff1|r", "|cff66d9ff2|r"), bar.chat.label.text)
+        check("mini bar: ...and the part glows", bar.chat.glow:IsShown())
+        for _, alert in ipairs(ns.ALERTS) do ns.MarkAlertSeen(alert.kind) end
+        for _ = 1, 5 do ns.MiniBarTick() end
+        check("mini bar: ...back to 0 once seen, and the glow stops",
+            bar.chat.label.text == N.MB_CHAT:format("|cff9999990|r", "|cff9999990|r") and not bar.chat.glow:IsShown(), bar.chat.label.text)
+        ns.SetAlertOn("guildchat", guildOn)
+    end
 
     -- Who is online.
     local online = 0
@@ -27472,7 +27647,7 @@ end
     local wideWidth = bar:GetWidth()
     menu.wide:SetChecked(false)
     press(menu.wide)
-    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == nil and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown()
+    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == false and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown()
         and not bar.status[1]:IsShown() and not bar.bags:IsShown() and not bar.dungeons:IsShown() and not bar.quest:IsShown())
 
     -- Size.
@@ -27582,19 +27757,42 @@ end
     check("mini bar: No thanks closes it, says where to find the bar, and it is not offered again",
         not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true and not bar:IsShown() and not ns.OfferMiniBar())
     DragonworldDB.miniBar.asked = nil
+    DragonworldDB.miniBar.wide = nil
+    DragonworldDB.miniBar.xpAbove = nil
     ns.OfferMiniBar()
-    press(DragonworldMiniBarOffer.yes)
+    local offer = DragonworldMiniBarOffer
+    check("mini bar: the offer asks wide or narrow, wide to begin with",
+        offer.choices.size.label.text == N.MB_CHOICE_SIZE and offer.choices.size.chips[1].label.text == N.MB_CHOICE_WIDE
+        and offer.choices.size.chips[1].selected and not offer.choices.size.chips[2].selected)
+    check("mini bar: ...and the XP bar below or above, below to begin with",
+        offer.choices.xp.label.text == N.MB_CHOICE_XP and offer.choices.xp.chips[1].label.text == N.MB_CHOICE_XP_BELOW
+        and offer.choices.xp.chips[1].selected and not offer.choices.xp.chips[2].selected)
+    check("mini bar: ...and says that it takes the game's XP bar's place", offer.info.text == N.MB_XP_REPLACES)
+    press(offer.choices.size.chips[2])
+    press(offer.choices.xp.chips[2])
+    check("mini bar: ...a choice is marked, and nothing is saved before Yes",
+        offer.choices.size.chips[2].selected and not offer.choices.size.chips[1].selected and DragonworldDB.miniBar.wide == nil)
+    press(offer.yes)
     check("mini bar: Yes shows the bar", bar:IsShown() and not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true)
+    check("mini bar: ...narrow and with the XP line above, as chosen",
+        DragonworldDB.miniBar.wide == false and DragonworldDB.miniBar.xpAbove == true and not bar.status[1]:IsShown())
+    ns.SetMiniBarWide(true)
+    DragonworldDB.miniBar.xpAbove = nil
     press(bar.close)
     ns.ShowIntro()
     local intro = win.intro
     if intro and intro:IsShown() and intro.next then press(intro.next) end
     local setup = win.setup
     check("mini bar: the setup has a box for the mini bar", setup ~= nil and setup.miniBar ~= nil and setup.miniBar.label.text == N.MB_SETUP)
+    check("mini bar: ...with the choices wide or narrow and the XP bar below or above",
+        setup ~= nil and setup.miniChoices ~= nil and setup.miniChoices.size.chips[1].label.text == N.MB_CHOICE_WIDE
+        and setup.miniChoices.size.chips[1].selected and setup.miniChoices.xp.chips[1].selected)
     if setup and setup:IsShown() then
         setup.miniBar:SetChecked(true)
+        press(setup.miniChoices.xp.chips[2])
         press(setup.done)
         check("mini bar: ...ticked, the bar shows when the setup is done", bar:IsShown())
+        check("mini bar: ...with the XP line where it was chosen", DragonworldDB.miniBar.xpAbove == true and DragonworldDB.miniBar.wide == true)
         press(bar.close)
     end
     win:Hide()
