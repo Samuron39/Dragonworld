@@ -27379,6 +27379,8 @@ end
     check("mini bar: a click puts the window away and shows the bar, at the top of the screen",
         not win:IsShown() and bar ~= nil and bar:IsShown() and DragonworldDB.miniBar.shown == true
         and MBAtTop(bar))
+    check("mini bar: the first time it is wide", DragonworldDB.miniBar.wide == true and bar.status[1]:IsShown())
+    ns.SetMiniBarWide(false) -- the checks below begin on the narrow bar
     check("mini bar: it shows every part for a member",
         bar.logo:IsShown() and bar.event:IsShown() and bar.gold:IsShown() and bar.online:IsShown() and bar.chat:IsShown()
         and bar.wheels[1]:IsShown() and bar.wheels[2]:IsShown() and bar.gear:IsShown() and bar.close:IsShown())
@@ -27472,7 +27474,7 @@ end
     local wideWidth = bar:GetWidth()
     menu.wide:SetChecked(false)
     press(menu.wide)
-    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == nil and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown()
+    check("mini bar: ...and off again, the bar is narrower", DragonworldDB.miniBar.wide == false and bar:GetWidth() < wideWidth and not bar.wheels[1].label:IsShown()
         and not bar.status[1]:IsShown() and not bar.bags:IsShown() and not bar.dungeons:IsShown() and not bar.quest:IsShown())
 
     -- Size.
@@ -27582,19 +27584,42 @@ end
     check("mini bar: No thanks closes it, says where to find the bar, and it is not offered again",
         not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true and not bar:IsShown() and not ns.OfferMiniBar())
     DragonworldDB.miniBar.asked = nil
+    DragonworldDB.miniBar.wide = nil
+    DragonworldDB.miniBar.xpAbove = nil
     ns.OfferMiniBar()
-    press(DragonworldMiniBarOffer.yes)
+    local offer = DragonworldMiniBarOffer
+    check("mini bar: the offer asks wide or narrow, wide to begin with",
+        offer.choices.size.label.text == N.MB_CHOICE_SIZE and offer.choices.size.chips[1].label.text == N.MB_CHOICE_WIDE
+        and offer.choices.size.chips[1].selected and not offer.choices.size.chips[2].selected)
+    check("mini bar: ...and the XP bar below or above, below to begin with",
+        offer.choices.xp.label.text == N.MB_CHOICE_XP and offer.choices.xp.chips[1].label.text == N.MB_CHOICE_XP_BELOW
+        and offer.choices.xp.chips[1].selected and not offer.choices.xp.chips[2].selected)
+    check("mini bar: ...and says that it takes the game's XP bar's place", offer.info.text == N.MB_XP_REPLACES)
+    press(offer.choices.size.chips[2])
+    press(offer.choices.xp.chips[2])
+    check("mini bar: ...a choice is marked, and nothing is saved before Yes",
+        offer.choices.size.chips[2].selected and not offer.choices.size.chips[1].selected and DragonworldDB.miniBar.wide == nil)
+    press(offer.yes)
     check("mini bar: Yes shows the bar", bar:IsShown() and not DragonworldMiniBarOffer:IsShown() and DragonworldDB.miniBar.asked == true)
+    check("mini bar: ...narrow and with the XP line above, as chosen",
+        DragonworldDB.miniBar.wide == false and DragonworldDB.miniBar.xpAbove == true and not bar.status[1]:IsShown())
+    ns.SetMiniBarWide(true)
+    DragonworldDB.miniBar.xpAbove = nil
     press(bar.close)
     ns.ShowIntro()
     local intro = win.intro
     if intro and intro:IsShown() and intro.next then press(intro.next) end
     local setup = win.setup
     check("mini bar: the setup has a box for the mini bar", setup ~= nil and setup.miniBar ~= nil and setup.miniBar.label.text == N.MB_SETUP)
+    check("mini bar: ...with the choices wide or narrow and the XP bar below or above",
+        setup ~= nil and setup.miniChoices ~= nil and setup.miniChoices.size.chips[1].label.text == N.MB_CHOICE_WIDE
+        and setup.miniChoices.size.chips[1].selected and setup.miniChoices.xp.chips[1].selected)
     if setup and setup:IsShown() then
         setup.miniBar:SetChecked(true)
+        press(setup.miniChoices.xp.chips[2])
         press(setup.done)
         check("mini bar: ...ticked, the bar shows when the setup is done", bar:IsShown())
+        check("mini bar: ...with the XP line where it was chosen", DragonworldDB.miniBar.xpAbove == true and DragonworldDB.miniBar.wide == true)
         press(bar.close)
     end
     win:Hide()

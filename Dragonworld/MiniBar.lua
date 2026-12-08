@@ -28,7 +28,9 @@
 -- button) puts the window away and shows the bar instead ("minimise").
 -- So does the "Mini bar" button in the header, beside the wheels. The
 -- first-time setup asks whether to show it, and a player who had the addon
--- before the bar came is asked once, in a small window after login.
+-- before the bar came is asked once, in a small window after login. Both
+-- also ask wide or narrow (wide to begin with) and the XP line under or over
+-- the bar, and the window says that the bar takes the game's XP bar's place.
 -- "/dw bar" shows or hides it too. It can be dragged anywhere; the gear's
 -- list can put it back at the top.
 --
@@ -39,7 +41,9 @@
 --   place    { point, relativePoint, x, y } where it was dragged to, or nil
 --   hide     { [part] = true } for the parts the player has turned off
 --   scale    the bar's size, 0.7 to 1.6 (nil = 1); Ctrl + mouse wheel over the bar too
---   wide     true for the wide bar with more text
+--   wide     true for the wide bar with more text, false for the narrow one;
+--            nil: wide for a player who has not chosen yet (asked is nil),
+--            narrow for one who had the bar before wide became the default
 --   xpAbove  true when the XP line is over the bar, not under it
 --   session  { char, start, money, seen, xp, xpLast, xpLastMax }: where gold
 --            and XP per hour count from (xp = XP gained, also over level-ups).
@@ -121,7 +125,13 @@ end
 
 local function IsWide()
     local saved = Saved()
-    return saved ~= nil and saved.wide == true
+    if not saved then
+        return true
+    end
+    if saved.wide == nil then
+        return not saved.asked
+    end
+    return saved.wide == true
 end
 
 local function Scale()
@@ -680,7 +690,7 @@ end
 function DW.SetMiniBarWide(on)
     local saved = Saved()
     if saved then
-        saved.wide = on and true or nil
+        saved.wide = on and true or false
     end
     if Refresh then
         Refresh()
@@ -1270,6 +1280,9 @@ end
 function DW.ShowMiniBar(on)
     local saved = Saved()
     if saved then
+        if not saved.asked and saved.wide == nil then
+            saved.wide = true -- wide to begin with, also when shown later
+        end
         saved.shown = on and true or nil
         saved.asked = true
     end
@@ -1318,17 +1331,109 @@ function DW.MinimiseToBar()
     end
 end
 
+-- The choices before the bar is shown ---------------------------------------------
+
+-- Wide or narrow, and the XP line under or over the bar: two rows of two
+-- chips, each with its name in front. Used in the offer below and in the
+-- first-time setup (MainWindow.lua). Nothing is saved until group:Save().
+local CHOICE_HEIGHT = 22
+
+local function CreateChoicePair(parent, labelKey, options)
+    local seg = CreateFrame("Frame", nil, parent)
+    seg:SetSize(200, CHOICE_HEIGHT)
+    seg.label = seg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    seg.label:SetPoint("LEFT", 0, 0)
+    seg.label:SetJustifyH("LEFT")
+    seg.chips = {}
+    for index, option in ipairs(options) do
+        local chip = DW.CreateChip(seg, 80, CHOICE_HEIGHT)
+        chip.label:SetJustifyH("CENTER")
+        chip.value = option.value
+        chip.textKey = option.textKey
+        chip:SetScript("OnClick", function(self)
+            seg.value = self.value
+            seg:Paint()
+        end)
+        seg.chips[index] = chip
+    end
+    function seg:Paint()
+        for _, chip in ipairs(self.chips) do
+            chip:SetSelected(chip.value == self.value)
+        end
+    end
+    -- The name's width, so that two rows can line their chips up.
+    function seg:LabelWidth()
+        self.label:SetText(L[labelKey])
+        return math.ceil(self.label:GetStringWidth() or 0)
+    end
+    function seg:Layout(labelWidth)
+        local x = (labelWidth or self:LabelWidth()) + 8
+        for _, chip in ipairs(self.chips) do
+            chip.label:SetText(L[chip.textKey])
+            local width = math.max(70, math.ceil((chip.label:GetStringWidth() or 0) + 28))
+            chip:SetWidth(width)
+            chip:ClearAllPoints()
+            chip:SetPoint("LEFT", x, 0)
+            x = x + width + 4
+        end
+        self:SetWidth(x - 4)
+        self:Paint()
+    end
+    return seg
+end
+
+function DW.CreateMiniBarChoices(parent)
+    local group = {
+        size = CreateChoicePair(parent, "MB_CHOICE_SIZE", {
+            { value = true, textKey = "MB_CHOICE_WIDE" },
+            { value = false, textKey = "MB_CHOICE_NARROW" },
+        }),
+        xp = CreateChoicePair(parent, "MB_CHOICE_XP", {
+            { value = false, textKey = "MB_CHOICE_XP_BELOW" },
+            { value = true, textKey = "MB_CHOICE_XP_ABOVE" },
+        }),
+    }
+    -- As the bar is now (wide to begin with). aligned: both rows' chips
+    -- start at the same place.
+    function group:Refresh(aligned)
+        local saved = Saved()
+        self.size.value = IsWide()
+        self.xp.value = saved ~= nil and saved.xpAbove == true
+        local width
+        if aligned then
+            width = math.max(self.size:LabelWidth(), self.xp:LabelWidth())
+        end
+        self.size:Layout(width)
+        self.xp:Layout(width)
+    end
+    function group:Save()
+        local saved = Saved()
+        if saved then
+            saved.wide = self.size.value and true or false
+            saved.xpAbove = self.xp.value and true or nil
+        end
+    end
+    function group:SetDimmed(dimmed)
+        for _, seg in ipairs({ self.size, self.xp }) do
+            seg:SetAlpha(dimmed and 0.45 or 1)
+        end
+    end
+    return group
+end
+
 -- The offer -------------------------------------------------------------------------
 
 -- A small window, once, for a player who had the addon before the bar came:
--- what the bar is, and Yes / No thanks. Not during a fight, and not while the
+-- what the bar is, wide or narrow, the XP line under or over it, that the bar
+-- takes the game's XP bar's place, and Yes / No thanks. Not during a fight, and not while the
 -- first-time setup is still waiting (it asks there).
 local OFFER_DELAY = 20 -- seconds after login
+local OFFER_WIDTH = 440
 local offer
 
 local function CreateOffer()
     local f = CreateFrame("Frame", "DragonworldMiniBarOffer", UIParent, "BackdropTemplate")
-    f:SetSize(380, 170)
+    f:SetSize(OFFER_WIDTH, 300)
     f:SetPoint("TOP", UIParent, "TOP", 0, -140)
     f:SetFrameStrata("DIALOG")
     f:SetBackdrop({
@@ -1352,9 +1457,18 @@ local function CreateOffer()
     f.text:SetPoint("TOPLEFT", f.logo, "BOTTOMLEFT", 0, -8)
     f.text:SetPoint("RIGHT", -14, 0)
     f.text:SetJustifyH("LEFT")
+    f.choices = DW.CreateMiniBarChoices(f)
+    f.choices.size:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -12)
+    f.choices.xp:SetPoint("TOPLEFT", f.choices.size, "BOTTOMLEFT", 0, -6)
+    f.info = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.info:SetPoint("TOPLEFT", f.choices.xp, "BOTTOMLEFT", 0, -12)
+    f.info:SetWidth(OFFER_WIDTH - 28)
+    f.info:SetJustifyH("LEFT")
+    f.info:SetTextColor(0.80, 0.80, 0.80)
     f.yes = DW.CreateButton(f, 160, 28, "gold")
     f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 14)
     f.yes:SetScript("OnClick", function()
+        f.choices:Save()
         DW.ShowMiniBar(true)
     end)
     f.no = DW.CreateChip(f, 160, 28)
@@ -1363,6 +1477,9 @@ local function CreateOffer()
     f.no:SetScript("OnClick", function()
         local saved = Saved()
         if saved then
+            if not saved.asked and saved.wide == nil then
+                saved.wide = true -- wide when they take it later
+            end
             saved.asked = true
         end
         f:Hide()
@@ -1392,8 +1509,15 @@ function DW.OfferMiniBar()
     end
     offer.title:SetText(L.MB_OFFER_TITLE)
     offer.text:SetText(L.MB_OFFER_TEXT)
+    offer.text:SetWidth(OFFER_WIDTH - 28)
+    offer.choices:Refresh(true)
+    offer.info:SetText(L.MB_XP_REPLACES)
     offer.yes.label:SetText(L.MB_OFFER_YES)
     offer.no.label:SetText(L.MB_OFFER_NO)
+    -- Tall enough for the texts as they wrap in this language.
+    local textHeight = offer.text:GetStringHeight() or 40
+    local infoHeight = offer.info:GetStringHeight() or 40
+    offer:SetHeight(math.ceil(14 + 40 + 8 + textHeight + 12 + 2 * CHOICE_HEIGHT + 6 + 12 + infoHeight + 16 + 28 + 14))
     offer:Show()
     return true
 end

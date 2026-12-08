@@ -1708,15 +1708,42 @@ local function CreateSetupPrompt(parent)
     prompt.actionText:SetWidth(400)
     prompt.actionText:SetJustifyH("LEFT")
 
-    -- The mini bar (MiniBar.lua): shown when the setup is done, if ticked.
-    prompt.miniBar = CreateCheck(prompt, LEFT + 8, y - 48 - 56, nil)
+    -- The mini bar (MiniBar.lua): shown when the setup is done, if ticked,
+    -- wide or narrow and with the XP line under or over it as chosen in the
+    -- row under the box. Its tooltip says that it takes the game's XP bar's place.
+    prompt.miniBar = CreateCheck(prompt, LEFT + 8, y - 48 - 46, function(self)
+        if prompt.miniChoices then
+            prompt.miniChoices:SetDimmed(not self:GetChecked())
+        end
+    end)
     prompt.miniBar.label:SetWidth(420)
+    prompt.miniBar:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L.MB_HEAD)
+        GameTooltip:AddLine(L.MB_XP_REPLACES, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    prompt.miniBar:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    if DW.CreateMiniBarChoices then
+        prompt.miniChoices = DW.CreateMiniBarChoices(prompt)
+        prompt.miniChoices.size:SetPoint("TOPLEFT", prompt, "TOPLEFT", LEFT + 36, y - 48 - 46 - 26)
+        prompt.miniChoices.xp:SetPoint("LEFT", prompt.miniChoices.size, "RIGHT", 18, 0)
+    end
 
     prompt.done = DW.CreateButton(prompt, 200, 34, "gold")
-    prompt.done:SetPoint("BOTTOM", 0, 24)
+    prompt.done:SetPoint("BOTTOM", 0, 16)
     prompt.done:SetScript("OnClick", function()
+        local on = prompt.miniBar:GetChecked() and true or false
+        if on and prompt.miniChoices then
+            prompt.miniChoices:Save()
+        end
         if DW.ShowMiniBar then
-            DW.ShowMiniBar(prompt.miniBar:GetChecked() and true or false)
+            DW.ShowMiniBar(on)
+        end
+        if on then
+            DW.Print(L.MB_XP_REPLACES)
         end
         FinishSetup()
     end)
@@ -1731,6 +1758,10 @@ local function CreateSetupPrompt(parent)
         -- Ticked to begin with; shown again later, as it is now.
         local asked = type(DragonworldDB) == "table" and type(DragonworldDB.miniBar) == "table" and DragonworldDB.miniBar.asked
         self.miniBar:SetChecked(not asked or (DW.IsMiniBarShown ~= nil and DW.IsMiniBarShown()))
+        if self.miniChoices then
+            self.miniChoices:Refresh()
+            self.miniChoices:SetDimmed(not self.miniBar:GetChecked())
+        end
         self.done.label:SetText(L.SETUP_DONE)
     end
 
