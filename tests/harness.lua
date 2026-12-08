@@ -19218,16 +19218,17 @@ end
         check("tactics tab: ...and back in the guild it opens again", ns.IsMember() and tab:IsVisible() and row("To tanks") ~= nil)
     end
 
-    -- The list, "New tactic", "Raid wheel", the board, the two arrows and five buttons; for a tactic shown to you two buttons.
+    -- The list, "New tactic", "Import", "Raid wheel", the board, the two arrows, "Export" and five buttons; for a
+    -- tactic shown to you two buttons.
     press(row("To tanks"))
     local problems, count = TAC.layoutProblems(tab, 4)
-    check("tactics tab: the list, the board and the buttons lie inside the tab's 612 x 434, none over another", #problems == 0 and count == 11
+    check("tactics tab: the list, the board and the buttons lie inside the tab's 612 x 434, none over another", #problems == 0 and count == 13
         and tab:GetWidth() == 612 and tab:GetHeight() == 434, table.concat(problems, "; ") .. " (" .. count .. ")")
     for _, candidate in ipairs(tab.rows) do
         if candidate:IsShown() and candidate.type == "received" then press(candidate) end
     end
     problems, count = TAC.layoutProblems(tab, 4)
-    check("tactics tab: ...also for a tactic that was shown to you", #problems == 0 and count == 8, table.concat(problems, "; ") .. " (" .. count .. ")")
+    check("tactics tab: ...also for a tactic that was shown to you", #problems == 0 and count == 10, table.concat(problems, "; ") .. " (" .. count .. ")")
     do
         -- The board ends above the line that steps through the scenes, that above the buttons.
         local _, _, _, boardBottom = TAC.box(d.board, tab)
@@ -19237,6 +19238,103 @@ end
         check("tactics tab: from the top: the board, the scenes, room for two lines of what went wrong, the buttons",
             boardBottom < navTop and navBottom < messageTop and messageTop + 24 <= buttonsTop, boardBottom .. " " .. navTop .. " " .. messageTop .. " " .. buttonsTop)
     end
+    TAC.windowsDone()
+end)()
+
+-- 6b. Sharing a tactic as a text: Export and Import (TacticsShare.lua, and the
+-- packing in TacticsCore.lua).
+;(function()
+    local T = ns.Tactics
+    local same, press, tip = TAC.same, TAC.press, TAC.tip
+    local N = ns.strings.nb
+    TAC.windowsStart()
+    TAC.kept.preview, TAC.kept.showSlideshow = T.Preview, T.ShowSlideshow -- (TAC.windowsDone puts them back)
+
+    -- The text itself.
+    local plan = T.Sanitize(TAC.plan())
+    local text = T.ExportString(plan)
+    check("share: a tactic becomes one line of text that starts with !DWT1! and holds only letters, digits, + / = and its check",
+        type(text) == "string" and text:find("^!DWT1![%w+/=]+![%da-z]+$") ~= nil, text)
+    local back, why = T.ImportString(text)
+    local expected = T.Sanitize(TAC.plan())
+    expected.id = back and back.id
+    check("share: the text gives the same tactic back, under a new id, with its author and time",
+        back ~= nil and why == nil and back.id ~= plan.id and same(back, expected) and back.author == "Altine" and back.updated == 123456)
+    -- Forums break long lines, and people copy a space too many.
+    local broken = "  " .. text:sub(1, 50) .. "\r\n" .. text:sub(51, 120) .. " \n\t" .. text:sub(121) .. "\n"
+    local again = T.ImportString(broken)
+    if again then again.id = back.id end
+    check("share: line breaks and spaces in a pasted text do not matter", same(again, back))
+    local urlSafe = text:gsub("%+", "-"):gsub("/", "_")
+    check("share: ...nor - and _ in place of + and /", T.ImportString(urlSafe) ~= nil)
+    local function reason(input) return select(2, T.ImportString(input)) end
+    local body = text:match("^!DWT1!(.-)!")
+    local changed = body:sub(1, 30) .. (body:sub(31, 31) == "A" and "B" or "A") .. body:sub(32)
+    check("share: a text with a letter changed, or a piece missing, is turned away as damaged",
+        reason("!DWT1!" .. changed .. "!" .. text:match("!(%w+)$")) == "TAC_ERR_IMPORT_DAMAGED"
+        and reason(text:sub(1, #text - 60) .. text:sub(-7)) == "TAC_ERR_IMPORT_DAMAGED"
+        and reason("!DWT1!" .. body .. "!000000") == "TAC_ERR_IMPORT_DAMAGED")
+    check("share: nothing pasted, some other text, and a text from a newer version each say so",
+        reason("") == "TAC_ERR_IMPORT_EMPTY" and reason("   \n ") == "TAC_ERR_IMPORT_EMPTY" and reason(nil) == "TAC_ERR_IMPORT_EMPTY"
+        and reason("hello there") == "TAC_ERR_IMPORT_NOT_OURS" and reason("!WA:2!abc") == "TAC_ERR_IMPORT_NOT_OURS"
+        and reason("!DWT2!" .. body .. "!abcdef") == "TAC_ERR_IMPORT_NEWER")
+    check("share: a big tactic still fits in a text a few thousand letters long",
+        #T.ExportString({ name = "Stor", scenes = { TAC.scene1(), TAC.scene1(), TAC.scene1(), TAC.scene2(), TAC.scene1() } }) < 4000)
+
+    -- A text made outside the game by tools/tactic_string.js (from tools/tactic_example.json).
+    local made = "!DWT1!cGVsbGhuaCxPbnl4aWF+MiAzIHBoYXNlcywwLE9ueXhpYSdzIExhaXIsT255eGlhLERyYWdvbndvcmtzLDE3OTY3NjQzMDQsMwpQaGFzZSAxOiBvbiB0aGUgZ3JvdW5kO3Jyb3VuZDtNYWluIHRhbmsgdHVybnMgaGVyIHRvIGZhY2UgdGhlIGJhY2sgd2FsbC4sTm9ib2R5IHN0YW5kcyBpbiBmcm9udCBvZiBoZXIgKGJyZWF0aCkgb3IgYmVoaW5kIGhlciAodGFpbCBzd2lwZSkuLFJhbmdlZCBhbmQgaGVhbGVycyBvbiB0aGUgc2lkZXN+MSBzdG9wIGRwcyBhdCA2NSUgdW50aWwgdGhlIHRhbmsgaGFzIHRocmVhdC47bWR3NHFib3NzLCwsMzttZHc2eXRhbmssTVQ7emR3MXkyaSwyO3RkdzE0QnJlYXRoLDI7emR3OTYxbywyO3Rkd2I0VGFpbCwyO2c2eTZ5MTIsTGVmdDtna3U2eTM0LFJpZ2h0O205NmJvaGVhbCxIZWFsO21pbWJvaGVhbCxIZWFsClBoYXNlIDI6IGluIHRoZSBhaXI7cnJvdW5kO1NwcmVhZCBvdXQgYW5kIGtpbGwgdGhlIHdoZWxwc34xIHJhbmdlZCBkcHMgb24gT255eGlhLixEZWVwIEJyZWF0aDogcnVuIG91dCBvZiBoZXIgbGluZX4yIHRvIHRoZSBzaWRlcy47bWR3OG9ib3NzLCwsMzttNzg1a3NwcmVhZDtta2s1a3NwcmVhZDttNzhjOHNwcmVhZDtta2tjOHNwcmVhZDttM2M4b2FkZCxXaGVscHM7bW9nOG9hZGQsV2hlbHBzO2FkdzhvZHdnZSwzLDMKUGhhc2UgMzogYmFjayBkb3duICg0MCUpO3Jyb3VuZDtTYW1lIHBsYWNlcyBhcyBwaGFzZSAxLiBGZWFyOiB0cmVtb3IgdG90ZW1zfjIgYW5kIHRoZSB0YW5rIGtlZXBzIGhlciBmYWNpbmcgdGhlIHdhbGwuLFN0YXkgb2ZmIHRoZSBmbG9vciBjcmFja3M6IGxhdmEgZXJ1cHRzIHRoZXJlLjttZHc0cWJvc3MsLCwzO21kdzZ5dGFuayxNVDttYWs5NmZpcmUsLDM7bWg4OTZmaXJlLCwzO2c2eTZ5MTI7Z2t1NnkzNA==!rh487u"
+    local onyxia = T.ImportString(made)
+    check("share: a text made by tools/tactic_string.js is read: the raid is found by its name, colours by number, all three scenes",
+        onyxia ~= nil and onyxia.name == "Onyxia, 3 phases" and onyxia.inst == 102 and onyxia.instName == "Onyxia's Lair" and onyxia.boss == "Onyxia"
+        and #onyxia.scenes == 3 and onyxia.scenes[1].title == "Phase 1: on the ground" and #onyxia.scenes[1].notes == 3 and #onyxia.scenes[1].items == 10
+        and onyxia.scenes[1].items[3].k == "z" and onyxia.scenes[1].items[3].c == 2 and onyxia.scenes[1].items[3].r == 90
+        and same(onyxia.scenes[2].items[8], { k = "a", x = 500, y = 312, x2 = 500, y2 = 590, c = 3, s = 3 }) and T.ExportString(onyxia) ~= nil,
+        onyxia and (onyxia.inst .. " " .. #onyxia.scenes[1].items .. " " .. #onyxia.scenes[1].notes) or tostring(select(2, T.ImportString(made))))
+    local unnamed = T.ExportString({ name = "", inst = 4321, instName = "the  deadmines", boss = "VanCleef", scenes = { {} } })
+    local read = T.ImportString(unnamed)
+    check("share: a place number this version does not know is found by the name, and a tactic with no name is named after its boss",
+        read.inst == 4 and read.name == "VanCleef", read.inst .. " " .. read.name)
+
+    -- The windows.
+    ns.OpenModule("ryddesekk")
+    dw("tactics")
+    local tab = DragonworldTacticsScroll and DragonworldTacticsScroll.parent
+    local d = tab.detail
+    T.SavePlan(TAC.plan())
+    flush()
+    local share = T.Share
+    check("share: the tab has Import beside New tactic, with a tooltip, and Export at the top of the chosen tactic",
+        tab.importButton:IsShown() and tab.importButton.label.text == N.TAC_IMPORT and tip(tab.importButton) == N.TAC_IMPORT .. " / " .. N.TAC_IMPORT_TIP
+        and d.export:IsShown() and d.export.label.text == N.TAC_EXPORT and tip(d.export) == N.TAC_EXPORT .. " / " .. N.TAC_EXPORT_TIP)
+    press(d.export)
+    local f = share.frame
+    local shown = T.ExportString(T.GetPlan("ptest1"))
+    check("share: Export opens a window with the tactic's text in a field, all of it selected for Ctrl+C",
+        f:IsShown() and f.title.text == N.TAC_EXPORT_TITLE and f.hint.text == N.TAC_EXPORT_HINT and f.box:GetText() == shown
+        and f.box.highlighted and f.box.focused and not f.save:IsShown() and f.close.label.text == N.TAC_SHARE_CLOSE)
+    f.box.highlighted = false
+    f.box:TypeText("oops")
+    check("share: typing in the exported text puts it back, still selected", f.box:GetText() == shown and f.box.highlighted)
+    press(f.close)
+    check("share: Close closes the window", not f:IsShown())
+
+    local before = #T.Plans()
+    press(tab.importButton)
+    check("share: Import opens the window empty, ready for Ctrl+V, and Save waits for a text",
+        f:IsShown() and f.title.text == N.TAC_IMPORT_TITLE and f.hint.text == N.TAC_IMPORT_HINT and f.box:GetText() == "" and f.box.focused
+        and f.save:IsShown() and not f.save:IsEnabled() and f.status.text == N.TAC_ERR_IMPORT_EMPTY and f.save.label.text == N.TAC_IMPORT_SAVE)
+    f.box:TypeText("something else")
+    check("share: a text that is not a tactic says so, and cannot be saved", f.status.text == N.TAC_ERR_IMPORT_NOT_OURS and not f.save:IsEnabled())
+    f.box:TypeText(made)
+    check("share: a tactic text shows what it is: the name, the place, the scenes and who made it",
+        f.status.text == N.TAC_IMPORT_READY:format("Onyxia, 3 phases", "Onyxia's Lair - Onyxia", 3, "Dragonworks") and f.save:IsEnabled(), f.status.text)
+    press(f.save)
+    check("share: Save puts it among your own tactics, closes the window and chooses it in the list",
+        #T.Plans() == before + 1 and not f:IsShown() and d.name.text == "Onyxia, 3 phases")
+    ns.SetLanguage("en", true)
+    press(tab.importButton)
+    check("share: ...in the chosen language", f.title.text == ns.strings.en.TAC_IMPORT_TITLE and tab.importButton.label.text == "Import" and d.export.label.text == "Export")
+    press(f.close)
     TAC.windowsDone()
 end)()
 
