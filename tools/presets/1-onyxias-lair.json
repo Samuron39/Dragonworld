@@ -1,0 +1,326 @@
+{
+ "plans": [
+  {
+   "key": "olonyxia",
+   "name": "Onyxia",
+   "boss": "Onyxia",
+   "instName": "Onyxia's Lair",
+   "author": "Dragonworks",
+   "scenes": [
+    {
+     "title": "Phase 1 (100-65%)",
+     "notes": [
+      "She cannot be taunted: let the tank build threat before DPS start.",
+      "The tank turns her slowly to face the back wall, tail to the entrance, close to the wall.",
+      "Raid on one side, out of the tail: Tail Sweep throws you into the whelp eggs.",
+      "Nobody in front (Flame Breath, Wing Buffet). Knock Away cuts the tank's threat by 25%.",
+      "Keep the off-tank second on threat; stop DPS if needed."
+     ],
+     "bg": "round",
+     "items": [
+      {
+       "k": "t",
+       "x": 500,
+       "y": 20,
+       "t": "Back wall",
+       "c": "orange"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 60,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 150,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 590,
+       "y": 90,
+       "t": "OT"
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 280,
+       "r": 80,
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 370,
+       "t": "Tail",
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 600,
+       "t": "Entrance",
+       "c": "orange"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 250,
+       "y": 170,
+       "t": "Melee + ranged"
+      },
+      {
+       "k": "g",
+       "g": [
+        5,
+        6,
+        7,
+        8
+       ],
+       "x": 250,
+       "y": 290,
+       "t": "Ranged + heal"
+      },
+      {
+       "k": "t",
+       "x": 60,
+       "y": 450,
+       "t": "Eggs",
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 940,
+       "y": 450,
+       "t": "Eggs",
+       "c": "red"
+      }
+     ]
+    },
+    {
+     "title": "Phase 2 (65-40%): in the air",
+     "notes": [
+      "She flies to the middle; elite dragonkin come in from the entrance.",
+      "Ranged on Onyxia, melee on the adds. One group per side for whelps, with a healer.",
+      "Fireball hits random ranged players and resets their threat: stay spread.",
+      "Fire Breath flyover: hunters call her direction; everyone out of the line.",
+      "Cooldowns here: get her to 40% fast."
+     ],
+     "bg": "round",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 312,
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 312,
+       "x2": 500,
+       "y2": 600,
+       "c": "orange",
+       "s": 3
+      },
+      {
+       "k": "t",
+       "x": 560,
+       "y": 500,
+       "t": "Breath line",
+       "c": "orange"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 500,
+       "y": 580,
+       "t": "Dragonkin"
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 440,
+       "y": 540
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 560,
+       "y": 540
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 80,
+       "y": 312,
+       "t": "Whelps"
+      },
+      {
+       "k": "g",
+       "g": [
+        1
+       ],
+       "x": 180,
+       "y": 312,
+       "t": "Left"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 920,
+       "y": 312,
+       "t": "Whelps"
+      },
+      {
+       "k": "g",
+       "g": [
+        2
+       ],
+       "x": 820,
+       "y": 312,
+       "t": "Right"
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 300,
+       "y": 170
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 700,
+       "y": 170
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 300,
+       "y": 460
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 700,
+       "y": 460
+      }
+     ]
+    },
+    {
+     "title": "Phase 3 (40%): she lands",
+     "notes": [
+      "A new pull: DPS stop, the tank drags her back to the phase 1 spot.",
+      "Bellowing Roar fears the raid, then Eruption: floor cracks explode. Stand on solid ground.",
+      "Tremor Totem or Fear Ward on the tank, or she may breathe into the raid.",
+      "Whelps keep coming: have a separate whelp group for phase 3."
+     ],
+     "bg": "round",
+     "items": [
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 60,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 150,
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 312,
+       "x2": 500,
+       "y2": 190,
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "eye",
+       "x": 580,
+       "y": 60,
+       "t": "Fear Ward",
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "fire",
+       "x": 380,
+       "y": 330,
+       "t": "Cracks",
+       "c": "orange"
+      },
+      {
+       "k": "m",
+       "i": "fire",
+       "x": 620,
+       "y": 330,
+       "c": "orange"
+      },
+      {
+       "k": "m",
+       "i": "fire",
+       "x": 450,
+       "y": 450,
+       "c": "orange"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 250,
+       "y": 170
+      },
+      {
+       "k": "g",
+       "g": [
+        5,
+        6,
+        7,
+        8
+       ],
+       "x": 250,
+       "y": 290
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 900,
+       "y": 300,
+       "t": "Whelps"
+      },
+      {
+       "k": "g",
+       "g": [
+        3
+       ],
+       "x": 800,
+       "y": 300,
+       "t": "Whelps"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

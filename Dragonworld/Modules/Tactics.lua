@@ -382,9 +382,12 @@ Tab.HEAD_H, Tab.SUB_H, Tab.ROW_H = 22, 16, 24
 Tab.scene = 1 -- the scene the small board shows
 
 -- What the list shows, from the top: the unsaved draft, your plans by dungeon
--- or raid and boss, and the plans a leader has shown you.
+-- or raid and boss, the plans a leader has shown you, and the ready-made
+-- tactics, under one line per raid that opens and closes them.
 --   { kind = "head" or "sub", text }                       a heading
---   { kind = "row", type = "draft", "plan" or "received", plan, text }
+--   { kind = "row", type = "draft", "plan", "received" or "preset", plan, text }
+--   { kind = "toggle", id, text }                          opens or closes a raid's ready-made tactics
+Tab.openPresets = {} -- [raid name] = true for the raids whose ready-made tactics are shown
 function Tab.Entries()
     local list = {}
     local draft = Ed.Unsaved()
@@ -411,6 +414,30 @@ function Tab.Entries()
         list[#list + 1] = { kind = "head", text = L.TAC_RECEIVED }
         for _, plan in ipairs(received) do
             list[#list + 1] = { kind = "row", type = "received", plan = plan, text = U.PlanName(plan) }
+        end
+    end
+    local ready = T.Presets and T.Presets() or {}
+    if #ready > 0 then
+        list[#list + 1] = { kind = "head", text = L.TAC_PRESETS }
+        -- The raids in the order the tactics come, each with its count.
+        local raids, count = {}, {}
+        for _, plan in ipairs(ready) do
+            if not count[plan.instName] then
+                raids[#raids + 1] = plan.instName
+                count[plan.instName] = 0
+            end
+            count[plan.instName] = count[plan.instName] + 1
+        end
+        for _, raid in ipairs(raids) do
+            local open = Tab.openPresets[raid]
+            list[#list + 1] = { kind = "toggle", id = raid, text = (open and "- " or "+ ") .. raid .. " (" .. count[raid] .. ")" }
+            if open then
+                for _, plan in ipairs(ready) do
+                    if plan.instName == raid then
+                        list[#list + 1] = { kind = "row", type = "preset", plan = plan, text = U.PlanName(plan) }
+                    end
+                end
+            end
         end
     end
     return list
@@ -453,7 +480,11 @@ function Tab.Row(index)
         row.label:SetPoint("LEFT", 8, 0)
         row.label:SetPoint("RIGHT", -8, 0)
         row:SetScript("OnClick", function(self)
-            Tab.selected = { type = self.type, id = self.id }
+            if self.type == "toggle" then
+                Tab.openPresets[self.id] = not Tab.openPresets[self.id] or nil
+            else
+                Tab.selected = { type = self.type, id = self.id }
+            end
             Tab.Refresh()
         end)
         f.rows[index] = row
@@ -499,6 +530,9 @@ function Tab.ShowPlan(entry)
     elseif kind == "received" then
         d.who:SetText(L.TAC_RECEIVED_FROM:format(plan.from ~= "" and plan.from or "?", U.When(plan.at)))
         U.Paint(d.who, U.GREY)
+    elseif kind == "preset" then
+        d.who:SetText(L.TAC_PRESET_INFO)
+        U.Paint(d.who, U.GREY)
     else
         d.who:SetText(L.TAC_SAVED_BY:format(plan.author ~= "" and plan.author or "?", U.When(plan.updated)))
         U.Paint(d.who, U.GREY)
@@ -514,7 +548,8 @@ function Tab.ShowPlan(entry)
     U.SetChipOn(d.next, Tab.scene < count)
 
     -- The buttons: what can be done with this kind of plan.
-    local isPlan, isReceived, isDraft = kind == "plan", kind == "received", kind == "draft"
+    local isPlan, isDraft = kind == "plan", kind == "draft"
+    local isReceived = kind == "received" or kind == "preset" -- (the same buttons)
     d.edit:SetShown(isPlan)
     d.present:SetShown(isPlan)
     d.copy:SetShown(isPlan)
@@ -615,6 +650,16 @@ function Tab.Refresh()
             sub:SetText(entry.text)
             sub:Show()
             y = y + Tab.SUB_H
+        elseif entry.kind == "toggle" then
+            rows = rows + 1
+            local row = Tab.Row(rows)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 14, -y)
+            row.type, row.id = "toggle", entry.id
+            row.label:SetText(entry.text)
+            row:SetSelected(false)
+            row:Show()
+            y = y + Tab.ROW_H
         else
             rows = rows + 1
             local row = Tab.Row(rows)
@@ -855,11 +900,16 @@ function Tab.Create(parent)
     d.keep:SetPoint("BOTTOMLEFT", 0, 30)
     d.keep:SetScript("OnClick", function()
         local entry = Tab.entry
-        if not entry or entry.type ~= "received" then
+        if not entry or (entry.type ~= "received" and entry.type ~= "preset") then
             return
         end
         d.message:SetText("")
-        local kept, reason = T.KeepReceived(entry.plan.id)
+        local kept, reason
+        if entry.type == "preset" then
+            kept, reason = T.KeepPreset(entry.plan.id)
+        else
+            kept, reason = T.KeepReceived(entry.plan.id)
+        end
         if kept then
             T.SelectPlan(kept.id)
         else

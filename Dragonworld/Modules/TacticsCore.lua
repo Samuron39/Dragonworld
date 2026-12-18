@@ -88,7 +88,8 @@
 --                  T.PlanBytes(plan), T.MAX_BYTES
 --   Sharing        T.ExportString(plan), T.ImportString(text) (a plan as one line of text)
 --   The library    T.Plans(), T.GetPlan(id), T.SavePlan(plan), T.DeletePlan(id),
---                  T.Received(), T.KeepReceived(id), T.ImportPlan(plan)
+--                  T.Received(), T.KeepReceived(id), T.ImportPlan(plan),
+--                  T.Presets(), T.KeepPreset(key) (the ready-made tactics)
 --   The catalogue  T.Instances(), T.InstanceMaps(instID), T.MapArt(uiMapID)
 --   The group      T.Roster(), T.CanPresent(), T.IsMine(item)
 --   The slideshow  T.Present(plan), T.ShowScene(n), T.Ping(x, y), T.StopPresenting(),
@@ -1265,6 +1266,7 @@ end
 --   plans[id]   your own plans
 --   received    the plans from slideshows you have watched, newest first, at
 --               most T.MAX_RECEIVED, one per plan id; each with from, at, kept
+--   presets     [ready-made key] = the id of the copy kept of it (T.KeepPreset)
 -- The saved data is checked the first time it is used in a session, not at
 -- login: a big library takes a moment.
 
@@ -1324,6 +1326,13 @@ local function Library()
         end
         saved.plans = plans
         saved.received = CleanReceived(saved.received)
+        local kept = {}
+        for key, id in pairs(type(saved.presets) == "table" and saved.presets or {}) do
+            if CleanId(key) and CleanId(id) then
+                kept[key] = id
+            end
+        end
+        saved.presets = kept
     end
     return saved
 end
@@ -1479,6 +1488,76 @@ function T.ImportPlan(plan)
     return Copy(clean)
 end
 
+-- Ready-made tactics --------------------------------------------------------------------
+--
+-- The addon comes with tactics for the raids, made from the raid guides on
+-- the web: TacticsPresets.lua puts them in T.PRESET_TEXTS as tactic texts
+-- ({ key = "...", text = "!DWT1!..." }, made by tools/make_presets.js from
+-- tools/presets/*.json). They are read the first time they are needed, and
+-- are never saved: Keep a copy (T.KeepPreset) puts one among your own plans,
+-- where it can be changed and shown to the group.
+
+T.PRESET_TEXTS = T.PRESET_TEXTS or {}
+local presets, presetsFrom -- the ready-made plans, read once (each with id = its key), and from which list
+
+local function ReadPresets()
+    if presets and presetsFrom == T.PRESET_TEXTS then
+        return presets
+    end
+    presets, presetsFrom = {}, T.PRESET_TEXTS
+    local seen = {}
+    for _, entry in ipairs(T.PRESET_TEXTS) do
+        local key = IsTable(entry) and CleanId(entry.key)
+        local plan = key and not seen[key] and T.ImportString(entry.text)
+        if plan then
+            seen[key] = true
+            plan.id = key
+            presets[#presets + 1] = plan
+        end
+    end
+    return presets
+end
+
+-- The ready-made plans as copies, in the order they come in (raid by raid,
+-- boss by boss). Each has kept as well: the id of your copy of it, while
+-- that copy is still there.
+function T.Presets()
+    local library = Library()
+    local list = {}
+    for index, plan in ipairs(ReadPresets()) do
+        local copy = Copy(plan)
+        local kept = library and library.presets[plan.id]
+        if kept and library.plans[kept] then
+            copy.kept = kept
+        end
+        list[index] = copy
+    end
+    return list
+end
+
+-- Puts a copy of a ready-made plan among your own, under a new id, with its
+-- author and time as they are. Returns a copy of the new plan, or nil and why
+-- (TAC_ERR_BAD_PLAN: no such plan; TAC_ERR_FULL).
+function T.KeepPreset(key)
+    local library = Library()
+    if not library then
+        return nil, "TAC_ERR_BAD_PLAN"
+    end
+    for _, plan in ipairs(ReadPresets()) do
+        if plan.id == key then
+            local copy = Copy(plan)
+            copy.id = NewId()
+            local saved, reason = T.ImportPlan(copy)
+            if saved then
+                library.presets[key] = saved.id
+                Emit("plans")
+            end
+            return saved, reason
+        end
+    end
+    return nil, "TAC_ERR_BAD_PLAN"
+end
+
 -- Puts a plan that was shown to us first in the received list.
 local function AddReceived(plan, from)
     local library = Library()
@@ -1510,9 +1589,10 @@ end
 -- are checked before use, and a dungeon with none is looked up by name.
 -- Forever's own new dungeons have no map art. Most raids have no boss list
 -- here: the game's journal is asked instead, and the leader can always type
--- a boss name. The raids opened on 2026-12-09 have a list (journal = true)
--- from before the game had them, with the names Blizzard showed and Warcraft
--- Wiki gives; the game's journal replaces it as soon as it has the raid.
+-- a boss name. The raids opened on 2026-12-09 have a list (journal = true),
+-- in the order the raid guides give (Barrow Deeps: the five open bosses, then
+-- the three in the prison; Hyjal Summit: the start, the three wings, the
+-- Rootspire); the game's journal replaces it as soon as it has the raid.
 
 local CATALOGUE = {
     [1] = { bosses = "Faldrim Anvilmar;Magmatus;Plunder;Durgen Dirgehammer" },
@@ -1556,10 +1636,11 @@ local CATALOGUE = {
     [34] = { maps = { 306, 307, 308, 309 }, bosses = "Kirtonos the Herald;Jandice Barov;Rattlegore;Marduk Blackpool;Vectus;Ras Frostwhisper;"
         .. "Instructor Malicia;Doctor Theolen Krastinov;Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov;Darkmaster Gandling" },
     [102] = { journal = true, bosses = "Onyxia" },
-    [103] = { journal = true, bosses = "Deepscar Matriarch;Khalith the Dreadspinner;Amethrax;Ravus and Darlissa;Elder Tangleclaw;"
-        .. "Well of Sorrow;Del'lynar Songwood;Sonya Darkhallow" },
-    [104] = { journal = true, bosses = "Bandalar;Time-Lost Battalion;Old Gloomlurker;Kathris the Haunted;Elder Minderel;Council of Thorns;"
-        .. "The Wild King;Ancient of Decay;Sylvestris Dusksong;Gharalis the Abyssal;Anara Chillwind;Tracker Stillwind;Nythus the Dreambound" },
+    [103] = { journal = true, bosses = "Chillhowl;Well of Sorrow;Amethrax;Khalith the Dreadspinner;Elder Tangleclaw;"
+        .. "Ravus and Darlissa;Del'lynar Songwood;Sonya Darkhallow" },
+    [104] = { journal = true, bosses = "Bandalar;Ancient of Decay;Time-Lost Battalion;Sylvestris Dusksong;Old Gloomlurker;"
+        .. "Gharalis the Abyssal;Kathris the Haunted;Anara Chillwind;Elder Minderel;Tracker Stillwind;Council of Thorns;"
+        .. "Nythus the Dreambound;The Wild King" },
     [35] = { bosses = "Titanosaur;Venomridge;Thunderhoof;Direhorn Matriarch;Cinder;Bolt;Snowtalon;Vitrix;Izha'Rel and Tor'Rel;Nanaya" },
 }
 

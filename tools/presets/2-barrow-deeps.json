@@ -1,0 +1,1527 @@
+{
+ "plans": [
+  {
+   "key": "bdchillhowl",
+   "name": "Chillhowl",
+   "boss": "Chillhowl",
+   "scenes": [
+    {
+     "title": "Positions and tank swaps",
+     "notes": [
+      "Pull him to one side of the room, never the middle. Tanks start at the outer edge.",
+      "Rime Slam stacks frost damage on the tank: swap at about 10 stacks.",
+      "Immunities do not clear the stacks: use defensives on the later slams.",
+      "Everyone else 5 yards apart: Snowball Toss and Stalagmite Upheaval hit one player."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 220,
+       "y": 312,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 130,
+       "y": 280,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 170,
+       "y": 400,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "swap",
+       "x": 150,
+       "y": 340,
+       "t": "~10 stacks",
+       "c": "orange",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 300,
+       "y": 250,
+       "t": "Melee"
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 300,
+       "y": 380,
+       "t": "Melee"
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 520,
+       "y": 160
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 620,
+       "y": 312
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 520,
+       "y": 470
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 760,
+       "y": 200
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 760,
+       "y": 430
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 640,
+       "y": 120,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 640,
+       "y": 510,
+       "t": "Heal"
+      },
+      {
+       "k": "t",
+       "x": 220,
+       "y": 110,
+       "t": "Side, not middle",
+       "c": "orange"
+      }
+     ]
+    },
+    {
+     "title": "Blizzard and Furious Smash",
+     "notes": [
+      "Blizzard pulls the raid inward while he channels it: walk away from him.",
+      "Frigid Squall and Furious Smash hit 20 yards around him and leave ice.",
+      "Be out of the smash area before the last hit lands; do not walk back in early.",
+      "Then the tank drags him out of the ice pool, along the edge."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 220,
+       "y": 312,
+       "s": 3
+      },
+      {
+       "k": "z",
+       "x": 220,
+       "y": 312,
+       "r": 160,
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 220,
+       "y": 130,
+       "t": "20 yards",
+       "c": "red"
+      },
+      {
+       "k": "a",
+       "x": 400,
+       "y": 250,
+       "x2": 560,
+       "y2": 200,
+       "c": "yellow"
+      },
+      {
+       "k": "a",
+       "x": 400,
+       "y": 380,
+       "x2": 560,
+       "y2": 430,
+       "c": "yellow"
+      },
+      {
+       "k": "a",
+       "x": 420,
+       "y": 312,
+       "x2": 600,
+       "y2": 312,
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "frost",
+       "x": 220,
+       "y": 312,
+       "t": "Ice",
+       "c": "blue"
+      },
+      {
+       "k": "a",
+       "x": 240,
+       "y": 330,
+       "x2": 330,
+       "y2": 520,
+       "c": "orange",
+       "s": 3
+      },
+      {
+       "k": "t",
+       "x": 400,
+       "y": 560,
+       "t": "Tank drags him out",
+       "c": "orange"
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "bdwell",
+   "name": "Well of Sorrow",
+   "boss": "Well of Sorrow",
+   "scenes": [
+    {
+     "title": "Power Overwhelming",
+     "notes": [
+      "Hard enrage at 4 minutes (5 since the 16 Dec patch): use cooldowns from the start.",
+      "3 players get Power Overwhelming: free casting and haste, but a frost pulse stacks.",
+      "Carriers stay 8 yards from everyone. Melee fan out, ranged 5-8 yards apart.",
+      "Hydraulic Press hits the tank hard. 2 tanks, or 1 tank with taunts.",
+      "Merciless Flood hits the whole raid now and then: keep everyone topped up."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 140,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 220,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 390,
+       "y": 250
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 610,
+       "y": 250
+      },
+      {
+       "k": "m",
+       "i": "ranged",
+       "x": 300,
+       "y": 380
+      },
+      {
+       "k": "m",
+       "i": "ranged",
+       "x": 500,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "ranged",
+       "x": 700,
+       "y": 380
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 400,
+       "y": 480,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 600,
+       "y": 480,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "star",
+       "x": 130,
+       "y": 470,
+       "t": "Carrier"
+      },
+      {
+       "k": "m",
+       "i": "circle",
+       "x": 500,
+       "y": 570,
+       "t": "Carrier"
+      },
+      {
+       "k": "m",
+       "i": "diamond",
+       "x": 870,
+       "y": 470,
+       "t": "Carrier"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "Enrage 4-5 min",
+       "c": "red"
+      }
+     ]
+    },
+    {
+     "title": "Corrupted Tears and the pools",
+     "notes": [
+      "Corrupted Tears (oozes) spawn: a tank gathers them away from the healers.",
+      "DPS kill them fast. A dead Tear leaves a pool: stepping in clears the stacks.",
+      "Step in at about 18-20 stacks, not much sooner, not later.",
+      "Never take a healer's pool, and keep pools apart: overlapping pools wipe the raid."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 140,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 820,
+       "y": 240,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 870,
+       "y": 180,
+       "t": "Tear"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 900,
+       "y": 280,
+       "t": "Tear"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 840,
+       "y": 330,
+       "t": "Tear"
+      },
+      {
+       "k": "z",
+       "x": 200,
+       "y": 520,
+       "r": 45,
+       "c": "green"
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 520,
+       "r": 45,
+       "c": "green"
+      },
+      {
+       "k": "z",
+       "x": 800,
+       "y": 520,
+       "r": 45,
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "star",
+       "x": 130,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "circle",
+       "x": 420,
+       "y": 420
+      },
+      {
+       "k": "a",
+       "x": 150,
+       "y": 420,
+       "x2": 190,
+       "y2": 500,
+       "c": "green"
+      },
+      {
+       "k": "a",
+       "x": 430,
+       "y": 440,
+       "x2": 490,
+       "y2": 500,
+       "c": "green"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 600,
+       "t": "Pools: 18-20 stacks",
+       "c": "green"
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "bdamethrax",
+   "name": "Amethrax",
+   "boss": "Amethrax",
+   "scenes": [
+    {
+     "title": "Tank against the wall",
+     "notes": [
+      "The tank keeps his back to the outer wall; the raid stands behind the boss.",
+      "Nobody in front: Crystal Breaker is 3 frontal hits with knockback.",
+      "Swap tanks 1-2-1 on Crystal Breaker, with a defensive on the 2nd hit.",
+      "Two Geode Pulses about 12 seconds apart hit the raid: heal up between them.",
+      "DPS stay on the inner ring, behind or beside him."
+     ],
+     "bg": "round",
+     "items": [
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 450,
+       "y": 60,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 550,
+       "y": 60,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 150,
+       "s": 3
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 70,
+       "r": 70,
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 20,
+       "t": "Crystal Breaker",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "swap",
+       "x": 500,
+       "y": 105,
+       "c": "orange",
+       "s": 1
+      },
+      {
+       "k": "g",
+       "g": [
+        1
+       ],
+       "x": 500,
+       "y": 300,
+       "t": "Melee"
+      },
+      {
+       "k": "g",
+       "g": [
+        2
+       ],
+       "x": 500,
+       "y": 440,
+       "t": "Ranged"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 360,
+       "y": 400,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 640,
+       "y": 400,
+       "t": "Heal"
+      }
+     ]
+    },
+    {
+     "title": "Unstable Amethyst: move along the wall",
+     "notes": [
+      "Unstable Amethyst drops a giant crystal that hurts everyone near it.",
+      "The tank drags him along the wall away from the crystal; the raid follows behind.",
+      "Each crystal takes floor: move the same way round the room every time."
+     ],
+     "bg": "round",
+     "items": [
+      {
+       "k": "m",
+       "i": "danger",
+       "x": 500,
+       "y": 150,
+       "t": "Crystal"
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 150,
+       "r": 110,
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 730,
+       "y": 200,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 710,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "a",
+       "x": 560,
+       "y": 80,
+       "x2": 690,
+       "y2": 150,
+       "c": "orange",
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 330,
+       "x2": 640,
+       "y2": 390,
+       "c": "yellow"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 660,
+       "y": 430,
+       "t": "Raid"
+      },
+      {
+       "k": "t",
+       "x": 820,
+       "y": 560,
+       "t": "Same way each time",
+       "c": "orange"
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "bdkhalith",
+   "name": "Khalith and Arrax",
+   "boss": "Khalith the Dreadspinner",
+   "scenes": [
+    {
+     "title": "Two spiders: kill them together",
+     "notes": [
+      "Khalith and Broodweaver Arrax must die close together: the last one alive enrages.",
+      "Arrax has far more health. Bring Khalith to about 5%, kill Arrax, then finish Khalith.",
+      "Main tank holds Arrax. Dreadful Pierce is a heavy hit: use defensives.",
+      "Ruinous Blight poisons the raid: give each group a poison cleanser."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 330,
+       "y": 230,
+       "t": "Arrax",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 260,
+       "y": 160,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 720,
+       "y": 330,
+       "t": "Khalith",
+       "c": "purple",
+       "s": 2
+      },
+      {
+       "k": "g",
+       "g": [
+        1
+       ],
+       "x": 250,
+       "y": 420,
+       "t": "Group 1"
+      },
+      {
+       "k": "g",
+       "g": [
+        2
+       ],
+       "x": 430,
+       "y": 420,
+       "t": "Group 2"
+      },
+      {
+       "k": "m",
+       "i": "dispel",
+       "x": 340,
+       "y": 520,
+       "t": "Poison",
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 200,
+       "y": 520,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 480,
+       "y": 520,
+       "t": "Heal"
+      },
+      {
+       "k": "t",
+       "x": 720,
+       "y": 240,
+       "t": "To 5%, then wait",
+       "c": "orange"
+      }
+     ]
+    },
+    {
+     "title": "Khalith's fixate",
+     "notes": [
+      "Khalith cannot be taunted or stunned. She fixates one player for about 12 seconds.",
+      "Keep slows on her all the time: Hamstring, Crippling Poison, Earthbind, Frost Shock.",
+      "The fixated player kites her on a clear path, away from the healers.",
+      "If she reaches you, her web kills. Call out who is fixated and where they run."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 650,
+       "y": 400,
+       "t": "Khalith",
+       "c": "purple",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "eye",
+       "x": 820,
+       "y": 230,
+       "t": "Fixate",
+       "c": "red"
+      },
+      {
+       "k": "l",
+       "p": [
+        820,
+        230,
+        900,
+        320,
+        880,
+        460,
+        760,
+        540,
+        600,
+        540,
+        560,
+        440
+       ],
+       "c": "yellow"
+      },
+      {
+       "k": "a",
+       "x": 560,
+       "y": 440,
+       "x2": 600,
+       "y2": 330,
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "frost",
+       "x": 650,
+       "y": 480,
+       "t": "Slow!",
+       "c": "blue"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 300,
+       "y": 230,
+       "t": "Arrax",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 200,
+       "y": 450,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "safe",
+       "x": 250,
+       "y": 500,
+       "c": "green",
+       "s": 1
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "bdtangleclaw",
+   "name": "Elder Tangleclaw",
+   "boss": "Elder Tangleclaw",
+   "scenes": [
+    {
+     "title": "Totems: kill order",
+     "notes": [
+      "One tank. Two totems appear now and then. AoE does not hurt totems: single target.",
+      "Kill order: Fire, Water, Wind, then Earth. Do not hit the boss while a totem lives.",
+      "Water traps a player in Crushing Waters: break the bubble as well as the totem.",
+      "Wind speeds up his attacks (tank defensives). Earth makes small adds for a tank.",
+      "Ranged and healers 5 yards apart: Chain Lightning jumps up to 5 times."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 170,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 250,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 250,
+       "y": 130,
+       "t": "1 Fire",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 750,
+       "y": 130,
+       "t": "2 Water",
+       "c": "blue"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 250,
+       "y": 330,
+       "t": "3 Wind",
+       "c": "white"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 750,
+       "y": 330,
+       "t": "4 Earth",
+       "c": "orange"
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 350,
+       "y": 460
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 500,
+       "y": 480
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 650,
+       "y": 460
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 420,
+       "y": 560,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 580,
+       "y": 560,
+       "t": "Heal"
+      }
+     ]
+    },
+    {
+     "title": "30%: all four totems",
+     "notes": [
+      "At 30% Totemic Resurgence brings all four totems at once.",
+      "Save burst and cooldowns for this, then the same order: Fire, Water, Wind, Earth.",
+      "Healers: Flame Nova damage grows while the Fire Totem lives, so it goes first."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 140,
+       "t": "30%",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 250,
+       "y": 150,
+       "t": "1 Fire",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 750,
+       "y": 150,
+       "t": "2 Water",
+       "c": "blue"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 250,
+       "y": 400,
+       "t": "3 Wind",
+       "c": "white"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 750,
+       "y": 400,
+       "t": "4 Earth",
+       "c": "orange"
+      },
+      {
+       "k": "a",
+       "x": 480,
+       "y": 300,
+       "x2": 290,
+       "y2": 170,
+       "c": "red"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 500,
+       "y": 480,
+       "t": "Raid"
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "bdravus",
+   "name": "Ravus and Darlissa",
+   "boss": "Ravus and Darlissa",
+   "scenes": [
+    {
+     "title": "One tank each",
+     "notes": [
+      "Two bosses with one shared health pool (Eternal Bondage): hit either one.",
+      "One tank on each, both within reach of the healers. Defensives for empowered hits.",
+      "Primal Attraction makes a player walk to their soulmate within 40 yards: spread out.",
+      "Reaching the partner makes them Love Crazed: faster and harder hits."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 330,
+       "y": 200,
+       "t": "Ravus",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 670,
+       "y": 200,
+       "t": "Darlissa",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 280,
+       "y": 130,
+       "t": "T1"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 720,
+       "y": 130,
+       "t": "T2"
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 250,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 420,
+       "y": 440
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 580,
+       "y": 440
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 750,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 420,
+       "y": 560,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 580,
+       "y": 560,
+       "t": "Heal"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 320,
+       "t": "Shared health",
+       "c": "orange"
+      }
+     ]
+    },
+    {
+     "title": "Subjects",
+     "notes": [
+      "Enthralled players become Subjects: Reverers of Ravus, Devotees of Darlissa.",
+      "Each Subject makes its boss stronger; at 7 Subjects that boss enrages.",
+      "Crowd control enthralled players. One player counts the Subjects and calls them.",
+      "Guides were still thin on 18 Dec: change this after your own pulls."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 330,
+       "y": 200,
+       "t": "Ravus",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 670,
+       "y": 200,
+       "t": "Darlissa",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "eye",
+       "x": 500,
+       "y": 420,
+       "t": "Count: 7 = enrage",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 250,
+       "y": 440,
+       "t": "CC",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 750,
+       "y": 440,
+       "t": "CC",
+       "c": "purple"
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "bddellynar",
+   "name": "Del'lynar Songwood",
+   "boss": "Del'lynar Songwood",
+   "scenes": [
+    {
+     "title": "Two groups and the Arcane Orb",
+     "notes": [
+      "Split into two groups before the pull, each with a tank.",
+      "Arcane Orb flies at a tank. Each player it passes takes a charge; the rest hit the raid.",
+      "3 soakers, so it lands with 1 charge. Group 1 the first orb, group 2 the next.",
+      "Arcane Vulnerability: a soaker takes far more orb damage for 30s: never soak twice.",
+      "Tanks stand a few steps behind the soakers, so they are hit last."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 110,
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 150,
+       "x2": 250,
+       "y2": 480,
+       "c": "purple",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "stack",
+       "x": 440,
+       "y": 240,
+       "t": "Soak",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "stack",
+       "x": 380,
+       "y": 320,
+       "t": "Soak",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "stack",
+       "x": 320,
+       "y": 400,
+       "t": "Soak",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 240,
+       "y": 500,
+       "t": "T1"
+      },
+      {
+       "k": "g",
+       "g": [
+        1
+       ],
+       "x": 220,
+       "y": 380,
+       "t": "Group 1"
+      },
+      {
+       "k": "g",
+       "g": [
+        2
+       ],
+       "x": 760,
+       "y": 380,
+       "t": "Group 2"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 760,
+       "y": 500,
+       "t": "T2"
+      }
+     ]
+    },
+    {
+     "title": "Teleports and images",
+     "notes": [
+      "After every second orb he teleports to a wall (Inexorable Advance).",
+      "Then run to the wall opposite him.",
+      "Arcane Cascade: four images that cannot be killed hurt players within 8 yards.",
+      "Move away from them together. Focus Del'lynar, never the images."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 570,
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 480,
+       "x2": 500,
+       "y2": 170,
+       "c": "yellow",
+       "s": 3
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 500,
+       "y": 110,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 300,
+       "y": 330,
+       "t": "Image",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 700,
+       "y": 330,
+       "t": "Image",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 380,
+       "y": 440,
+       "t": "Image",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 620,
+       "y": 440,
+       "t": "Image",
+       "c": "purple"
+      }
+     ]
+    },
+    {
+     "title": "Runic Tempest and Time Stop",
+     "notes": [
+      "Runic Tempest: a rune on one player hurts everyone within 5 yards for 12s.",
+      "The player with the rune leaves the group.",
+      "Below 10% Time Stop stuns the raid for 12s: healers top everyone up before it.",
+      "Do not stand in mana pools before Time Stop. Open Portal is a 5-second cast."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 150,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "bomb",
+       "x": 820,
+       "y": 420,
+       "t": "Rune"
+      },
+      {
+       "k": "z",
+       "x": 820,
+       "y": 420,
+       "r": 70,
+       "c": "red"
+      },
+      {
+       "k": "a",
+       "x": 620,
+       "y": 400,
+       "x2": 780,
+       "y2": 420,
+       "c": "orange"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 450,
+       "y": 400,
+       "t": "Raid"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "Below 10%: Time Stop",
+       "c": "red"
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "bdsonya",
+   "name": "Sonya Darkhallow",
+   "boss": "Sonya Darkhallow",
+   "scenes": [
+    {
+     "title": "Tank swaps and positions",
+     "notes": [
+      "Shadow Strike: heavy shadow hit that lowers armor. Swap tanks on every strike.",
+      "Forceful Kick knocks back the tank with the debuff: tanks stand on the outer ring.",
+      "Ranged spread out for Fan of Knives; melee follow her when she teleports.",
+      "Trap of Night roots a player and those next to them for 6s: keep off pillars and walls."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 600,
+       "y": 120,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "swap",
+       "x": 550,
+       "y": 160,
+       "c": "orange",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 420,
+       "y": 300
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 580,
+       "y": 300
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 250,
+       "y": 430
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 420,
+       "y": 500
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 580,
+       "y": 500
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 750,
+       "y": 430
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 320,
+       "y": 330,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 680,
+       "y": 330,
+       "t": "Heal"
+      }
+     ]
+    },
+    {
+     "title": "Dark phases (about 75, 50, 25%)",
+     "notes": [
+      "Enveloping Shadows covers the room in darkness: the raid stacks on the outer ring.",
+      "Shadow Barrage, 3 times: damage, knockback and a pool. No pool behind you.",
+      "When she teleports, move forward together, then stop.",
+      "Mark of the Raven: an owl statue beams a player for 15s: hide behind an obstacle."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 312,
+       "s": 3
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 500,
+       "y": 520,
+       "t": "Raid"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 600,
+       "t": "Outer ring",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "void",
+       "x": 300,
+       "y": 250,
+       "t": "Pool",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "void",
+       "x": 700,
+       "y": 250,
+       "t": "Pool",
+       "c": "purple"
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 470,
+       "x2": 500,
+       "y2": 390,
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "eye",
+       "x": 880,
+       "y": 120,
+       "t": "Owl",
+       "c": "red"
+      }
+     ]
+    },
+    {
+     "title": "Avatar of Vengeance (about 20%)",
+     "notes": [
+      "At about 20% the Avatar of Vengeance comes; Sonya takes far less damage while it lives.",
+      "The second tank takes the Avatar. Everyone: cooldowns and stuns now.",
+      "Keep shadow protection up; paladins use Concentration Aura."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 380,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 650,
+       "y": 250,
+       "t": "Avatar",
+       "c": "purple",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 320,
+       "y": 170,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 710,
+       "y": 170,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "skull",
+       "x": 650,
+       "y": 170
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 500,
+       "t": "Cooldowns now",
+       "c": "red"
+      }
+     ]
+    }
+   ],
+   "instName": "Barrow Deeps",
+   "author": "Dragonworks"
+  }
+ ]
+}

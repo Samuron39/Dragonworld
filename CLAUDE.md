@@ -25,6 +25,8 @@ The addon has three names to keep apart:
 
 The Tactics tab exports and imports a tactic as one line of text (`!DWT1!...`). `docs/tactic-strings.md` describes the format and how to make a tactic outside the game, for example from a guide the user links: write it as JSON and turn it into a text with `node tools/tactic_string.js encode <plan.json>`.
 
+The addon comes with ready-made tactics (the Tactics tab's "Ready-made tactics"), made from raid guides on the web: the plans are in `tools/presets/*.json`, and `node tools/make_presets.js` turns them into `Dragonworld/Modules/TacticsPresets.lua` and `docs/ready-made-tactics.md`. Change the JSON and run the tool, never the Lua file. Keep each plan's `key`: players' kept copies are remembered by it.
+
 ## Tests
 
 - `node tests\run.js Dragonworld` runs the addon against a fake WoW API (`tests\harness.lua`). It must pass with 0 failures.
