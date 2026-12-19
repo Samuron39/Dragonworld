@@ -1,12 +1,12 @@
 -- Dragonworld - data for the Professions tab
--- Made 2026-11-28 by tools\make_profession_data.js. DO NOT edit by hand: run the script again.
+-- Made 2026-12-19 by tools\make_profession_data.js. DO NOT edit by hand: run the script again.
 --
 -- The routes are our own: worked out by the script, for every skill point the recipe that costs the
 -- least by one of three measures (fewest crafts, fewest materials, cheapest), for the whole way from 1 to
 -- 300 at once. The method is described at the top of the script. What it is worked out from:
 --   1. The game itself: what the addon collects in the game (Professions.lua, "Recipe facts"), kept in
 --      tools\profession_facts.json: 1 readings, game version 1.60.1.71139.
---   2. The game client's own tables, version 1.60.1.71139, as wago.tools publishes them (https://wago.tools/db2/):
+--   2. The game client's own tables, version 1.60.1.71542, as wago.tools publishes them (https://wago.tools/db2/):
 --      the skill where a recipe turns yellow, which the game does not tell an addon, and the recipes of
 --      professions no character of ours has opened. Where the game has shown a recipe, the tables are used
 --      only when they agree with it.
@@ -43,10 +43,10 @@
 local ADDON_NAME, DW = ...
 
 DW.ProfessionData = {
-    generated = "2026-11-28",
+    generated = "2026-12-19",
     professions = {
         [129] = {
-            name = "First Aid", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", secondary = true, updated = "2026-11-28",
+            name = "First Aid", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", secondary = true, updated = "2026-12-19",
             gates = { { 75, 0, 0, "trainer" }, { 150, 0, 0, "" }, { 225, 225, 35, "quest" } },
             steps = {
                 { 1, 56, 1244431 }, -- Minor Healing Potion
@@ -91,7 +91,7 @@ DW.ProfessionData = {
             makes = {  },
         },
         [164] = {
-            name = "Blacksmithing", icon = "Interface\\Icons\\Trade_BlackSmithing", secondary = false, updated = "2026-11-28",
+            name = "Blacksmithing", icon = "Interface\\Icons\\Trade_BlackSmithing", secondary = false, updated = "2026-12-19",
             gates = { { 75, 50, 10, "trainer" }, { 150, 125, 20, "trainer" }, { 225, 200, 0, "trainer" } },
             steps = {
                 { 1, 19, 2660 }, -- Rough Sharpening Stone
@@ -172,7 +172,7 @@ DW.ProfessionData = {
             makes = { [3470] = 3320, [3478] = 3326, [3486] = 3337, [7966] = 9920, [12644] = 16639 },
         },
         [165] = {
-            name = "Leatherworking", icon = "Interface\\Icons\\Trade_LeatherWorking", secondary = false, updated = "2026-11-28",
+            name = "Leatherworking", icon = "Interface\\Icons\\Trade_LeatherWorking", secondary = false, updated = "2026-12-19",
             gates = { { 75, 50, 10, "trainer" }, { 150, 125, 20, "trainer" }, { 225, 200, 0, "trainer" } },
             steps = {
                 { 1, 30, 2881, note = "PROF_NOTE_KEEP" }, -- Light Leather
@@ -193,8 +193,8 @@ DW.ProfessionData = {
                 { 211, 225, 439116 }, -- Turtle Scale Breastplate
                 { 225, 231, 19047, note = "PROF_NOTE_KEEP" }, -- Cured Rugged Hide
                 { 231, 241, 439116 }, -- Turtle Scale Breastplate
-                { 241, 250, 1255053, note = "PROF_NOTE_BUY_RECIPE" }, -- Skulker's Leather Bracers
-                { 250, 262, 1255046, note = "PROF_NOTE_BUY_RECIPE" }, -- Skulker's Leather Boots
+                { 241, 250, 1255051, note = "PROF_NOTE_BUY_RECIPE" }, -- Skycaller's Leather Bracers
+                { 250, 262, 1254996, note = "PROF_NOTE_BUY_RECIPE" }, -- Skycaller's Mail Sabatons
                 { 262, 280, 19066, note = "PROF_NOTE_BUY_RECIPE" }, -- Frostsaber Boots
                 { 280, 300, 19088, note = "PROF_NOTE_BUY_RECIPE" }, -- Heavy Scorpid Helm
             },
@@ -217,8 +217,8 @@ DW.ProfessionData = {
                     { 211, 225, 439116 }, -- Turtle Scale Breastplate
                     { 225, 231, 19047, note = "PROF_NOTE_KEEP" }, -- Cured Rugged Hide
                     { 231, 241, 439116 }, -- Turtle Scale Breastplate
-                    { 241, 250, 1255053, note = "PROF_NOTE_BUY_RECIPE" }, -- Skulker's Leather Bracers
-                    { 250, 262, 1255046, note = "PROF_NOTE_BUY_RECIPE" }, -- Skulker's Leather Boots
+                    { 241, 250, 1255051, note = "PROF_NOTE_BUY_RECIPE" }, -- Skycaller's Leather Bracers
+                    { 250, 262, 1254996, note = "PROF_NOTE_BUY_RECIPE" }, -- Skycaller's Mail Sabatons
                     { 262, 281, 19066, note = "PROF_NOTE_BUY_RECIPE" }, -- Frostsaber Boots
                     { 281, 300, 19088, note = "PROF_NOTE_BUY_RECIPE" }, -- Heavy Scorpid Helm
                 },
@@ -238,16 +238,16 @@ DW.ProfessionData = {
                     { 211, 225, 439116 }, -- Turtle Scale Breastplate
                     { 225, 231, 19047, note = "PROF_NOTE_KEEP" }, -- Cured Rugged Hide
                     { 231, 241, 439116 }, -- Turtle Scale Breastplate
-                    { 241, 251, 1255053, note = "PROF_NOTE_BUY_RECIPE" }, -- Skulker's Leather Bracers
-                    { 251, 260, 1255046, note = "PROF_NOTE_BUY_RECIPE" }, -- Skulker's Leather Boots
-                    { 260, 280, 19066, note = "PROF_NOTE_BUY_RECIPE" }, -- Frostsaber Boots
+                    { 241, 250, 1255051, note = "PROF_NOTE_BUY_RECIPE" }, -- Skycaller's Leather Bracers
+                    { 250, 261, 1254996, note = "PROF_NOTE_BUY_RECIPE" }, -- Skycaller's Mail Sabatons
+                    { 261, 280, 19066, note = "PROF_NOTE_BUY_RECIPE" }, -- Frostsaber Boots
                     { 280, 300, 19088, note = "PROF_NOTE_BUY_RECIPE" }, -- Heavy Scorpid Helm
                 },
             },
             makes = { [2318] = 2881, [2319] = 20648, [4231] = 3816, [4233] = 3817, [4234] = 20649, [4236] = 3818, [4246] = 3763, [4304] = 20650, [8170] = 22331, [8172] = 10482, [15407] = 19047 },
         },
         [171] = {
-            name = "Alchemy", icon = "Interface\\Icons\\Trade_Alchemy", secondary = false, updated = "2026-11-28",
+            name = "Alchemy", icon = "Interface\\Icons\\Trade_Alchemy", secondary = false, updated = "2026-12-19",
             gates = { { 75, 50, 10, "trainer" }, { 150, 125, 20, "trainer" }, { 225, 200, 0, "trainer" } },
             steps = {
                 { 1, 11, 1245246 }, -- Minor Arcane Elixir
@@ -262,8 +262,8 @@ DW.ProfessionData = {
                 { 230, 235, 15833 }, -- Dreamless Sleep Potion
                 { 235, 240, 11461 }, -- Arcane Elixir
                 { 240, 260, 11467 }, -- Elixir of Greater Agility
-                { 260, 275, 17553, note = "PROF_NOTE_BUY_RECIPE" }, -- Superior Mana Potion
-                { 275, 300, 24366, note = "PROF_NOTE_BUY_RECIPE" }, -- Greater Dreamless Sleep Potion
+                { 260, 278, 17553, note = "PROF_NOTE_BUY_RECIPE" }, -- Superior Mana Potion
+                { 278, 300, 24366, note = "PROF_NOTE_BUY_RECIPE" }, -- Greater Dreamless Sleep Potion
             },
             routes = {
                 lean = {
@@ -294,7 +294,7 @@ DW.ProfessionData = {
             makes = { [6370] = 7836, [13423] = 17551 },
         },
         [185] = {
-            name = "Cooking", icon = "Interface\\Icons\\INV_Misc_Food_15", secondary = true, updated = "2026-11-28",
+            name = "Cooking", icon = "Interface\\Icons\\INV_Misc_Food_15", secondary = true, updated = "2026-12-19",
             gates = { { 75, 0, 0, "book" }, { 150, 0, 0, "" }, { 225, 225, 35, "quest" } },
             steps = {
                 { 1, 50, 2538 }, -- Charred Wolf Meat
@@ -329,7 +329,7 @@ DW.ProfessionData = {
             makes = {  },
         },
         [197] = {
-            name = "Tailoring", icon = "Interface\\Icons\\Trade_Tailoring", secondary = false, updated = "2026-11-28",
+            name = "Tailoring", icon = "Interface\\Icons\\Trade_Tailoring", secondary = false, updated = "2026-12-19",
             gates = { { 75, 0, 0, "" }, { 150, 0, 0, "" }, { 225, 0, 0, "" } },
             steps = {
                 { 1, 37, 2963, note = "PROF_NOTE_KEEP" }, -- Bolt of Linen Cloth
@@ -405,7 +405,7 @@ DW.ProfessionData = {
             makes = { [2996] = 2963, [2997] = 2964, [4305] = 3839, [4339] = 3865, [14048] = 18401 },
         },
         [202] = {
-            name = "Engineering", icon = "Interface\\Icons\\Trade_Engineering", secondary = false, updated = "2026-11-28",
+            name = "Engineering", icon = "Interface\\Icons\\Trade_Engineering", secondary = false, updated = "2026-12-19",
             gates = { { 75, 0, 0, "" }, { 150, 0, 0, "" }, { 225, 0, 0, "" } },
             steps = {
                 { 1, 30, 3918 }, -- Rough Blasting Powder
@@ -485,7 +485,7 @@ DW.ProfessionData = {
             makes = { [4359] = 3922, [4364] = 3929, [4377] = 3945, [10505] = 12585, [10558] = 12584, [10560] = 12591, [10561] = 12599 },
         },
         [333] = {
-            name = "Enchanting", icon = "Interface\\Icons\\Trade_Engraving", secondary = false, updated = "2026-11-28",
+            name = "Enchanting", icon = "Interface\\Icons\\Trade_Engraving", secondary = false, updated = "2026-12-19",
             gates = { { 75, 0, 0, "" }, { 150, 0, 0, "" }, { 225, 0, 0, "" } },
             steps = {
                 { 1, 2, 7421, note = "PROF_NOTE_TOOL" }, -- Runed Copper Rod
@@ -683,7 +683,7 @@ DW.ProfessionData = {
         [16639] = { "Dense Grinding Stone", 225, { 225, 230, 232, 235 }, { { 12365, 4 } }, creates = 12644, trainer = true },
         [16640] = { "Dense Weightstone", 225, { 225, 230, 232, 235 }, { { 12365, 1 } }, creates = 12643, trainer = true },
         [17551] = { "Stonescale Oil", 250, { 250, 250, 255, 260 }, { { 13422, 1 }, { 3372, 1 } }, creates = 13423, makes = 2, trainer = true },
-        [17553] = { "Superior Mana Potion", 260, { 260, 275, 295, 315 }, { { 8838, 2 }, { 8839, 2 }, { 8925, 1 } }, creates = 13443, vendor = true, recipeItem = 13477 },
+        [17553] = { "Superior Mana Potion", 260, { 260, 275, 295, 315 }, { { 8838, 1 }, { 8839, 1 }, { 8925, 1 } }, creates = 13443, vendor = true, recipeItem = 13477 },
         [17554] = { "Elixir of Greater Defense", 195, { 195, 280, 300, 320 }, { { 13423, 2 }, { 8838, 1 }, { 8925, 1 } }, creates = 13445, trainer = true },
         [18238] = { "Spotted Yellowtail", 225, { 225, 265, 285, 305 }, { { 4603, 1 } }, creates = 6887, vendor = true, recipeItem = 13939, focus = "Cooking Fire" },
         [18242] = { "Hot Smoked Bass", 240, { 240, 280, 300, 320 }, { { 13756, 1 }, { 2692, 2 } }, creates = 13929, vendor = true, recipeItem = 13943, focus = "Iron Oven" },
@@ -735,8 +735,8 @@ DW.ProfessionData = {
         [1252331] = { "Sentinel's Wristguards", 225, { 225, 250, 262, 275 }, { { 12359, 16 }, { 7966, 2 }, { 249432, 6 }, { 249410, 4 }, { 8831, 6 }, { 11139, 1 } }, creates = 250582, vendor = true, focus = "Anvil", tools = { "blacksmith_hammer" } },
         [1252363] = { "Thorium Cestus", 250, { 250, 270, 280, 290 }, { { 12359, 20 }, { 251291, 8 }, { 7082, 4 }, { 249726, 10 }, { 12644, 1 } }, creates = 250614, vendor = true, recipeItem = 251466, focus = "Anvil", tools = { "blacksmith_hammer" } },
         [1252365] = { "Bold Dirk", 270, { 270, 290, 300, 310 }, { { 12359, 30 }, { 7082, 4 }, { 249726, 10 }, { 8170, 4 } }, creates = 250616, vendor = true, recipeItem = 251468, focus = "Anvil", tools = { "blacksmith_hammer" } },
-        [1255046] = { "Skulker's Leather Boots", 235, { 235, 255, 265, 275 }, { { 4304, 16 }, { 8172, 2 }, { 249428, 8 }, { 8343, 2 }, { 3182, 6 }, { 249427, 4 } }, creates = 252469, vendor = true, recipeItem = 252861 },
-        [1255053] = { "Skulker's Leather Bracers", 225, { 225, 245, 255, 265 }, { { 4304, 12 }, { 4236, 4 }, { 249428, 6 }, { 8343, 2 }, { 3182, 4 }, { 249427, 3 } }, creates = 252540, vendor = true, recipeItem = 252854 },
+        [1254996] = { "Skycaller's Mail Sabatons", 235, { 235, 255, 265, 275 }, { { 4304, 16 }, { 8172, 2 }, { 249428, 8 }, { 8343, 2 }, { 7070, 2 }, { 249427, 4 } }, creates = 252577, vendor = true, recipeItem = 252911 },
+        [1255051] = { "Skycaller's Leather Bracers", 225, { 225, 245, 255, 265 }, { { 4304, 12 }, { 4236, 4 }, { 249428, 6 }, { 8343, 2 }, { 7070, 2 }, { 249427, 3 } }, creates = 252542, vendor = true, recipeItem = 252856 },
         [1257487] = { "Runecloth Cuffs", 250, { 250, 265, 280, 295 }, { { 14048, 5 }, { 14227, 1 }, { 14341, 1 } }, creates = 254123, vendor = true, recipeItem = 254124 },
         [1257492] = { "Mooncloth Reagent Bag", 255, { 255, 270, 285, 300 }, { { 14048, 4 }, { 14342, 1 }, { 14341, 1 }, { 249431, 10 }, { 249430, 1 }, { 249409, 1 } }, creates = 254133, vendor = true, recipeItem = 254134 },
     },
@@ -1084,10 +1084,10 @@ DW.ProfessionData = {
         [251424] = { "Plans: Sentinel's Waistguard", 3, "other", 0 },
         [251466] = { "Plans: Thorium Cestus", 3, "other", 0 },
         [251468] = { "Plans: Bold Dirk", 3, "other", 0 },
-        [252469] = { "Skulker's Leather Boots", 3, "other", 0 },
-        [252540] = { "Skulker's Leather Bracers", 3, "other", 0 },
-        [252854] = { "Pattern: Skulker's Leather Bracers", 3, "other", 0 },
-        [252861] = { "Pattern: Skulker's Leather Boots", 3, "other", 0 },
+        [252542] = { "Skycaller's Leather Bracers", 3, "other", 0 },
+        [252577] = { "Skycaller's Mail Sabatons", 3, "other", 0 },
+        [252856] = { "Pattern: Skycaller's Leather Bracers", 3, "other", 0 },
+        [252911] = { "Pattern: Skycaller's Mail Sabatons", 3, "other", 0 },
         [254123] = { "Runecloth Cuffs", 2, "other", 0 },
         [254124] = { "Pattern: Runecloth Cuffs", 2, "other", 0 },
         [254133] = { "Mooncloth Reagent Bag", 1, "other", 0 },
