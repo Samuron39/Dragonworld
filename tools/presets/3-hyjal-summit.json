@@ -1,0 +1,2589 @@
+{
+ "plans": [
+  {
+   "key": "hsbandalar",
+   "name": "Bandalar",
+   "boss": "Bandalar",
+   "scenes": [
+    {
+     "title": "Positions and treants",
+     "notes": [
+      "Main tank points Wild Slash (15-yard frontal cone) away from the raid.",
+      "Thorns Aura hurts melee who hit him: melee watch their health.",
+      "Force of Nature wakes treant waves: the off-tank pulls them onto the boss for AoE.",
+      "Kill each wave before the next comes, or they stack up and wipe the raid.",
+      "Entangling Roots: dispel, first the rooted players with Heaven's Wrath."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 200,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 80,
+       "r": 70,
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 25,
+       "t": "Wild Slash",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 650,
+       "y": 230,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 820,
+       "y": 150,
+       "t": "Treants"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 850,
+       "y": 300,
+       "t": "Treants"
+      },
+      {
+       "k": "a",
+       "x": 800,
+       "y": 180,
+       "x2": 560,
+       "y2": 210,
+       "c": "orange"
+      },
+      {
+       "k": "g",
+       "g": [
+        1
+       ],
+       "x": 420,
+       "y": 300,
+       "t": "Melee"
+      },
+      {
+       "k": "g",
+       "g": [
+        2,
+        3
+       ],
+       "x": 350,
+       "y": 450,
+       "t": "Ranged"
+      },
+      {
+       "k": "g",
+       "g": [
+        4
+       ],
+       "x": 650,
+       "y": 450,
+       "t": "Ranged"
+      },
+      {
+       "k": "m",
+       "i": "dispel",
+       "x": 500,
+       "y": 540,
+       "t": "Roots",
+       "c": "green"
+      }
+     ]
+    },
+    {
+     "title": "Heaven's Wrath",
+     "notes": [
+      "Heaven's Wrath marks 3 players: they run to the edge, 10 yards from anyone.",
+      "It explodes about 5 seconds later. A bomb in the group is a wipe.",
+      "Come back after the blast. His health is 20% lower since 10 Dec."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 200,
+       "s": 3
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 500,
+       "y": 380,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "bomb",
+       "x": 100,
+       "y": 400,
+       "t": "Wrath"
+      },
+      {
+       "k": "m",
+       "i": "bomb",
+       "x": 900,
+       "y": 400,
+       "t": "Wrath"
+      },
+      {
+       "k": "m",
+       "i": "bomb",
+       "x": 500,
+       "y": 590,
+       "t": "Wrath"
+      },
+      {
+       "k": "a",
+       "x": 420,
+       "y": 420,
+       "x2": 140,
+       "y2": 400,
+       "c": "red"
+      },
+      {
+       "k": "a",
+       "x": 580,
+       "y": 420,
+       "x2": 860,
+       "y2": 400,
+       "c": "red"
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 440,
+       "x2": 500,
+       "y2": 560,
+       "c": "red"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsancient",
+   "name": "Ancient of Decay",
+   "boss": "Ancient of Decay",
+   "scenes": [
+    {
+     "title": "Wall and dispel spot",
+     "notes": [
+      "Clear the adds on the left first. Tank him against a wall, facing in.",
+      "The raid stands tight behind him. Bring Nature resistance.",
+      "Rotting Breath: swap tanks at 2 stacks.",
+      "Mycosis: the player walks to the dispel spot; each cure leaves a fungus patch there.",
+      "Priests, paladins and shamans cure it (druids cannot)."
+     ],
+     "bg": "round",
+     "items": [
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 470,
+       "y": 60,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 550,
+       "y": 60,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 140,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "swap",
+       "x": 510,
+       "y": 100,
+       "t": "2 stacks",
+       "c": "orange",
+       "s": 1
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 450,
+       "y": 280,
+       "t": "Melee"
+      },
+      {
+       "k": "g",
+       "g": [
+        3,
+        4
+       ],
+       "x": 500,
+       "y": 400,
+       "t": "Ranged"
+      },
+      {
+       "k": "m",
+       "i": "dispel",
+       "x": 700,
+       "y": 500,
+       "t": "Dispel spot",
+       "c": "green"
+      },
+      {
+       "k": "a",
+       "x": 560,
+       "y": 420,
+       "x2": 680,
+       "y2": 490,
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 240,
+       "y": 250,
+       "t": "Adds first",
+       "c": "red"
+      }
+     ]
+    },
+    {
+     "title": "Putrefaction: turn together",
+     "notes": [
+      "Putrefaction: the whole raid and the boss move together onto clean ground, same way.",
+      "Do not waste floor: small steps along the wall.",
+      "Step away from fungi that start casting Spore Explosion."
+     ],
+     "bg": "round",
+     "items": [
+      {
+       "k": "m",
+       "i": "poison",
+       "x": 500,
+       "y": 250,
+       "t": "Old ground",
+       "c": "green"
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 250,
+       "r": 130,
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 730,
+       "y": 180,
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 560,
+       "y": 140,
+       "x2": 700,
+       "y2": 160,
+       "c": "yellow",
+       "s": 3
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 680,
+       "y": 360,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "poison",
+       "x": 760,
+       "y": 470,
+       "t": "Fungi",
+       "c": "green"
+      },
+      {
+       "k": "t",
+       "x": 330,
+       "y": 590,
+       "t": "Same way each time",
+       "c": "orange"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsbattalion",
+   "name": "Time-Lost Battalion",
+   "boss": "Time-Lost Battalion",
+   "scenes": [
+    {
+     "title": "Vaelorian (demon hunter)",
+     "notes": [
+      "Three commanders in turn: Vaelorian, Basaltus, Astraea. All come back at low health.",
+      "The next one joins at 50% of the current one; the current one leaves at 35%.",
+      "Vaelorian: spread for Chaotic Attack, walk him out of Fel Fire. Dispel Fel Kindling.",
+      "MT holds the active commander; OT picks up soldiers and the next commander."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 450,
+       "y": 220,
+       "t": "Vaelorian",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 450,
+       "y": 130,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 750,
+       "y": 200,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 820,
+       "y": 130,
+       "t": "Soldiers"
+      },
+      {
+       "k": "m",
+       "i": "fire",
+       "x": 330,
+       "y": 300,
+       "t": "Fel Fire",
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 250,
+       "y": 450
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 420,
+       "y": 480
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 600,
+       "y": 480
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 770,
+       "y": 450
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "50%: next. 35%: leaves",
+       "c": "orange"
+      }
+     ]
+    },
+    {
+     "title": "Basaltus (giant)",
+     "notes": [
+      "Boulder Toss can kill in one hit: never stand in front of Basaltus.",
+      "Face him into a wall. Heal everyone up after Avalanche Wave."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 60,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 150,
+       "t": "Basaltus",
+       "s": 3
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 60,
+       "r": 80,
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 20,
+       "t": "Boulder Toss",
+       "c": "red"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 380,
+       "y": 320,
+       "t": "Melee"
+      },
+      {
+       "k": "g",
+       "g": [
+        3,
+        4
+       ],
+       "x": 600,
+       "y": 420,
+       "t": "Ranged"
+      }
+     ]
+    },
+    {
+     "title": "Astraea (dragon) and the return",
+     "notes": [
+      "Astraea: break Prismatic Aegis quickly.",
+      "Arcane Bloom: take it to an empty edge before it is dispelled.",
+      "At the end all three return: taunt them all at once and burn.",
+      "Taunt Vaelorian when he returns: he keeps his old threat."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 200,
+       "t": "Astraea",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 250,
+       "y": 250,
+       "t": "Vaelorian",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 750,
+       "y": 250,
+       "t": "Basaltus",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 250,
+       "y": 170,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "bomb",
+       "x": 900,
+       "y": 560,
+       "t": "Bloom",
+       "c": "purple"
+      },
+      {
+       "k": "a",
+       "x": 600,
+       "y": 450,
+       "x2": 860,
+       "y2": 540,
+       "c": "purple"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 500,
+       "y": 430,
+       "t": "Raid"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hssylvestris",
+   "name": "Sylvestris Dusksong",
+   "boss": "Sylvestris Dusksong",
+   "scenes": [
+    {
+     "title": "100-75%: she fights alone",
+     "notes": [
+      "She shares one health pool with her gryphon Stormwraith: damage either one.",
+      "Ricochet: spread 10 yards. Walk out of Rain of Arrows.",
+      "Charged Shot: a big defensive for the one it hits.",
+      "Ruination: remove it within 10 seconds or it kills. Remove her curse too."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 200,
+       "t": "Sylvestris",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 250,
+       "y": 350
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 420,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 580,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 750,
+       "y": 350
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 330,
+       "y": 520
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 670,
+       "y": 520
+      },
+      {
+       "k": "m",
+       "i": "dispel",
+       "x": 500,
+       "y": 560,
+       "t": "Ruination: 10s",
+       "c": "purple"
+      }
+     ]
+    },
+    {
+     "title": "75%: the gryphon lands",
+     "notes": [
+      "Stormwraith lands: the off-tank holds it away from the ranged.",
+      "Elune's Grace: the one who has it takes 99% less damage: switch to the other."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 380,
+       "y": 200,
+       "t": "Sylvestris",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 780,
+       "y": 180,
+       "t": "Stormwraith",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 380,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 850,
+       "y": 110,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "swap",
+       "x": 580,
+       "y": 200,
+       "t": "Elune's Grace",
+       "c": "yellow"
+      },
+      {
+       "k": "g",
+       "g": [
+        3,
+        4
+       ],
+       "x": 300,
+       "y": 450,
+       "t": "Ranged"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 450,
+       "y": 300,
+       "t": "Melee"
+      }
+     ]
+    },
+    {
+     "title": "50%: she rides the gryphon",
+     "notes": [
+      "Use all cooldowns now.",
+      "Melee in a half circle around her, ranged wide apart."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 200,
+       "t": "Sylvestris",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "l",
+       "p": [
+        380,
+        280,
+        440,
+        320,
+        500,
+        330,
+        560,
+        320,
+        620,
+        280
+       ],
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 400,
+       "y": 300
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 500,
+       "y": 330
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 600,
+       "y": 300
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 200,
+       "y": 450
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 400,
+       "y": 520
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 600,
+       "y": 520
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 800,
+       "y": 450
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "Cooldowns",
+       "c": "red"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsgloom",
+   "name": "Old Gloomlurker",
+   "boss": "Old Gloomlurker",
+   "scenes": [
+    {
+     "title": "In the fog",
+     "notes": [
+      "Fog: you see only about 20 yards. Put world markers down before the pull.",
+      "Back him against the fallen tree. Gruesome Wail hits within 30 yards: pre-heal.",
+      "Mournful Blow knocks the MT back and wipes threat: the OT stands close and taunts.",
+      "Foglurker: one tank holds it aside. Nobody attacks it."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "Fallen tree",
+       "c": "orange"
+      },
+      {
+       "k": "l",
+       "p": [
+        300,
+        70,
+        700,
+        70
+       ],
+       "c": "orange",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 150,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 470,
+       "y": 230,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 560,
+       "y": 230,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 850,
+       "y": 200,
+       "t": "Foglurker",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 850,
+       "y": 280,
+       "t": "T3"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 480,
+       "y": 400,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "star",
+       "x": 150,
+       "y": 300
+      },
+      {
+       "k": "m",
+       "i": "circle",
+       "x": 500,
+       "y": 580
+      },
+      {
+       "k": "m",
+       "i": "diamond",
+       "x": 850,
+       "y": 500
+      },
+      {
+       "k": "m",
+       "i": "triangle",
+       "x": 150,
+       "y": 520
+      }
+     ]
+    },
+    {
+     "title": "Mist-Forgotten Horrors",
+     "notes": [
+      "Horrors come about 30s in, then every 40s. Their fog heals the boss when near him.",
+      "DPS spread out to find it, call the nearest marker, kill it, and come back.",
+      "Send 1-2 healers with the Horror hunters.",
+      "If one spawns by him, drag him 30 yards away. A Horror that lives too long wipes."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 150,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 150,
+       "y": 520,
+       "t": "Horror",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "triangle",
+       "x": 150,
+       "y": 440
+      },
+      {
+       "k": "m",
+       "i": "dps",
+       "x": 260,
+       "y": 480
+      },
+      {
+       "k": "m",
+       "i": "dps",
+       "x": 230,
+       "y": 560
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 320,
+       "y": 540,
+       "t": "Heal"
+      },
+      {
+       "k": "a",
+       "x": 400,
+       "y": 400,
+       "x2": 250,
+       "y2": 500,
+       "c": "yellow"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 590,
+       "t": "Call the marker",
+       "c": "orange"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsgharalis",
+   "name": "Gharalis the Abyssal",
+   "boss": "Gharalis the Abyssal",
+   "scenes": [
+    {
+     "title": "Summon: the three pearls",
+     "notes": [
+      "Three pearls lie in the water, guarded by fish: pull the fish with a hunter pet or a mage.",
+      "Three players take one pearl each at the same time and put them on the stands.",
+      "It takes about a minute."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "z",
+       "x": 500,
+       "y": 450,
+       "r": 170,
+       "c": "blue"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 600,
+       "t": "Water",
+       "c": "blue"
+      },
+      {
+       "k": "m",
+       "i": "star",
+       "x": 400,
+       "y": 450,
+       "t": "Pearl"
+      },
+      {
+       "k": "m",
+       "i": "circle",
+       "x": 500,
+       "y": 520,
+       "t": "Pearl"
+      },
+      {
+       "k": "m",
+       "i": "diamond",
+       "x": 600,
+       "y": 450,
+       "t": "Pearl"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 700,
+       "y": 520,
+       "t": "Fish"
+      },
+      {
+       "k": "m",
+       "i": "flag",
+       "x": 250,
+       "y": 150,
+       "t": "Stand"
+      },
+      {
+       "k": "m",
+       "i": "flag",
+       "x": 500,
+       "y": 100,
+       "t": "Stand"
+      },
+      {
+       "k": "m",
+       "i": "flag",
+       "x": 750,
+       "y": 150,
+       "t": "Stand"
+      },
+      {
+       "k": "a",
+       "x": 400,
+       "y": 420,
+       "x2": 260,
+       "y2": 180,
+       "c": "yellow"
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 490,
+       "x2": 500,
+       "y2": 130,
+       "c": "yellow"
+      },
+      {
+       "k": "a",
+       "x": 600,
+       "y": 420,
+       "x2": 740,
+       "y2": 180,
+       "c": "yellow"
+      }
+     ]
+    },
+    {
+     "title": "The crocolisk",
+     "notes": [
+      "Rotting Spit: the tank walks him in a slow circle; the raid stays out of the acid.",
+      "Vicious Bite: heavy bleed, swap tanks.",
+      "Boiling Scream: everyone topped up before it.",
+      "Reeking Miasma cannot be dispelled: jump in the water to wash it off, out before it boils."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 170,
+       "t": "MT"
+      },
+      {
+       "k": "l",
+       "p": [
+        500,
+        170,
+        650,
+        200,
+        700,
+        320,
+        620,
+        420,
+        480,
+        430,
+        370,
+        350,
+        360,
+        230,
+        430,
+        180
+       ],
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "poison",
+       "x": 330,
+       "y": 180,
+       "t": "Acid",
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "poison",
+       "x": 660,
+       "y": 420,
+       "t": "Acid",
+       "c": "green"
+      },
+      {
+       "k": "z",
+       "x": 150,
+       "y": 520,
+       "r": 90,
+       "c": "blue"
+      },
+      {
+       "k": "t",
+       "x": 150,
+       "y": 400,
+       "t": "Water: Miasma",
+       "c": "blue"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 800,
+       "y": 500,
+       "t": "Raid"
+      }
+     ]
+    },
+    {
+     "title": "Kathris's ghost",
+     "notes": [
+      "At 0% Kathris's ghost jumps out: the OT takes her and the raid burns her to 40%.",
+      "Then Gharalis again (cooldowns), and Kathris to 40% once more.",
+      "If you wipe, he returns at full health but takes 20% more damage."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 380,
+       "y": 250,
+       "t": "Gharalis",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 640,
+       "y": 250,
+       "t": "Kathris",
+       "c": "purple",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 700,
+       "y": 170,
+       "t": "OT"
+      },
+      {
+       "k": "t",
+       "x": 640,
+       "y": 360,
+       "t": "To 40%",
+       "c": "orange"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 520,
+       "y": 480,
+       "t": "Raid"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hskathris",
+   "name": "Kathris the Haunted",
+   "boss": "Kathris the Haunted",
+   "scenes": [
+    {
+     "title": "Her own fight (from about 40%)",
+     "notes": [
+      "Interrupt every Shriek. Remove curses fast.",
+      "Shrouding Bolt: swap tanks; a second bolt on the same tank does double damage.",
+      "Haunt: 5 seconds of raid damage: heal through it.",
+      "She fears those near her: melee leave the middle when she jumps there."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 160,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 600,
+       "y": 170,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "swap",
+       "x": 550,
+       "y": 210,
+       "c": "orange",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 400,
+       "y": 300,
+       "t": "Shriek",
+       "c": "yellow"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 450,
+       "y": 420,
+       "t": "Melee"
+      },
+      {
+       "k": "g",
+       "g": [
+        3,
+        4
+       ],
+       "x": 650,
+       "y": 450,
+       "t": "Ranged"
+      }
+     ]
+    },
+    {
+     "title": "Ghost waves at 30, 20 and 10%",
+     "notes": [
+      "At 30% (5 ghosts), 20% (8) and 10% (about 10, cooldowns) she jumps to the middle.",
+      "Marked players stack in one corner; each leaves a puddle that spawns a slow ghost.",
+      "Stun, slow and AoE the ghosts before they reach her. Holy Wrath is strong here.",
+      "Turn to clean floor after each wave. Try to kill her before the third wave."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 312,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "stack",
+       "x": 140,
+       "y": 520,
+       "t": "Marked"
+      },
+      {
+       "k": "m",
+       "i": "void",
+       "x": 140,
+       "y": 520,
+       "c": "purple",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 230,
+       "y": 470,
+       "t": "Ghost",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 300,
+       "y": 430,
+       "t": "Ghost",
+       "c": "purple"
+      },
+      {
+       "k": "a",
+       "x": 230,
+       "y": 470,
+       "x2": 440,
+       "y2": 350,
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "bolt",
+       "x": 330,
+       "y": 530,
+       "t": "Stun/AoE",
+       "c": "yellow"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "30% 20% 10%",
+       "c": "red"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsanara",
+   "name": "Anara Chillwind",
+   "boss": "Anara Chillwind",
+   "scenes": [
+    {
+     "title": "Phase 1 (Lunar)",
+     "notes": [
+      "Tank her outside the inner ring, right of the bridge; raid in a loose stack behind her.",
+      "Starfall lands where you stood when the cast ends: raid and boss step together.",
+      "Lunar Mark (6 players): walk behind the raid to the edge, then get dispelled there.",
+      "Dispelling leaves a Collapsing Star: never dispel a mark inside the raid.",
+      "Lunar Fire on a tank: the other tank taunts, walk 20 yards clear before the dispel."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "z",
+       "x": 500,
+       "y": 312,
+       "r": 110,
+       "c": "purple"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 312,
+       "t": "Inner ring",
+       "c": "purple"
+      },
+      {
+       "k": "l",
+       "p": [
+        620,
+        250,
+        900,
+        250
+       ],
+       "c": "orange",
+       "s": 3
+      },
+      {
+       "k": "t",
+       "x": 800,
+       "y": 215,
+       "t": "Bridge",
+       "c": "orange"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 640,
+       "y": 400,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 600,
+       "y": 460,
+       "t": "MT"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 760,
+       "y": 480,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "dispel",
+       "x": 880,
+       "y": 580,
+       "t": "Marks here",
+       "c": "blue"
+      },
+      {
+       "k": "a",
+       "x": 800,
+       "y": 520,
+       "x2": 860,
+       "y2": 570,
+       "c": "blue"
+      },
+      {
+       "k": "a",
+       "x": 720,
+       "y": 520,
+       "x2": 800,
+       "y2": 560,
+       "c": "yellow",
+       "s": 1
+      }
+     ]
+    },
+    {
+     "title": "About 50%: Lunar Cascade",
+     "notes": [
+      "Three arcane waves with knockback.",
+      "Heal through them, or break line of sight under the bridge."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "l",
+       "p": [
+        620,
+        250,
+        900,
+        250
+       ],
+       "c": "orange",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "safe",
+       "x": 760,
+       "y": 280,
+       "t": "Under bridge",
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 640,
+       "y": 400,
+       "s": 3
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 760,
+       "y": 330,
+       "t": "Raid"
+      },
+      {
+       "k": "a",
+       "x": 640,
+       "y": 400,
+       "x2": 640,
+       "y2": 600,
+       "c": "purple"
+      },
+      {
+       "k": "a",
+       "x": 640,
+       "y": 400,
+       "x2": 380,
+       "y2": 560,
+       "c": "purple"
+      },
+      {
+       "k": "a",
+       "x": 640,
+       "y": 400,
+       "x2": 900,
+       "y2": 560,
+       "c": "purple"
+      }
+     ]
+    },
+    {
+     "title": "Phase 2 (Umbral)",
+     "notes": [
+      "Umbral Mark: same as Lunar Mark: to the edge, then dispel. It leaves a void.",
+      "The void pulls within 20 yards and kills on touch.",
+      "Dispel it near old Collapsing Stars to clear them away.",
+      "Umbral Fire on the tank: swap as for Lunar Fire. Burn her fast in this phase.",
+      "Singularity (about 2:30 in): she pulls to the middle for 15s: be far from her first."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "z",
+       "x": 500,
+       "y": 312,
+       "r": 110,
+       "c": "black"
+      },
+      {
+       "k": "m",
+       "i": "void",
+       "x": 500,
+       "y": 312,
+       "t": "Void",
+       "c": "purple"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 640,
+       "y": 400,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 600,
+       "y": 460,
+       "t": "MT"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 780,
+       "y": 480,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "dispel",
+       "x": 120,
+       "y": 560,
+       "t": "Umbral here",
+       "c": "purple"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "Health -20% since 10 Dec",
+       "c": "orange"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsminderel",
+   "name": "Elder Minderel",
+   "boss": "Elder Minderel",
+   "scenes": [
+    {
+     "title": "Ala'ro and the adds",
+     "notes": [
+      "Minderel is immune until Ala'ro, the friendly bear, is healed to full.",
+      "Heal Ala'ro to nearly full, and finish only after the adds are dead.",
+      "Two Huntresses: two tanks hold them apart, kill one at a time. Lunar Rage: 12 yards out.",
+      "A third tank takes the small adds. Ranged kill the Druid of the Talon and the archers."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 120,
+       "t": "Minderel",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 500,
+       "y": 300,
+       "t": "Ala'ro",
+       "c": "green",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 220,
+       "y": 250,
+       "t": "Huntress"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 780,
+       "y": 250,
+       "t": "Huntress"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 180,
+       "y": 180,
+       "t": "T1"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 820,
+       "y": 180,
+       "t": "T2"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 520,
+       "t": "T3"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 870,
+       "y": 500,
+       "t": "Talon"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 120,
+       "y": 520,
+       "t": "Archers"
+      }
+     ]
+    },
+    {
+     "title": "Druid of the Claw",
+     "notes": [
+      "Never tank it. The raid takes turns stunning it from full health until it dies.",
+      "Set the stun order before the pull."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "add",
+       "x": 500,
+       "y": 250,
+       "t": "Druid of the Claw",
+       "c": "red",
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 300,
+       "y": 300,
+       "t": "Stun 1"
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 400,
+       "y": 420,
+       "t": "Stun 2"
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 600,
+       "y": 420,
+       "t": "Stun 3"
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 700,
+       "y": 300,
+       "t": "Stun 4"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 560,
+       "t": "Never tank it",
+       "c": "red"
+      }
+     ]
+    },
+    {
+     "title": "Minderel himself",
+     "notes": [
+      "Cyclone: step off his facing line; it comes back the same way.",
+      "Crystallize freezes him for 10s and he takes 25% more fire damage: fire on him now.",
+      "Faerie Fire: swap tanks. Healers remove Enfeeble within 10s and cure Bloom."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 200,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 600,
+       "y": 120,
+       "t": "OT"
+      },
+      {
+       "k": "a",
+       "x": 500,
+       "y": 250,
+       "x2": 500,
+       "y2": 600,
+       "c": "red",
+       "s": 3
+      },
+      {
+       "k": "t",
+       "x": 560,
+       "y": 450,
+       "t": "Cyclone line",
+       "c": "red"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 330,
+       "y": 380,
+       "t": "Raid"
+      },
+      {
+       "k": "g",
+       "g": [
+        3,
+        4
+       ],
+       "x": 680,
+       "y": 380,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "fire",
+       "x": 500,
+       "y": 160,
+       "t": "Crystallize",
+       "c": "orange",
+       "s": 1
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsstillwind",
+   "name": "Tracker Stillwind",
+   "boss": "Tracker Stillwind",
+   "scenes": [
+    {
+     "title": "Close to him",
+     "notes": [
+      "Tank him in the middle of the platform; everyone stands close to him.",
+      "Multi-Shot: a cone at a random player. Sidestep it; the cone is narrower close in.",
+      "Pierce Armor strips 75% armor: swap tanks. Heal the Serrated Barb target at once.",
+      "Freezing Arrow: traps arm after 3 seconds and stay. Step off before they arm."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 312,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 240,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 580,
+       "y": 250,
+       "t": "OT"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2
+       ],
+       "x": 420,
+       "y": 380,
+       "t": "Raid"
+      },
+      {
+       "k": "g",
+       "g": [
+        3,
+        4
+       ],
+       "x": 580,
+       "y": 390,
+       "t": "Raid"
+      },
+      {
+       "k": "m",
+       "i": "frost",
+       "x": 700,
+       "y": 470,
+       "t": "Trap",
+       "c": "blue"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "Stay close",
+       "c": "orange"
+      }
+     ]
+    },
+    {
+     "title": "Howling Wind",
+     "notes": [
+      "First a light push. Walk into the wind, toward him.",
+      "Blown off the edge or out of the entrance means death."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 312,
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 850,
+       "y": 312,
+       "x2": 620,
+       "y2": 312,
+       "c": "blue",
+       "s": 3
+      },
+      {
+       "k": "a",
+       "x": 150,
+       "y": 312,
+       "x2": 380,
+       "y2": 312,
+       "c": "blue",
+       "s": 3
+      },
+      {
+       "k": "z",
+       "x": 500,
+       "y": 312,
+       "r": 260,
+       "c": "green"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 610,
+       "t": "Edge = death",
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 40,
+       "t": "Walk toward him",
+       "c": "green"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hscouncil",
+   "name": "Council of Thorns",
+   "boss": "Council of Thorns",
+   "scenes": [
+    {
+     "title": "Four druids, one tank each",
+     "notes": [
+      "Four druids share one health bar: cleave and AoE help. A tank each, one for treants.",
+      "Baelin Ashleaf: tank him behind a pillar. Tranquilizing Shot his Enrage.",
+      "Starsong: her tank uses cooldowns for Starsurge, leaves Moonfire pools; dispel it.",
+      "Mave Whisperwind: interrupt every Tranquility.",
+      "Switch off any druid with Barkskin."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 180,
+       "y": 170,
+       "t": "Baelin",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 150,
+       "y": 240,
+       "t": "T1"
+      },
+      {
+       "k": "m",
+       "i": "flag",
+       "x": 110,
+       "y": 120,
+       "t": "Pillar"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 820,
+       "y": 170,
+       "t": "Starsong",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 850,
+       "y": 240,
+       "t": "T2"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 350,
+       "y": 470,
+       "t": "Mave",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 300,
+       "y": 540,
+       "t": "T3"
+      },
+      {
+       "k": "m",
+       "i": "interrupt",
+       "x": 420,
+       "y": 420,
+       "t": "Tranquility",
+       "c": "yellow"
+      },
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 650,
+       "y": 470,
+       "t": "Sendariel",
+       "s": 2
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 700,
+       "y": 540,
+       "t": "T4"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 500,
+       "y": 300,
+       "t": "Raid"
+      }
+     ]
+    },
+    {
+     "title": "Elder Sendariel",
+     "notes": [
+      "Hurricane on random players: move out of it (40 yards).",
+      "Force of Nature: treants run at the healers. A tank picks them up, the raid AoEs them.",
+      "Cure Mass Insect Swarm fast."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 650,
+       "y": 250,
+       "t": "Sendariel",
+       "s": 2
+      },
+      {
+       "k": "z",
+       "x": 300,
+       "y": 250,
+       "r": 110,
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 300,
+       "y": 250,
+       "t": "Hurricane",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 450,
+       "y": 520,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 560,
+       "y": 520,
+       "t": "Heal"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 850,
+       "y": 520,
+       "t": "Treants"
+      },
+      {
+       "k": "a",
+       "x": 820,
+       "y": 520,
+       "x2": 620,
+       "y2": 520,
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 700,
+       "y": 560,
+       "t": "T5"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hsnythus",
+   "name": "Nythus the Dreambound",
+   "boss": "Nythus the Dreambound",
+   "scenes": [
+    {
+     "title": "Positions",
+     "notes": [
+      "Talk to him to start. Bring 6-7 healers and Nature resistance.",
+      "Tank on one side facing away, so Breath of Decay points out. Swap every 2 stacks.",
+      "Melee in groups of 2-3; ranged and healers 10-12 yards apart.",
+      "Emerald Lightning chains and grows: do not run between groups while he casts.",
+      "Crushing Brambles: kill or stun them before the cast ends, or the trapped player dies."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 350,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 200,
+       "y": 250,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 220,
+       "y": 340,
+       "t": "OT"
+      },
+      {
+       "k": "a",
+       "x": 170,
+       "y": 250,
+       "x2": 30,
+       "y2": 250,
+       "c": "red"
+      },
+      {
+       "k": "t",
+       "x": 80,
+       "y": 200,
+       "t": "Breath",
+       "c": "red"
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 430,
+       "y": 200
+      },
+      {
+       "k": "m",
+       "i": "melee",
+       "x": 440,
+       "y": 320
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 600,
+       "y": 150
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 650,
+       "y": 300
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 600,
+       "y": 450
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 800,
+       "y": 220
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 800,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 500,
+       "y": 520,
+       "t": "Brambles",
+       "c": "green"
+      }
+     ]
+    },
+    {
+     "title": "Unstable Dream",
+     "notes": [
+      "At full energy: big mana regen and haste for 30s, but everyone takes 15% more damage.",
+      "Healers heal big. Rootbound Agony hits everyone all fight, so pace mana outside it."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 350,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 60,
+       "t": "Dream 30s: +15% damage",
+       "c": "purple"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 650,
+       "y": 350,
+       "t": "Raid"
+      }
+     ]
+    },
+    {
+     "title": "Dreamless Waking",
+     "notes": [
+      "After the dream he is stunned for 10 seconds and takes double damage.",
+      "Save every cooldown for this window."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 350,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 60,
+       "t": "10s stun: double damage",
+       "c": "red"
+      },
+      {
+       "k": "g",
+       "g": [
+        1,
+        2,
+        3,
+        4
+       ],
+       "x": 600,
+       "y": 350,
+       "t": "All cooldowns"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  },
+  {
+   "key": "hswildking",
+   "name": "The Wild King",
+   "boss": "The Wild King",
+   "scenes": [
+    {
+     "title": "Beast forms",
+     "notes": [
+      "Raven: fears a few players and a bleed: drop Tremor Totems.",
+      "Lizard: charges a player and stuns those near: spread out, stay out of the charge.",
+      "Spider: cocoons 5 players: stack behind him and break them out with AoE.",
+      "Dire Laceration halves healing taken: swap tanks.",
+      "Dreamfall hits everyone: pre-heal, cure poison fast, Nature resistance."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 200,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 500,
+       "y": 110,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 600,
+       "y": 120,
+       "t": "OT"
+      },
+      {
+       "k": "m",
+       "i": "swap",
+       "x": 550,
+       "y": 160,
+       "c": "orange",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 250,
+       "y": 350
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 420,
+       "y": 420
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 580,
+       "y": 420
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 750,
+       "y": 350
+      },
+      {
+       "k": "m",
+       "i": "stack",
+       "x": 500,
+       "y": 330,
+       "t": "Spider: here"
+      },
+      {
+       "k": "m",
+       "i": "eye",
+       "x": 200,
+       "y": 500,
+       "t": "Tremor",
+       "c": "yellow"
+      }
+     ]
+    },
+    {
+     "title": "60%: Convoke the Spirits",
+     "notes": [
+      "Wild Spirits fixate players and explode if they reach them.",
+      "Run them through the boss for cleave, and kill them before he turns Raven."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 500,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 150,
+       "y": 150,
+       "t": "Spirit",
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "add",
+       "x": 850,
+       "y": 150,
+       "t": "Spirit",
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "dps",
+       "x": 300,
+       "y": 400
+      },
+      {
+       "k": "m",
+       "i": "dps",
+       "x": 700,
+       "y": 400
+      },
+      {
+       "k": "a",
+       "x": 180,
+       "y": 170,
+       "x2": 440,
+       "y2": 250,
+       "c": "green"
+      },
+      {
+       "k": "a",
+       "x": 820,
+       "y": 170,
+       "x2": 560,
+       "y2": 250,
+       "c": "green"
+      },
+      {
+       "k": "t",
+       "x": 500,
+       "y": 560,
+       "t": "Through the boss",
+       "c": "orange"
+      }
+     ]
+    },
+    {
+     "title": "45%: Wild Form",
+     "notes": [
+      "A long cast: drop totems, kill spirits, top everyone up.",
+      "Then fears, green puddles and Chain Lightning on the tank: MT away from the group.",
+      "A race against healer mana: keep him out of the healing pools, and stay apart."
+     ],
+     "bg": "open",
+     "items": [
+      {
+       "k": "m",
+       "i": "boss",
+       "x": 300,
+       "y": 250,
+       "s": 3
+      },
+      {
+       "k": "m",
+       "i": "tank",
+       "x": 200,
+       "y": 200,
+       "t": "MT"
+      },
+      {
+       "k": "m",
+       "i": "bolt",
+       "x": 250,
+       "y": 180,
+       "t": "Chain",
+       "c": "blue",
+       "s": 1
+      },
+      {
+       "k": "m",
+       "i": "poison",
+       "x": 500,
+       "y": 400,
+       "t": "Puddle",
+       "c": "green"
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 650,
+       "y": 200
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 750,
+       "y": 350
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 650,
+       "y": 500
+      },
+      {
+       "k": "m",
+       "i": "spread",
+       "x": 850,
+       "y": 500
+      },
+      {
+       "k": "m",
+       "i": "heal",
+       "x": 850,
+       "y": 200,
+       "t": "Heal"
+      }
+     ]
+    }
+   ],
+   "instName": "Hyjal Summit",
+   "author": "Dragonworks"
+  }
+ ]
+}

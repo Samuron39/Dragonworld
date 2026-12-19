@@ -17618,7 +17618,7 @@ end
             and #found[25].bosses == 20 and found[25].bosses[20] == "Emperor Dagran Thaurissan" and same(found[16].bosses, { "Herod" }) and found[35].bosses[9] == "Izha'Rel and Tor'Rel")
         check("tactics: a raid has no bosses when the game's journal gives none", found[101].raid and same(found[101].bosses, {}))
         check("tactics: the new raids have their own lists until the journal has them", same(found[102].bosses, { "Onyxia" })
-            and #found[103].bosses == 8 and found[103].bosses[8] == "Sonya Darkhallow" and #found[104].bosses == 13 and found[104].bosses[13] == "Nythus the Dreambound"
+            and #found[103].bosses == 8 and found[103].bosses[8] == "Sonya Darkhallow" and #found[104].bosses == 13 and found[104].bosses[13] == "The Wild King"
             and found[103].raid and found[104].raid)
         found[4].bosses[1] = "changed"
         check("tactics: the list handed out is a copy", T.Instances()[4].bosses[1] == "Rhahk'Zor")
@@ -17628,7 +17628,7 @@ end
         local JOURNAL = {
             [1] = { [true] = { { 741, "Molten Core", { "Lucifron", "Magmadar", "Ragnaros", SECRET, "Never" } }, { 750, "Hyjal Summit", { "Rage Winterchill", "Archimonde" } } },
                     [false] = { { 63, "The Deadmines", { "Wrong" } } } },
-            [2] = { [true] = { { 900, "The Barrow Deeps", { "Deepscar Matriarch", "Amethrax", "A New Name" } } }, [false] = {} },
+            [2] = { [true] = { { 900, "The Barrow Deeps", { "Chillhowl", "Amethrax", "A New Name" } } }, [false] = {} },
         }
         EJ_GetNumTiers = function() return 2 end
         EJ_GetCurrentTier = function() return tier end
@@ -17655,7 +17655,7 @@ end
         check("tactics: a raid's bosses come from the game's journal when it has them, and the journal is left on the page it was",
             same(found[101].bosses, { "Lucifron", "Magmadar", "Ragnaros" }) and same(found[102].bosses, { "Onyxia" }) and tier == 2 and #found[4].bosses == 7, table.concat(found[101].bosses, ";"))
         check("tactics: the journal's list replaces a new raid's own list (a leading The does not matter)",
-            same(found[103].bosses, { "Deepscar Matriarch", "Amethrax", "A New Name" }), table.concat(found[103].bosses, ";"))
+            same(found[103].bosses, { "Chillhowl", "Amethrax", "A New Name" }), table.concat(found[103].bosses, ";"))
         check("tactics: ...but not an older raid of the same name with none of its bosses", #found[104].bosses == 13 and found[104].bosses[1] == "Bandalar")
         local calls = journalCalls
         T.Instances()
@@ -19014,6 +19014,8 @@ end
     TAC.kept.preview, TAC.kept.showSlideshow = T.Preview, T.ShowSlideshow
     T.Preview, T.ShowSlideshow = nil, nil
     local now = SERVER_NOW
+    -- (Without the ready-made tactics here: 6c is about them.)
+    TAC.presetTexts, T.PRESET_TEXTS = T.PRESET_TEXTS, {}
 
     ns.OpenModule("ryddesekk")
     dw("tactics")
@@ -19238,6 +19240,7 @@ end
         check("tactics tab: from the top: the board, the scenes, room for two lines of what went wrong, the buttons",
             boardBottom < navTop and navBottom < messageTop and messageTop + 24 <= buttonsTop, boardBottom .. " " .. navTop .. " " .. messageTop .. " " .. buttonsTop)
     end
+    T.PRESET_TEXTS = TAC.presetTexts
     TAC.windowsDone()
 end)()
 
@@ -19335,6 +19338,76 @@ end)()
     press(tab.importButton)
     check("share: ...in the chosen language", f.title.text == ns.strings.en.TAC_IMPORT_TITLE and tab.importButton.label.text == "Import" and d.export.label.text == "Export")
     press(f.close)
+    TAC.windowsDone()
+end)()
+
+-- 6c. The ready-made tactics (TacticsPresets.lua, made by tools/make_presets.js).
+;(function()
+    local T = ns.Tactics
+    local press = TAC.press
+    local N = ns.strings.nb
+    TAC.windowsStart()
+    TAC.kept.preview, TAC.kept.showSlideshow = T.Preview, T.ShowSlideshow
+
+    local ready = T.Presets()
+    local raids, order, fits, places, keys = {}, {}, true, true, {}
+    for _, plan in ipairs(ready) do
+        if not raids[plan.instName] then
+            order[#order + 1] = plan.instName
+        end
+        raids[plan.instName] = (raids[plan.instName] or 0) + 1
+        fits = fits and #plan.scenes >= 1 and plan.name ~= "" and plan.boss ~= "" and plan.author == "Dragonworks"
+            and T.PlanBytes(plan) <= T.MAX_BYTES
+        places = places and plan.inst ~= 0
+        keys[#keys + 1] = plan.id
+    end
+    check("ready-made: every text in TacticsPresets.lua is read: Onyxia, the 8 bosses of Barrow Deeps and the 13 of Hyjal Summit",
+        #ready == #T.PRESET_TEXTS and #ready == 22 and order[1] == "Onyxia's Lair" and order[2] == "Barrow Deeps" and order[3] == "Hyjal Summit"
+        and raids["Barrow Deeps"] == 8 and raids["Hyjal Summit"] == 13, #ready .. " " .. table.concat(order, ";"))
+    check("ready-made: each has a name, a boss and its scenes, is filed under its raid, and is small enough to show to a group", fits and places)
+    ready[1].name = "changed"
+    check("ready-made: the list handed out is a copy", T.Presets()[1].name ~= "changed")
+
+    -- Keep a copy.
+    local key = keys[2]
+    local kept, why = T.KeepPreset(key)
+    local mine = kept and T.GetPlan(kept.id)
+    check("ready-made: Keep a copy puts it among your own tactics under a new id, as Dragonworks made it",
+        mine ~= nil and why == nil and mine.id ~= key and mine.name == T.Presets()[2].name and mine.author == "Dragonworks" and #T.Plans() == 1)
+    check("ready-made: ...and the ready-made one knows it has been kept", T.Presets()[2].kept == kept.id and T.Presets()[3].kept == nil)
+    check("ready-made: a key that is not there gives nothing", T.KeepPreset("nope") == nil)
+    TAC.fresh(TAC.copy(DragonworldDB.modules.tactics))
+    check("ready-made: what was kept is remembered after a reload", T.Presets()[2].kept == kept.id)
+    T.DeletePlan(kept.id)
+    check("ready-made: when the copy is deleted it is no longer kept", T.Presets()[2].kept == nil)
+
+    -- The tab.
+    ns.OpenModule("ryddesekk")
+    dw("tactics")
+    flush()
+    local tab = DragonworldTacticsScroll and DragonworldTacticsScroll.parent
+    local d = tab.detail
+    local function rowWith(text)
+        for _, row in ipairs(tab.rows) do
+            if row:IsShown() and row.label.text == text then return row end
+        end
+    end
+    local headShown = false
+    for _, head in ipairs(tab.heads) do
+        headShown = headShown or (head:IsShown() and head.text == N.TAC_PRESETS)
+    end
+    local toggle = rowWith("+ Barrow Deeps (8)")
+    check("ready-made: the list ends with Ready-made tactics, one closed line per raid with its count",
+        headShown and toggle ~= nil and rowWith("+ Hyjal Summit (13)") ~= nil and rowWith("+ Onyxia's Lair (1)") ~= nil and rowWith("Chillhowl") == nil)
+    press(toggle)
+    local chill = rowWith("Chillhowl")
+    check("ready-made: a click on the raid opens it", rowWith("- Barrow Deeps (8)") ~= nil and chill ~= nil and rowWith("Sonya Darkhallow") ~= nil)
+    press(chill)
+    check("ready-made: a ready-made tactic shows who made it, Play, Export and Keep a copy, but not Edit or Show to group",
+        d.name.text == "Chillhowl" and d.who.text == N.TAC_PRESET_INFO and d.keep:IsShown() and d.keep.label.text == N.TAC_KEEP
+        and d.play:IsShown() and d.export:IsShown() and not d.edit:IsShown() and not d.present:IsShown() and not d.delete:IsShown())
+    press(d.keep)
+    check("ready-made: Keep a copy saves it and chooses the copy in the list", #T.Plans() == 1 and d.name.text == "Chillhowl" and d.edit:IsShown())
     TAC.windowsDone()
 end)()
 

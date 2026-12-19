@@ -30,6 +30,15 @@ to start a new one from it. The tool needs only Node, no packages.
 `tools/tactic_example.json` is a whole example (Onyxia, three phases); the
 tests import the text the tool makes of it.
 
+## Ready-made tactics
+
+The tactics the addon comes with are plans like this in `tools/presets/*.json`
+(`{ "plans": [ { "key": "...", ... } ] }`, files read in name order).
+`node tools/make_presets.js` checks them (nothing may be cut, each must be
+small enough to show, and each boss must be named as in the raid's boss list
+in TacticsCore.lua) and writes `Dragonworld/Modules/TacticsPresets.lua` and
+`docs/ready-made-tactics.md`. The `key` stays the same when a plan changes.
+
 ## The board
 
 The board is 1000 wide and 625 high (16:10), in whole board units. x runs from

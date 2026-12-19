@@ -195,7 +195,10 @@ function packScene(sc) {
 }
 function encode(plan) {
   const clean = cleanPlan(plan);
-  const header = [base36(Math.floor(Math.random() * 2176782336), 6).replace(/^/, "p"), escape(clean.name), clean.inst, escape(clean.instName),
+  // The id is left out on import (the addon gives every imported plan a new
+  // one), so a plan may bring its own to keep the text the same each time.
+  const id = typeof plan.id === "string" && /^[a-z0-9]{1,12}$/.test(plan.id) ? plan.id : "p" + base36(Math.floor(Math.random() * 2176782336), 6);
+  const header = [id, escape(clean.name), clean.inst, escape(clean.instName),
     escape(clean.boss), escape(clean.author), clean.updated, clean.scenes.length].join(",");
   if (Buffer.byteLength(header) > HEADER_BYTES) fail("plan", "the name, place, boss and author together are too long: shorten them");
   const scenes = clean.scenes.map(packScene);
@@ -270,4 +273,7 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { encode, decode, cleanPlan };
+// The warnings of the last encode or check, and a fresh start for the next.
+function takeWarnings() { return warnings.splice(0, warnings.length); }
+
+module.exports = { encode, decode, cleanPlan, takeWarnings, MAX_BYTES };
