@@ -11,22 +11,22 @@
 
 local ADDON_NAME, DW = ...
 
-DW.RELEASE = "0.35.0"
+DW.RELEASE = "0.35.1"
 
 -- When RELEASE was released (seconds since 1970, UTC). With automatic updates
 -- it is downloaded a few minutes after this. Written by release.ps1.
-DW.RELEASED_AT = 1796765481
+DW.RELEASED_AT = 1797684774
 
 -- The newest version that added or removed files or images. With an older
 -- one than this, /reload is not enough; the game must be fully restarted.
 -- Written by release.ps1.
-DW.RESTART_RELEASE = "0.35.0"
+DW.RESTART_RELEASE = "0.35.1"
 
 -- What is new in RELEASE: a sentence or two per language. Shown in the update
 -- window of those who still have an older version (it travels to them over
 -- the guild channel, so each text must stay within 220 bytes), and once in
 -- chat after updating. Written by release.ps1 from -News.
-DW.RELEASE_NEWS = { en = "Forever raids Barrow Deeps and Hyjal Summit are in Dungeons and Tactics, with their bosses. Tactics can be shared as one line of text with Export and Import.", nb = "Forever-raidene Barrow Deeps og Hyjal Summit er med i Dungeons og Taktikk, med bossene. Taktikker kan deles som én tekstlinje med Eksporter og Importer.", nl = "De Forever-raids Barrow Deeps en Hyjal Summit staan in Dungeons en Tactiek, met hun bosses. Tactieken deel je als één regel tekst met Exporteren en Importeren.", de = "Die Forever-Raids Barrow Deeps und Hyjal Summit sind in Dungeons und Taktik, mit ihren Bossen. Taktiken lassen sich mit Exportieren und Importieren als eine Textzeile teilen.", da = "Forever-raidene Barrow Deeps og Hyjal Summit er med i Dungeons og Taktik, med deres bosser. Taktikker kan deles som én tekstlinje med Eksportér og Importér.", sv = "Forever-raiderna Barrow Deeps och Hyjal Summit finns i Dungeons och Taktik, med sina bossar. Taktiker kan delas som en textrad med Exportera och Importera.", fr = "Les raids Forever Barrow Deeps et Hyjal Summit sont dans Donjons et Tactiques, avec leurs boss. Une tactique se partage en une ligne de texte avec Exporter et Importer." }
+DW.RELEASE_NEWS = { en = "Tactics has Ready-made tactics for every boss of Onyxia, Barrow Deeps and Hyjal Summit: play them or keep a copy. Professions follows the December patch.", nb = "Taktikk har Ferdige taktikker for alle bossene i Onyxia, Barrow Deeps og Hyjal Summit: spill dem av eller behold en kopi. Professions følger desember-patchen.", nl = "Tactiek heeft Kant-en-klare tactieken voor elke boss van Onyxia, Barrow Deeps en Hyjal Summit: speel ze af of bewaar een kopie. Beroepen volgt de patch van december.", de = "Taktik hat Fertige Taktiken für jeden Boss in Onyxia, Barrow Deeps und Hyjal Summit: abspielen oder eine Kopie behalten. Berufe folgt dem Dezember-Patch.", da = "Taktik har Færdige taktikker for alle bosser i Onyxia, Barrow Deeps og Hyjal Summit: afspil dem eller behold en kopi. Professions følger december-patchen.", sv = "Taktik har Färdiga taktiker för alla bossar i Onyxia, Barrow Deeps och Hyjal Summit: spela upp dem eller behåll en kopia. Professions följer decemberpatchen.", fr = "Tactiques a des Tactiques toutes prêtes pour chaque boss d’Onyxia, Barrow Deeps et Hyjal Summit : à jouer ou à copier. Métiers suit le patch de décembre." }
 
 -- Set to true by the updater (Updater\update.ps1) on PCs where automatic
 -- updates are turned on. Then the addon knows that new versions download by
